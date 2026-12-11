@@ -58,4 +58,4 @@ jobs:
           title="$(gh pr view "$PR_NUMBER" --json title -q .title | sed -E 's/^\[WIP\][[:space:]]*//')"
           scripts/release/lint-commit-header.sh --header "$title - resolves #$PR_NUMBER"
 
-      - uses: devx-cafe/takt-actions/pr-to-ready@d354e40ce1916a4fce4bd30f095e9aecc952adeb # v1
+      - uses: devx-cafe/takt-actions/pr-to-ready@b834c9b467c27a0a2ab1c6ba96419b86bc4d2429 # v1

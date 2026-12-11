@@ -82,4 +82,4 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.READY_PUSHER }}
 
-      - uses: devx-cafe/takt-actions/ready-to-trunk@d354e40ce1916a4fce4bd30f095e9aecc952adeb # v1
+      - uses: devx-cafe/takt-actions/ready-to-trunk@b834c9b467c27a0a2ab1c6ba96419b86bc4d2429 # v1
