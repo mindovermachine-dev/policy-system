@@ -19,8 +19,8 @@ FROM python:3.14-slim-trixie@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d
 FROM base AS builder
 
 # uv is copied in rather than installed, so the builder and the runtime share one interpreter
-# provenance. 0.13.6 is the version pinned in CI (`.github/actions/prep-runner/action.yml`).
-COPY --from=ghcr.io/astral-sh/uv:0.13.6 /uv /uvx /bin/
+# provenance. 0.13.15 is the version pinned in CI (`.github/actions/prep-runner/action.yml`).
+COPY --from=ghcr.io/astral-sh/uv:0.13.15 /uv /uvx /bin/
 
 ENV UV_PROJECT_ENVIRONMENT=/app/.venv \
     UV_COMPILE_BYTECODE=1 \

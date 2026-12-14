@@ -12,15 +12,15 @@ inventory:
 
   - id: install-gh-aw
     name: Install gh-aw
-    command: gh extension install github/gh-aw || true
+    command: gh extension install --force github/gh-aw
 
   - id: install-gh-insitu
     name: Install gh-insitu
-    command: gh extension install devx-cafe/gh-insitu || true
+    command: gh extension install --force devx-cafe/gh-insitu
 
   - id: install-gh-tt
     name: Install gh-tt
-    command: gh extension install devx-cafe/gh-tt || true
+    command: gh extension install --force devx-cafe/gh-tt
 
   - id: install-takt-shortcuts
     name: Install TakT shortcuts
@@ -196,7 +196,7 @@ inventory:
     # Bump both together.
     command: |
       command -v uv
-      uv --version | grep -q '0\.13\.6'
+      uv --version | grep -q '0\.13\.15'
 
   - id: verify-lint-tools
     name: Verify linting tools are available
