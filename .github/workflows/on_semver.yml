@@ -97,7 +97,7 @@ jobs:
       - name: Set up uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.13.6"
+          version: "0.13.15"
       - name: Install the dev dependency group
         run: uv sync --group dev
       - name: Smoke-test the built image against FalkorDB
@@ -234,7 +234,7 @@ jobs:
       - name: Set up uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.13.6"
+          version: "0.13.15"
 
       - name: Build the ps-cli wheel
         run: uv build --package ps-cli --out-dir dist

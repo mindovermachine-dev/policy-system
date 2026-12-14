@@ -74,6 +74,25 @@ services:
 Reopen the repo in the container (VS Code: "Reopen in Container") and both
 services start together.
 
+### Podman users: set the compose provider
+
+With podman, the Dev Containers extension runs `podman compose`, and podman picks
+`docker-compose` first if it is installed. docker-compose builds through podman's
+Docker-compatible API, which looks up unqualified image names only on docker.io. It
+then cannot find the local `dev_container_feature_content_temp` image that holds
+the devcontainer features, and the build fails with `requested access to the
+resource is denied`.
+
+Install `podman-compose` and make it podman's compose provider in
+`~/.config/containers/containers.conf`:
+
+```toml
+[engine]
+compose_providers = ["/absolute/path/to/podman-compose"]
+```
+
+Check it with `podman compose version`: the first line names the provider in use.
+
 ### Bumping the FalkorDB image
 
 Never use `latest`. Tags are exact versions as the registry publishes them: the 4.x line carries a
@@ -129,13 +148,20 @@ On a deployed cluster, take a backup before the upgrade (operations guide, Backu
    when it starts (operations guide, Graph replay at startup). If PS Postgres is lost as well,
    restore from the backup taken before the upgrade (operations guide, Restore).
 
-`devx-cafe/gh-tt` must be installed as part of the devcontainer setup. Once the devcontainer is up you must run the following:
+`devx-cafe/gh-tt` must be installed as part of the devcontainer setup.
+
+The devcontainer gets GitHub auth from your host: the Dev Containers extension forwards
+the github.com credential from the host's git credential helper, and `.devcontainer/post-create.sh`
+logs the GitHub CLI in with it, then installs `devx-cafe/gh-insitu` and runs
+`gh insitu run post-create post-create-deps`. Before you open the container, make git on the
+host able to authenticate to GitHub, for example:
 
 ```bash
 gh auth login
-gh ext install devx-cafe/gh-insitu
-gh insitu run post-create post-create-deps
+gh auth setup-git
 ```
+
+If no credential is forwarded, post-create fails with a message saying so.
 
 Running PS Service against your own state Postgres (`scripts/ps-service.sh start`): the
 immutable graph log tables are created by a privileged step, not by PS Service, so startup fails
