@@ -59,6 +59,11 @@ Conventions (the audit trail's row-shape contract):
   nothing changes. If the COMMIT then fails, a best-effort `failed` row with `reason_code`
   follows. Only when that row also cannot be written does an `applied` row stand without its
   effect; a re-run completes the reset.
+- `owner.enrolment_link`. The operator command that issues the first owner's passkey link writes a
+  fail-closed `applied` row before it creates the owner's account or the link, with the system
+  actor `system:owner-enrolment`, resource type `user` and the owner's email as `resource_id`, and
+  a best-effort `failed` row with `reason_code` if a later step fails. A run that finds a
+  registered passkey changes nothing and writes no row. The link is never recorded.
 - `query.cypher`. One best-effort row per `run-cypher` tool call, written by the tool and never by
   the query engine or another in-process caller: outcome `applied`, `rejected` (a write clause) or
   `failed`, details limited to the row count, the truncation flag and an enumerated `reason_code`,

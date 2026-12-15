@@ -33,6 +33,10 @@ metadata:
     {{- include "policy-system.labels" . | nindent 4 }}
     app.kubernetes.io/component: ps-state-provision
     policy-system/image-tag: {{ .Values.psService.image.tag | default .Chart.AppVersion | quote }}
+  annotations:
+    # Argo CD renders every release as revision 1, so the name never changes and an upgrade would
+    # try to edit the immutable Job. This makes Argo CD delete and recreate it. Helm ignores it.
+    argocd.argoproj.io/sync-options: Replace=true,Force=true
 spec:
   ttlSecondsAfterFinished: 86400
   backoffLimit: {{ .Values.psPostgres.provisioning.backoffLimit }}

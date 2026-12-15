@@ -87,15 +87,25 @@ def require_subchart_archives(chart_dir: Path = CHART_DIR) -> dict[str, Path]:
     return archives
 
 
-def render(helm: str, chart_dir: Path, values: Sequence[str]) -> list[dict[str, Any]]:
+def render(
+    helm: str,
+    chart_dir: Path,
+    values: Sequence[str],
+    *,
+    values_files: Sequence[Path] = (),
+    release: str = RELEASE,
+) -> list[dict[str, Any]]:
     """Return the non-empty documents `helm template` renders for `values` (`key=value`).
+
+    `values_files` are passed as `--values` in order; `values` override them.
 
     Never passes `--dependency-update`, so helm reads the packaged archives and makes no network
     call.
     """
+    files = [argument for path in values_files for argument in ("--values", str(path))]
     settings = [argument for value in values for argument in ("--set", value)]
     result = subprocess.run(  # noqa: S603 - helm is a shutil.which-resolved absolute path; args are literals and test-owned paths
-        [helm, "template", RELEASE, str(chart_dir), *settings],
+        [helm, "template", release, str(chart_dir), *files, *settings],
         capture_output=True,
         text=True,
         timeout=SUBPROCESS_TIMEOUT_SECONDS,

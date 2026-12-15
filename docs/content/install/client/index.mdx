@@ -1,0 +1,212 @@
+---
+title: Set up your computer
+description: Connect Claude to your organisation's Policy System server.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+You use Policy System through Claude. This page connects Claude on your computer to your
+organisation's server.
+
+## Before you start
+
+Ask the person who runs your server for:
+
+- **The server address**, for example `https://<label>.<region>.cloudapp.azure.com`
+- **A personal invitation link**. The owner uses the link from the server installation instead.
+
+## 1. Register your passkey
+
+Open your link and follow the instructions. You register a passkey, and there is no password.
+
+The last page says that you are signed in. It also mentions `ps-cli auth login`. Ignore that unless
+you [install ps-cli](#optional-install-ps-cli).
+
+## 2. Install Claude Code
+
+Open a terminal and run the command for your system:
+
+<Tabs syncKey="os">
+<TabItem label="macOS">
+
+```bash
+curl -fsSL https://claude.ai/install.sh | bash
+```
+
+</TabItem>
+<TabItem label="Windows">
+
+Use PowerShell:
+
+```powershell
+irm https://claude.ai/install.ps1 | iex
+```
+
+</TabItem>
+<TabItem label="Linux">
+
+```bash
+curl -fsSL https://claude.ai/install.sh | bash
+```
+
+</TabItem>
+</Tabs>
+
+Open a new terminal and check the version. You need 2.1.236 or later:
+
+```text
+claude --version
+```
+
+Then run `claude` and sign in to your Claude account. If the installation fails, see the
+[Claude Code setup guide](https://code.claude.com/docs/en/setup).
+
+You can also use the Code tab in [Claude Desktop](https://claude.com/download), but you still need
+Claude Code in the terminal to connect the first time.
+
+## 3. Add the Policy System plugin
+
+Run these commands in a terminal:
+
+```bash
+claude plugin marketplace add mindovermachine-dev/policy-system
+claude plugin install ps-plugin@ps-marketplace
+```
+
+## 4. Enter the server address
+
+Open Claude Code's settings file. The command creates the file if it does not exist.
+
+<Tabs syncKey="os">
+<TabItem label="macOS">
+
+```bash
+nano ~/.claude/settings.json
+```
+
+To save, press `Ctrl+O` and then `Enter`. To close, press `Ctrl+X`.
+
+</TabItem>
+<TabItem label="Windows">
+
+```powershell
+notepad $env:USERPROFILE\.claude\settings.json
+```
+
+</TabItem>
+<TabItem label="Linux">
+
+```bash
+nano ~/.claude/settings.json
+```
+
+To save, press `Ctrl+O` and then `Enter`. To close, press `Ctrl+X`.
+
+</TabItem>
+</Tabs>
+
+Add `PS_MCP_URL` with your server address followed by `/mcp/`. Include the last slash. If the file
+already has an `env` section, add the line there.
+
+```json
+{
+  "env": {
+    "PS_MCP_URL": "https://<label>.<region>.cloudapp.azure.com/mcp/"
+  }
+}
+```
+
+## 5. Sign in
+
+1. Run `claude` in a terminal.
+2. Type `/mcp` and select `plugin:ps-plugin:ps-mcp`.
+3. Choose **Authenticate**. Your browser opens.
+4. Sign in with your passkey and approve the request.
+
+If you use Claude Desktop, quit it completely and start it again. New sessions in the Code tab are
+then signed in too.
+
+## 6. Check that it works
+
+Ask Claude:
+
+```text
+List the policy system tools you have available
+```
+
+Claude lists the Policy System tools. You are ready to
+[ask your first question](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/user-guide.md#ask-a-question).
+
+## If something goes wrong
+
+| Problem | What to do |
+| --- | --- |
+| `/mcp` shows `Missing environment variables: PS_MCP_URL` | Check step 4, then start a new Claude Code session. |
+| `ps-mcp` is not in the `/mcp` list | Look for a server you added yourself with the same address, and remove it. |
+| The sign-in page does not return to Claude | Close any program that uses port `53682`, then try again. |
+| Policy System does not work in Claude Chat or Cowork | The plugin only works in Claude Code and the Code tab in Claude Desktop. |
+
+## Optional: install ps-cli
+
+`ps-cli` is a command-line tool for checking the server, importing internal documents and exporting
+content. You do not need it to ask questions.
+
+First install [uv](https://docs.astral.sh/uv/getting-started/installation/). Then install `ps-cli`:
+
+<Tabs syncKey="os">
+<TabItem label="macOS">
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/mindovermachine-dev/policy-system/main/ps-cli/install.sh | bash
+```
+
+</TabItem>
+<TabItem label="Windows">
+
+Run this in Git Bash, which comes with [Git for Windows](https://git-scm.com/downloads/win):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/mindovermachine-dev/policy-system/main/ps-cli/install.sh | bash
+```
+
+</TabItem>
+<TabItem label="Linux">
+
+These steps are for Debian and Ubuntu desktops, and have not been fully tested. For a computer
+without a desktop, or an older release, see the
+[Linux prerequisites](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/installation-guide.md#linux-prerequisites).
+
+Install the packages that `ps-cli` needs to store your sign-in:
+
+```bash
+sudo apt install build-essential pkg-config libcairo2-dev libgirepository-2.0-dev gir1.2-secret-1 libsecret-1-0 gnome-keyring dbus-user-session
+```
+
+Install `ps-cli`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/mindovermachine-dev/policy-system/main/ps-cli/install.sh | bash
+```
+
+Connect the two. Repeat this command each time you upgrade `ps-cli`:
+
+```bash
+uv pip install --python "$(uv tool dir)/ps-cli/bin/python" pygobject
+```
+
+</TabItem>
+</Tabs>
+
+Point `ps-cli` at your server:
+
+```bash
+ps-cli config set-context prod --url https://<label>.<region>.cloudapp.azure.com
+ps-cli config use-context prod
+```
+
+Sign in and check the connection:
+
+```bash
+ps-cli auth login
+ps-cli get health
+```

@@ -1,9 +1,9 @@
 """Invitations: PS Service's own Authentik invitation-stage integration.
 
-Owns the one responsibility of creating Authentik invitations on behalf of the `invite_user` MCP
-tool, using PS Service's own configured service credential
-(`PS_AUTHENTIK_API_TOKEN`/`PS_AUTHENTIK_BASE_URL`) -- never a caller-supplied token. Named for
-what the component does (create invitations), not the vendor it calls; see the
+Creates Authentik invitations on behalf of the `invite_user` MCP tool, and the first owner's passkey
+link for the operator command `ps_service.invitations.owner_link`. Both use PS Service's own
+configured service credential (`PS_AUTHENTIK_API_TOKEN`/`PS_AUTHENTIK_BASE_URL`) -- never a
+caller-supplied token. Named for what the component does, not the vendor it calls; see the
 `ps.service.invitations` row of the Component table in
 `docs/architecture/ps-solution-architecture.md`.
 
