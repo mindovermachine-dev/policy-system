@@ -2,6 +2,8 @@
 
 Policy System is a Open Source Software that can ingest EU regulations and internal business policies into a unified regulatory and compliance knowledge graph, and answer questions against it in natural language.
 
+New here? Read [What is Policy System and why?](https://docs.mindovermachine.dev/policy-system/get-started/)
+
 - _"What approved policies do we have in place that cover the Cyber Resilience Act's obligations for manufacturers?"_
 - _"What do I need to consider if I use library XYZ in the code base I'm working on?"_
 - _"Which governed capabilities have no working control yet?"_

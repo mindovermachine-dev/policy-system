@@ -19,7 +19,13 @@ export default {
   sidebar: [
     {
       label: "Get started",
-      items: [{ autogenerate: { directory: "get-started" } }],
+      items: [
+        "get-started",
+        {
+          label: "Evaluate",
+          items: [{ autogenerate: { directory: "get-started/evaluate" } }],
+        },
+      ],
     },
     { label: "Use", items: [{ autogenerate: { directory: "use" } }] },
     { label: "Install", items: [{ autogenerate: { directory: "install" } }] },
