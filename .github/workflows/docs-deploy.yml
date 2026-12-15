@@ -1,0 +1,40 @@
+name: Deploy docs to GitHub Pages
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "main"
+    # The site's inputs only: the other folders under docs/ are not part of the site.
+    paths:
+      - "docs/content/**"
+      - "docs/assets/**"
+      - "docs/site.config.mjs"
+      - ".github/workflows/docs-deploy.yml"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "docs-pages"
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    name: Build and deploy the documentation site
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build and deploy docs
+        id: deploy
+        uses: mindovermachine-dev/remote-astro-theme/docs-deploy@2c170c821d7c32e70f8163eeefba25475aee40c7 # v1
+        with:
+          version: "0.1.0"
