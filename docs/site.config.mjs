@@ -1,0 +1,37 @@
+// Steering config for the documentation site, built by remote-astro-theme from docs/content/.
+export default {
+  // Pinned: the theme has no release tags, and following a branch would let it change this site.
+  theme:
+    "mindovermachine-dev/mom-doc-theme@113f5c478db35a165be38a3a4c9822b109b91e44",
+  title: "Policy System",
+  site: "https://docs.mindovermachine.dev",
+  rootRedirect: null,
+  defaultLocale: "root",
+  locales: { root: { label: "English", lang: "en" } },
+  astro: { base: "/policy-system" },
+  social: [
+    {
+      icon: "github",
+      label: "GitHub",
+      href: "https://github.com/mindovermachine-dev/policy-system",
+    },
+  ],
+  sidebar: [
+    {
+      label: "Get started",
+      items: [{ autogenerate: { directory: "get-started" } }],
+    },
+    { label: "Use", items: [{ autogenerate: { directory: "use" } }] },
+    { label: "Install", items: [{ autogenerate: { directory: "install" } }] },
+    { label: "Operate", items: [{ autogenerate: { directory: "operate" } }] },
+    { label: "Concepts", items: [{ autogenerate: { directory: "concepts" } }] },
+    {
+      label: "Reference",
+      items: [{ autogenerate: { directory: "reference" } }],
+    },
+    {
+      label: "Development",
+      items: [{ autogenerate: { directory: "development" } }],
+    },
+  ],
+};
