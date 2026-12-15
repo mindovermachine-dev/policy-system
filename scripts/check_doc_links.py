@@ -7,8 +7,9 @@ Three rules, each reported with its rule id:
 - `doc-path-missing`: a backticked path rooted at a known top-level repository directory that
   does not exist. Paths containing `*` or `<` are patterns and are skipped.
 
-Fenced code blocks are ignored. Reports, generated regulation text, templates with
-placeholders, skill assets and test data are out of scope (see `EXCLUDED_PREFIXES`).
+Both `.md` and `.mdx` documents are checked. Fenced code blocks are ignored. Reports, generated
+regulation text, templates with placeholders, skill assets and test data are out of scope (see
+`EXCLUDED_PREFIXES`).
 
 The scan reads files as text. It never fetches URLs: absolute links are not checked.
 
@@ -50,6 +51,7 @@ EXCLUDED_PREFIXES = (
     ".orchestrator/",
     "spikes/",
 )
+MARKDOWN_SUFFIXES = (".md", ".mdx")
 SKILL_ASSET_MARKER = "/assets/"
 PATH_ROOTS = (
     "docs|ps-service|ps-cli|ps-skills|charts|scripts|tools|deploy|curated-content"
@@ -106,7 +108,7 @@ def in_scope(relative: str) -> bool:
     Returns:
         True when the file is markdown outside every excluded location.
     """
-    if not relative.endswith(".md") or relative.startswith(EXCLUDED_PREFIXES):
+    if not relative.endswith(MARKDOWN_SUFFIXES) or relative.startswith(EXCLUDED_PREFIXES):
         return False
     return not (relative.startswith(".claude/") and SKILL_ASSET_MARKER in relative)
 
@@ -185,7 +187,7 @@ def _check_link(document: Path, relative: str, number: int, target: str) -> Find
             f"link target {target} does not exist",
             "fix the relative path or remove the link",
         )
-    if fragment and destination.suffix == ".md" and destination.is_file():
+    if fragment and destination.suffix in MARKDOWN_SUFFIXES and destination.is_file():
         anchors = heading_anchors(_read(destination))
         if slugify(fragment) not in anchors and fragment not in anchors:
             return Finding(
@@ -270,7 +272,7 @@ def tracked_markdown(root: Path) -> list[str]:
         raise EnvironmentFailureError(message)
     try:
         result = subprocess.run(  # noqa: S603 - absolute git path from shutil.which, list argv, no shell
-            [git, "ls-files", "-z", "--", "*.md"],
+            [git, "ls-files", "-z", "--", *(f"*{suffix}" for suffix in MARKDOWN_SUFFIXES)],
             cwd=root,
             shell=False,
             check=False,

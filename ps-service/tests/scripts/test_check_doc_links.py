@@ -161,6 +161,30 @@ def test_external_links_and_fenced_code_are_not_checked(
     assert _add_and_run(repo, capsys, "docs/ok.md", text) == (0, "")
 
 
+def test_mdx_documents_are_checked(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    text = "[gone](missing.md)\n\n[x](guide.md#absent)\n"
+
+    code, out = _add_and_run(repo, capsys, "docs/page.mdx", text)
+
+    assert code == 1
+    assert "RULE doc-link-missing: docs/page.mdx:1" in out
+    assert "RULE doc-link-anchor: docs/page.mdx:3" in out
+
+
+def test_anchors_in_a_linked_mdx_document_are_checked(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _write(repo, "docs/page.mdx", "# Page\n\n## Present\n")
+
+    code, out = _add_and_run(
+        repo, capsys, "docs/links.md", "[x](page.mdx#present)\n[y](page.mdx#absent)\n"
+    )
+
+    assert code == 1
+    assert "page.mdx#absent" in out
+    assert "page.mdx#present" not in out
+
+
 def test_repeated_headings_get_numbered_anchors(
     repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

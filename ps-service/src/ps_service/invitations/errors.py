@@ -19,6 +19,21 @@ request could not be completed or the body could not be read. `unexpected_error`
 malformed or the failure has no more specific category.
 """
 
+type OwnerLinkFailureReason = Literal[
+    "token_rejected",
+    "setup_incomplete",
+    "upstream_http_error",
+    "upstream_unreachable",
+    "unexpected_error",
+]
+"""Enumerated cause of a failed owner link, recorded as the `owner.enrolment_link` `reason_code`.
+
+Never free text.
+`token_rejected`: Authentik answered 401 or 403 to the service credential. `setup_incomplete`:
+Authentik has not applied the bundled blueprint that creates the recovery flow. The other three
+have the meaning given for `InvitationFailureReason`.
+"""
+
 
 class AuthentikCredentialConfigurationError(Exception):
     """`PS_AUTHENTIK_API_TOKEN`/`PS_AUTHENTIK_BASE_URL` are missing at startup.
@@ -57,3 +72,25 @@ class AuthentikInvitationError(Exception):
         """
         super().__init__(message)
         self.reason_code: InvitationFailureReason = reason_code
+
+
+class OwnerLinkError(Exception):
+    """Issuing the owner's passkey link failed.
+
+    Raised by `ps_service.invitations.owner_enrolment`. The message says what was being done and
+    names only an HTTP status or an exception type -- never the service credential, the link or a
+    raw response body -- so it is safe to print to the operator. The cause, if any, is chained.
+
+    Attributes:
+        reason_code: The enumerated `OwnerLinkFailureReason` recorded on the `failed` audit row.
+    """
+
+    def __init__(self, message: str, *, reason_code: OwnerLinkFailureReason) -> None:
+        """Carry the operator-safe `message` plus the enumerated `reason_code`.
+
+        Args:
+            message: Operator-safe text; never a secret or a raw upstream body.
+            reason_code: The enumerated failure cause.
+        """
+        super().__init__(message)
+        self.reason_code: OwnerLinkFailureReason = reason_code

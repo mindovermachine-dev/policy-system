@@ -28,7 +28,7 @@ export default {
       ],
     },
     { label: "Use", items: [{ autogenerate: { directory: "use" } }] },
-    { label: "Install", items: [{ autogenerate: { directory: "install" } }] },
+    { label: "Install", items: ["install", "install/server", "install/argocd", "install/azure", "install/client"] },
     { label: "Operate", items: [{ autogenerate: { directory: "operate" } }] },
     { label: "Concepts", items: [{ autogenerate: { directory: "concepts" } }] },
     {

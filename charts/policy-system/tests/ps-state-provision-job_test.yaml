@@ -52,6 +52,12 @@ tests:
           path: metadata.name
           value: policy-system-ps-state-provision-r3
 
+  - it: Argo CD replaces the Job, because it renders every upgrade with the same revision and name
+    asserts:
+      - equal:
+          path: metadata.annotations["argocd.argoproj.io/sync-options"]
+          value: Replace=true,Force=true
+
   - it: Job name stays within the Kubernetes name limit for a long fullname
     set:
       fullnameOverride: a-very-long-name-that-goes-well-beyond-the-sixty-three-character-limit
