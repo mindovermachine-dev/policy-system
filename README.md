@@ -76,10 +76,9 @@ Every top-level entry in the repository and its purpose. Entries marked untracke
 | `.dict`                    | Repository word list for the spell checker, referenced from `.cspell.jsonc`          |
 | `Dockerfile`               | PS Service container image build                                                     |
 | `.dockerignore`            | Allow-list build context for the `Dockerfile`                                        |
-| `docs/`                    | Documentation site (`content/`), architecture, guides and regulation texts           |
+| `docs/`                    | Documentation site (`content/`), architecture and guides                             |
 | `.env.example`             | Template of environment variables for local runs; copy to the untracked `.env`       |
 | `.falkordb-data/`          | Local FalkorDB persistence volume (untracked, ignored)                               |
-| `.git-blame-ignore-revs`   | Revisions skipped by `git blame` (currently only a placeholder entry)                |
 | `.gitattributes`           | Line-ending normalisation (`eol=lf`)                                                 |
 | `.gitconfig`               | Repository git settings (hooks path, aliases); include it from your local git config |
 | `.githooks/`               | Git commit hook; runs `gh insitu run trunk-worthy`                                   |
