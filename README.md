@@ -41,7 +41,7 @@ To evaluate Policy System on your own computer, see
 | Path                                                                              | Support level                                 | Verified                                                                                                                                            |
 | --------------------------------------------------------------------------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [Evaluator](https://docs.mindovermachine.dev/policy-system/get-started/evaluate/) | Supported for evaluation on your own computer | Live on a clean `kind` cluster; see [Supported scenarios](https://docs.mindovermachine.dev/policy-system/get-started/evaluate/#supported-scenarios) |
-| [Production](./docs/artifacts/installation-guide.md#production-installation)      | **Experimental**, not verified on AKS         | On `kind` only; see [Verification status](./docs/artifacts/installation-guide.md#verification-status)                                               |
+| [Production](https://docs.mindovermachine.dev/policy-system/install/azure/)       | **Experimental**, not verified on AKS         | On `kind` only; see [Verification status](https://docs.mindovermachine.dev/policy-system/install/#verification-status)                              |
 
 ### Contributing to Policy Systems codebase
 

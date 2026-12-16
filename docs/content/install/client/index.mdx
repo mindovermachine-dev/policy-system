@@ -145,7 +145,24 @@ Claude lists the Policy System tools. You are ready to
 | `/mcp` shows `Missing environment variables: PS_MCP_URL` | Check step 4, then start a new Claude Code session. |
 | `ps-mcp` is not in the `/mcp` list | Look for a server you added yourself with the same address, and remove it. |
 | The sign-in page does not return to Claude | Close any program that uses port `53682`, then try again. |
-| Policy System does not work in Claude Chat or Cowork | The plugin only works in Claude Code and the Code tab in Claude Desktop. |
+| Policy System does not work in Claude Chat or Cowork | The plugin only works in Claude Code and the Code tab in Claude Desktop. See [Which Claude surfaces reach your deployment](#which-claude-surfaces-reach-your-deployment). |
+
+## Which Claude surfaces reach your deployment
+
+Claude Code runs on your computer and connects from there. Claude Chat, Cowork and claude.ai connect from Anthropic's cloud, so they
+need a PS Service and an Authentik that are public on the internet. A
+[production installation](../../reference/production-security/#what-is-exposed) is public. An
+[evaluator](../../reference/evaluator-security/#what-is-exposed) is not.
+
+| Surface | Public deployment | Non-public deployment | Status |
+| --- | --- | --- | --- |
+| Claude Code (CLI) | Works | Works | Verified: login, refresh and the server of the plugin (Claude Code 2.1.236), against a standalone Authentik. Evaluator on `ps.test`: verified (Claude Code 2.1.285), on the same Mac as the server. |
+| Claude Desktop - Code tab | Expected to work | Expected to work | Verified: reads `PS_MCP_URL` (Desktop app 2.31226.1 with Claude Code 2.1.295), against a stub without login. Login on a public deployment: expected, not yet verified. Evaluator on `ps.test`: pending. It worked on the same Mac as the server (Desktop app 2.42304.2), but the version of its Claude Code was not recorded. |
+| Claude Desktop Chat and Cowork | Works as a custom connector that you add by hand, with the server URL and the client ID `ps-cli` | Does not work | Login on a public deployment: verified (GO). Everything else: expected. |
+| claude.ai | Expected to work | Does not work | Expected, not yet verified |
+
+The skills of the plugin need the server of the plugin, so they do not work with a custom connector in Chat or Cowork. The client ID
+that the plugin declares (`oauth.clientId`) is untested in Claude Desktop, so sign in from Claude Code in the terminal first.
 
 ## Optional: install ps-cli
 
@@ -174,8 +191,7 @@ curl -fsSL https://raw.githubusercontent.com/mindovermachine-dev/policy-system/m
 <TabItem label="Linux">
 
 These steps are for Debian and Ubuntu desktops, and have not been fully tested. For a computer
-without a desktop, or an older release, see the
-[Linux prerequisites](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/installation-guide.md#linux-prerequisites).
+without a desktop, or an older release, see [Linux prerequisites](#linux-prerequisites).
 
 Install the packages that `ps-cli` needs to store your sign-in:
 
@@ -198,6 +214,8 @@ uv pip install --python "$(uv tool dir)/ps-cli/bin/python" pygobject
 </TabItem>
 </Tabs>
 
+The script installs the latest release, after it checks the SHA-256 checksum. To upgrade, run it again.
+
 Point `ps-cli` at your server:
 
 ```bash
@@ -213,6 +231,45 @@ ps-cli get health
 ```
 
 For all commands and settings, see [ps-cli](../../reference/ps-cli/).
+
+### Linux prerequisites
+
+:::note[Not verified on a computer without a desktop]
+These commands follow from a failure on an Ubuntu machine without a desktop. They have not been run again from start to end.
+:::
+
+On Linux, `ps-cli` stores your sign-in in the Secret Service of the operating system, through the Python module `gi` (PyGObject). `uv`
+installs `ps-cli` in its own environment, with Python 3.14 or later. The package `python3-gi` is for the Python of the system, so
+installing it does not help, although the error message of `ps-cli` names it. The module must be built inside the environment of `ps-cli`,
+which is what the packages and the last command in the Linux instructions do.
+
+If your release has no package `libgirepository-2.0-dev`:
+
+1. Install `libgirepository1.0-dev` instead.
+2. Use this command to connect the two:
+
+   ```bash
+   uv pip install --python "$(uv tool dir)/ps-cli/bin/python" "pygobject<3.51"
+   ```
+
+The Secret Service also needs a D-Bus session and an unlocked keyring. A desktop has both. On a computer without a desktop, for example
+over SSH, do this in every new session:
+
+1. Start a D-Bus session:
+
+   ```bash
+   dbus-run-session -- bash
+   ```
+
+2. Unlock the keyring in that session:
+
+   ```bash
+   echo -n '<choose a keyring password>' | gnome-keyring-daemon --unlock
+   ```
+
+3. Run every `ps-cli` command in the same session.
+
+On other distributions, install the equivalent packages. They are not verified.
 
 ### Remove ps-cli
 

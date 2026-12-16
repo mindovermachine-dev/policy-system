@@ -19,12 +19,11 @@ import pytest
 from ps_test_support.architecture_pages import SERVICE_PAGES, component_page, system_path
 
 _REPO = Path(__file__).resolve().parents[3]
-_ARTIFACTS = _REPO / "docs" / "artifacts"
-_INSTALL = _ARTIFACTS / "installation-guide.md"
 _SITE = _REPO / "docs" / "content"
 _ACCESS = _SITE / "operate" / "access" / "index.md"
 _EVALUATOR = _SITE / "operate" / "evaluator" / "index.md"
 _PRODUCTION = _SITE / "operate" / "production" / "index.md"
+_UPGRADE_NOTES = _SITE / "operate" / "upgrade-notes" / "index.md"
 _EVAL_OVERVIEW = _SITE / "get-started" / "evaluate" / "index.md"
 _EVAL_SERVER = _SITE / "get-started" / "evaluate" / "server" / "index.mdx"
 _EVAL_CLIENT = _SITE / "get-started" / "evaluate" / "client" / "index.mdx"
@@ -71,7 +70,6 @@ def _section(path: Path, heading: str) -> str:
 _LOST_DEVICE_LOCATIONS = {
     "ops-eval": (_EVALUATOR, "## Run the deploy script again"),
     "ops-prod": (_PRODUCTION, "## Give the owner a new link"),
-    "install-guide": (_INSTALL, "#### Recover the owner"),
     "evaluator-common-problems": (_EVAL_CLIENT, "## If something goes wrong"),
 }
 
@@ -87,14 +85,14 @@ def test_lost_device_locations_name_the_reset_flag_and_re_enrolment(location: st
 
 
 def test_no_doc_tells_the_owner_to_remove_a_device_in_the_admin_ui() -> None:
-    """No artifact or architecture doc tells the owner to remove a device in the admin UI."""
+    """No page tells the owner to remove a device in the admin UI."""
     removal = re.compile(
         r"owner's user page|device[^.]{0,60}remove it[^.]{0,80}admin UI"
         r"|remove the (?:lost )?device[^.]{0,80}admin UI",
         re.IGNORECASE,
     )
     paths = [
-        *sorted(_ARTIFACTS.glob("*.md")),
+        *sorted((_SITE / "install").rglob("*.md*")),
         *sorted((_SITE / "operate").rglob("*.md")),
         *_EVAL_PAGES,
         *sorted(SERVICE_PAGES.rglob("*.md")),
@@ -210,7 +208,7 @@ def test_azure_deployment_lists_the_release_version_check_among_the_preflight_ch
 
 
 _PRE_UPGRADE_LINK_LOCATIONS = {
-    "install-guide-upgrade": (_INSTALL, "## Upgrading an existing install"),
+    "upgrade-notes": (_UPGRADE_NOTES, "## Owner links from before the upgrade"),
     "azure-authentik": (_AZURE, "## Authentik"),
 }
 

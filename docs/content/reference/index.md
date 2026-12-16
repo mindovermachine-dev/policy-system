@@ -11,5 +11,6 @@ description: Settings, formats, limits and the domain model.
 - [Domain model](./domain-model/): every node, property and relationship of the compliance graph.
 - [Status and metrics](./status-and-metrics/): the status endpoint, the probes and the Prometheus metrics.
 - [Service limits and timeouts](./service-limits/): timeouts, request limits and approval addresses.
+- [Production security](./production-security/): what a production installation exposes, and how its keys are protected.
 - [Evaluator security](./evaluator-security/): what the evaluator exposes and the risks that remain.
 - [Evaluator deploy script](./evaluator-script/): what `scripts/deploy-ps-eval.sh` does, in order.

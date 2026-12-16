@@ -44,11 +44,39 @@ service is ready.
 
 ### Authentik rejected the shared API token
 
-The deploy script stops with this message before it creates anything. Authentik applies
+The deploy script stops with this message (HTTP 401 or 403) before it creates the owner. It never prints the token. Authentik applies
 `AUTHENTIK_BOOTSTRAP_TOKEN` only once and never replaces it. If the Secret `policy-system-authentik-api-token`
 changes later, it no longer matches the token in Authentik. Never change that Secret alone.
 
-To fix it, see [Upgrading an existing install](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/installation-guide.md#upgrading-an-existing-install).
+On an evaluator with no data to keep, it is simpler to [recreate the cluster](../evaluator/#recreate-the-kind-cluster). Otherwise, put a
+token that Authentik accepts in the Secret:
+
+1. [Open the Authentik admin UI](../access/#open-the-authentik-admin-ui) as `akadmin`.
+2. Under **Directory** > **Tokens and App passwords**, create a token with the intent **API Token** for an administrator who is not the
+   owner, such as `akadmin`. Turn off **Expiring**. Copy the key of the token.
+3. Enter the key when the terminal waits for it. It is not shown.
+
+   ```bash
+   read -rs AUTHENTIK_TOKEN
+   ```
+
+4. Write it to the Secret. The command does not print it, and later upgrades keep it.
+
+   ```bash
+   kubectl patch secret policy-system-authentik-api-token --patch-file <(
+     printf '{"stringData": {"PS_AUTHENTIK_API_TOKEN": "%s"}}' "$AUTHENTIK_TOKEN"
+   )
+   ```
+
+5. Restart PS Service, which reads the token only when it starts:
+
+   ```bash
+   kubectl rollout restart deployment/policy-system-ps-service
+   ```
+
+6. Run the deploy script again.
+
+Do not follow the part of the error message about `psService.authentik.existingSecret`. The deploy scripts read only the Secret above.
 
 ## The service does not start or stay ready
 

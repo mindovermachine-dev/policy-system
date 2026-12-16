@@ -43,7 +43,8 @@ _OPERATE_PAGES = (
 )
 _GRAPH_LOG_HEADING = "## Graph mutation log"
 _GATEWAY_HEADING = "### Graph writes are unavailable"
-_INSTALL = _REPO / "docs" / "artifacts" / "installation-guide.md"
+_INSTALL_PAGES = tuple(sorted((_REPO / "docs" / "content" / "install").rglob("*.md*")))
+_PRODUCTION = _REPO / "docs" / "content" / "operate" / "production" / "index.md"
 _EVAL_SERVER = _REPO / "docs" / "content" / "get-started" / "evaluate" / "server" / "index.mdx"
 _VALREF = _REPO / "docs" / "content" / "reference" / "helm-values" / "index.md"
 _LANGUAGE_MODEL = _REPO / "docs" / "content" / "install" / "language-model" / "index.md"
@@ -130,10 +131,10 @@ def test_operations_guide_restore_carries_the_roles_and_states_the_residuals() -
     assert "graph_log" in _section(backup, "## What PS Postgres holds")
 
 
-def test_installation_guide_points_at_the_operations_upgrade_subsection() -> None:
-    section = _section(_read(_INSTALL), "## Upgrading an existing install")
+def test_production_update_points_at_the_graph_mutation_log_note() -> None:
+    section = _section(_read(_PRODUCTION), "## Update to the latest version")
 
-    assert "operate/upgrade-notes/#graph-mutation-log" in section
+    assert "../upgrade-notes/#graph-mutation-log" in section
 
 
 def test_values_reference_documents_graph_owner_role_and_provisioning_values() -> None:
@@ -219,7 +220,7 @@ _RETIRED_PHRASES = (
 def test_no_doc_or_source_mentions_the_audit_events_missing_exit() -> None:
     searched = [
         *_OPERATE_PAGES,
-        _INSTALL,
+        *_INSTALL_PAGES,
         _VALREF,
         *sorted(SERVICE_PAGES.rglob("*.md")),
         *system_paths(),
@@ -1717,8 +1718,8 @@ def test_no_old_backup_statements() -> None:
         assert absent not in valref, absent
     assert "avoids a replay" in valref
 
-    install = _collapse(_read(_INSTALL)) + _collapse(_read(_EVAL_SERVER))
-    assert "Reload the FalkorDB data" not in install
+    for page in (*_INSTALL_PAGES, _EVAL_SERVER):
+        assert "Reload the FalkorDB data" not in _collapse(_read(page)), page
     assert "operate/restore/" in _collapse(_read(_EVAL_SERVER))
 
     sa = _collapse(all_system_pages())

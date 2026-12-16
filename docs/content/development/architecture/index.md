@@ -84,7 +84,7 @@ Clients reach the data only through PS Service. They have no access to FalkorDB 
   question into read-only Cypher queries, sends them over MCP and explains the result. The whole plugin uses one MCP connector,
   with the authorization-code grant and PKCE.
   Your provider must know that client, because Dynamic Client Registration is not used and PS Service refuses a token whose `aud` is not `PS_AUTH_AUDIENCE`. See
-  [which Claude surfaces reach a deployment](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/installation-guide.md#which-claude-surfaces-reach-your-deployment)
+  [which Claude surfaces reach a deployment](../../install/client/#which-claude-surfaces-reach-your-deployment)
   and [other identity providers](../../install/identity-provider/#check-that-claude-can-use-your-provider).
 - The other skills of the plugin ingest, restore and check regulations, clean up duplicates, write and approve policies, and manage
   users, roles and the audit trail.

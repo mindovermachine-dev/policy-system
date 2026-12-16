@@ -16,7 +16,8 @@ instance was installed with an earlier version, do not update it before you read
 :::
 
 If an unmerge approval is pending, read
-[Pending unmerge approvals](../upgrade-notes/#pending-unmerge-approvals) first.
+[Pending unmerge approvals](../upgrade-notes/#pending-unmerge-approvals) first. If the release has no `psService.publicUrl`, read
+[Public address](../upgrade-notes/#public-address) first.
 
 1. [Take a backup](../backup/). You cannot go back to an image from before the
    [audit log move](../upgrade-notes/#rollback) without one.
@@ -45,7 +46,7 @@ If an unmerge approval is pending, read
 `scripts/ps-upgrade.sh` upgrades with `--reset-then-reuse-values`. It keeps the values that the release
 already has, such as `psService.auth.*`, the first owner and `psService.authentik.{baseUrl,publicUrl}`, and
 applies `values-prod.yaml` and the defaults of the new chart. It refuses to run if the release has no stored
-`psService.auth.issuer`. This was tested against a fake `helm`, not in an upgrade of a live AKS cluster.
+`psService.auth.issuer` or `psService.publicUrl`. This was tested against a fake `helm`, not in an upgrade of a live AKS cluster.
 
 The upgrade also runs a provisioning Job. See
 [Graph mutation log](../upgrade-notes/#graph-mutation-log).

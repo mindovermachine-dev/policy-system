@@ -41,6 +41,6 @@ Two limits apply:
 - The last `SystemOwner` cannot be revoked.
 
 The first `SystemOwner` is the person whose identity is set in `psService.authzBootstrapOwner`. That person gets the role with the
-first request that needs a role. Nobody else can claim it. See [User name and owner](../identity-provider/#user-name-and-owner).
+first request that needs a role. Nobody else can claim it. See [SystemOwner bootstrap](../identity-provider/#systemowner-bootstrap).
 
 Each change, and each attempt that was denied, is in the [audit trail](../../operate/audit-log/).

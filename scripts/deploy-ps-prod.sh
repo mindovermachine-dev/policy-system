@@ -142,13 +142,14 @@ parse_args() {
 
 # print_experimental_notice: states on stderr that this production path is experimental and not
 # verified on AKS, and where the evidence lives. Printed before any Azure resource is
-# created; the wording matches the production banner in docs/artifacts/installation-guide.md.
+# created; the wording matches the caution on
+# docs/content/install/azure/index.md.
 print_experimental_notice() {
   {
     printf 'EXPERIMENTAL: this production path is not verified on AKS.\n'
     printf 'It was verified on kind only: the AKS managed NGINX add-on, real Let'"'"'s Encrypt issuance\n'
     printf 'and real Azure resources were not. Do not rely on it for a real deployment.\n'
-    printf 'See docs/artifacts/installation-guide.md#verification-status\n\n'
+    printf 'See https://docs.mindovermachine.dev/policy-system/install/#verification-status\n\n'
   } >&2
 }
 
@@ -198,7 +199,7 @@ join_comma_space() {
 # check_required_tools <tool...>: hard-stops unless every named CLI is on PATH, listing all
 # missing tools in one message rather than failing on the first -- so a missing binary is caught
 # before any Azure resource is touched instead of partway through provisioning (kubectl/helm
-# are first used only after the AKS cluster and everything before it exist). See docs/artifacts/installation-guide.md#prerequisites-production for install links.
+# are first used only after the AKS cluster and everything before it exist). See https://docs.mindovermachine.dev/policy-system/install/azure/#before-you-start for install links.
 check_required_tools() {
   local tool missing=()
   for tool in "$@"; do
@@ -206,7 +207,7 @@ check_required_tools() {
   done
   if [[ ${#missing[@]} -gt 0 ]]; then
     print_error 'Missing required tool(s): %s\n' "$(join_comma_space "${missing[@]}")"
-    print_error 'See docs/artifacts/installation-guide.md#prerequisites-production for install links.\n'
+    print_error 'See https://docs.mindovermachine.dev/policy-system/install/azure/#before-you-start for install links.\n'
     exit "$EXIT_FAILURE"
   fi
 }

@@ -2,7 +2,7 @@
 
 Reads the real markdown files off disk; no fakes. The evaluator pages of the site hold the
 install and exposure text, the site holds the migration and evidence pages, and the
-production installation guide keeps the surface table. Needles for earlier names are built by
+client setup page holds the surface table. Needles for earlier names are built by
 concatenation so a repo-wide search for them stays empty.
 Deliberately limited to absence rules, the option row, the surface-table rule and section
 existence; the wording of the upgrade and evidence sections is reviewed by hand, not pinned here.
@@ -20,9 +20,10 @@ from ps_test_support.architecture_pages import all_pages, system_page
 _OLD_LOCAL = "authentik" + ".local"
 
 _REPO = Path(__file__).resolve().parents[3]
-_ARTIFACTS = _REPO / "docs" / "artifacts"
-_INSTALL = _ARTIFACTS / "installation-guide.md"
 _SITE = _REPO / "docs" / "content"
+_CLIENT_SETUP = _SITE / "install" / "client" / "index.mdx"
+_INSTALL_PAGES = tuple(sorted((_SITE / "install").rglob("*.md*")))
+_PRODUCTION_SECURITY = _SITE / "reference" / "production-security" / "index.md"
 _EVAL_OVERVIEW = _SITE / "get-started" / "evaluate" / "index.md"
 _EVAL_SERVER = _SITE / "get-started" / "evaluate" / "server" / "index.mdx"
 _EVAL_CLIENT = _SITE / "get-started" / "evaluate" / "client" / "index.mdx"
@@ -41,8 +42,15 @@ _MOVED_PAGES = (
 )
 _IDP = _SITE / "reference" / "identity-provider" / "index.md"
 _VALUES_REFERENCE = _SITE / "reference" / "helm-values" / "index.md"
-_DOCS = (_INSTALL, *_MOVED_PAGES, _IDP, _VALUES_REFERENCE, *_EVAL_PAGES)
-_ISSUER_DOCS = (_INSTALL, _IDP, _VALUES_REFERENCE, _EVAL_SCRIPT)
+_DOCS = (
+    *_INSTALL_PAGES,
+    _PRODUCTION_SECURITY,
+    *_MOVED_PAGES,
+    _IDP,
+    _VALUES_REFERENCE,
+    *_EVAL_PAGES,
+)
+_ISSUER_DOCS = (_IDP, _VALUES_REFERENCE, _EVAL_SCRIPT)
 _VERSION = re.compile(r"\d+\.\d+")
 _OLD_NAME = "authentik" + ".test"
 
@@ -52,7 +60,7 @@ def _doc_id(path: Path) -> str:
 
 
 def _text() -> str:
-    return _INSTALL.read_text()
+    return _CLIENT_SETUP.read_text()
 
 
 def _page_section(path: Path, heading: str) -> str:
@@ -68,7 +76,7 @@ def _squash(text: str) -> str:
     return re.sub(r"\s+", " ", text)
 
 
-@pytest.mark.parametrize("path", [_INSTALL, *_EVAL_PAGES], ids=_doc_id)
+@pytest.mark.parametrize("path", [*_INSTALL_PAGES, *_EVAL_PAGES], ids=_doc_id)
 def test_install_guides_have_no_mdns_five_second_delay_guidance(path: Path) -> None:
     for stale in ("mDNS", "5 seconds", "pauses for about 10"):
         assert stale not in path.read_text(), stale
@@ -79,8 +87,7 @@ def test_docs_never_name_the_old_default_hostname(path: Path) -> None:
     assert _OLD_LOCAL not in path.read_text()
 
 
-def test_guide_names_the_default_hostname_and_the_local_rejection() -> None:
-    assert "https://ps.test:30443/auth/application/o/ps-cli/" in _squash(_text())
+def test_script_reference_states_the_local_rejection() -> None:
     assert "rejects any `--hostname` that ends in `.local`" in _page_section(
         _EVAL_SCRIPT, "## Hostname"
     )
@@ -259,11 +266,8 @@ def test_docs_state_the_evaluator_issuer_under_the_auth_prefix(path: Path) -> No
     )
 
 
-@pytest.mark.parametrize("path", [_INSTALL, _ACCESS], ids=_doc_id)
-def test_guides_open_the_evaluator_admin_ui_through_a_port_forward_under_the_auth_prefix(
-    path: Path,
-) -> None:
-    text = _squash(path.read_text())
+def test_access_page_opens_the_admin_ui_through_a_port_forward_under_the_auth_prefix() -> None:
+    text = _squash(_ACCESS.read_text())
 
     assert (
         "http://127.0.0.1:9000/auth/if/admin/" in text

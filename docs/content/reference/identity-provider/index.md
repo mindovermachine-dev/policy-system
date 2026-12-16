@@ -91,9 +91,48 @@ The `sub` claim is the user name in Authentik (`sub_mode: user_username`), not t
 | Owner | The email address that was given to the deploy script |
 | Invited user | Chosen by the user at registration |
 
-Because the `sub` of the owner is known in advance, the scripts set `psService.authzBootstrapOwner` in the first deployment. The
-owner is an administrator of Authentik. The owner also gets the `SystemOwner` role with the first request that needs a role. See
-[SystemOwner bootstrap](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/installation-guide.md#systemowner-bootstrap).
+The owner is an administrator of Authentik, and becomes the first [`SystemOwner`](#systemowner-bootstrap).
+
+### SystemOwner bootstrap
+
+| Subject | Behaviour |
+| --- | --- |
+| Identity of the owner | `psService.authzBootstrapOwner.subject` (the `sub`) and `psService.authzBootstrapOwner.issuer` (the `iss`). The deploy scripts set both in the first deployment, because the `sub` of the owner is known in advance. |
+| When the role is given | With the first request that needs a role, when both claims match. This happens once. `ps-manage-access-roles` makes such a request when it lists the access roles. |
+| Someone else asks first | They get nothing. PS Service records the attempt as `access_role.bootstrap_rejected`, and the owner can still get the role. |
+| What the owner can do then | Everything that `SystemAdmin` can, such as inviting users. See [Access roles](../roles/). |
+
+To separate the administrator of Authentik from the `SystemOwner`, change the roles later.
+
+### Check the owner's identity
+
+If the owner does not get the role, compare the claims of their access token with the two values above. `ps-cli` never prints an access
+token, so request one from Authentik.
+
+1. Request a code. `<issuer>` is the [issuer](#the-bundled-authentik) of your installation. On an evaluator, add
+   `--cacert <path to ca.pem>` to every `curl` command.
+
+   ```bash
+   ISSUER=<issuer>
+   DEVICE_ENDPOINT=$(curl -s "${ISSUER}.well-known/openid-configuration" | jq -r .device_authorization_endpoint)
+   TOKEN_ENDPOINT=$(curl -s "${ISSUER}.well-known/openid-configuration" | jq -r .token_endpoint)
+   curl -s -d client_id=ps-cli -d "scope=openid profile email" "$DEVICE_ENDPOINT"
+   ```
+
+2. Open the `verification_uri_complete` from the answer in a browser, and sign in with the owner's passkey.
+3. Exchange the `device_code` from the answer for a token. If the code has expired, start again from step 1.
+
+   ```bash
+   ACCESS_TOKEN=$(curl -s -d client_id=ps-cli \
+     -d grant_type=urn:ietf:params:oauth:grant-type:device_code \
+     -d device_code=<device_code> "$TOKEN_ENDPOINT" | jq -r .access_token)
+   ```
+
+4. Read the claims. Both must be equal to the two values, character for character.
+
+   ```bash
+   echo "$ACCESS_TOKEN" | jq -R 'split(".")[1] | gsub("-";"+") | gsub("_";"/") | . + ("="*((4 - length % 4) % 4)) | @base64d | fromjson | {sub, iss}'
+   ```
 
 ### Registration, login and recovery
 

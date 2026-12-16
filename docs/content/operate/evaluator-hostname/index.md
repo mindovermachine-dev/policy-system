@@ -59,7 +59,7 @@ Do these steps on the server.
    link even though the old passkey is still listed.
 10. Sign in as the owner and run a command that needs a role. The owner then gets `SystemOwner` under the new
     issuer.
-11. [Invite the other users again](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/installation-guide.md#6-invite-users), or send them
+11. [Invite the other users again](../access/#invite-a-user), or send them
     recovery links, and grant their roles again.
 12. Reserve the address of the server in the DHCP settings of your router. The hosts line of every client
     points to it.

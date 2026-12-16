@@ -20,6 +20,8 @@ _EVAL_CLIENT = _SITE / "get-started" / "evaluate" / "client" / "index.mdx"
 _EVAL_SECURITY = _SITE / "reference" / "evaluator-security" / "index.md"
 _EVAL_SCRIPT = _SITE / "reference" / "evaluator-script" / "index.md"
 _EVAL_PAGES = (_EVAL_OVERVIEW, _EVAL_SERVER, _EVAL_CLIENT, _EVAL_SECURITY, _EVAL_SCRIPT)
+_INSTALL_PAGES = tuple(sorted((_SITE / "install").rglob("*.md*")))
+_PRODUCTION_SECURITY = _SITE / "reference" / "production-security" / "index.md"
 _EVALUATOR_OPERATIONS = _SITE / "operate" / "evaluator" / "index.md"
 _OPERATE_PAGES = tuple(sorted((_SITE / "operate").rglob("*.md")))
 _USE_PAGES = tuple(sorted((_SITE / "use").rglob("*.md")))
@@ -42,6 +44,33 @@ def test_limit_access_method_names_port_30443_firewall() -> None:
     assert "LAN" in method
 
 
+def test_production_page_lists_every_public_path_of_both_ingresses() -> None:
+    page = _PRODUCTION_SECURITY.read_text()
+    tables = {
+        "ps-service-public-paths.txt": "### Public paths of PS Service",
+        "authentik-public-paths.txt": "### Public paths of Authentik",
+    }
+    for name, heading in tables.items():
+        allowlist = {
+            line
+            for line in (_CHART / "files" / name).read_text().splitlines()
+            if line and not line.startswith("#")
+        }
+        section = re.split(r"^#{2,3} ", page.split(f"{heading}\n", 1)[1], flags=re.MULTILINE)[0]
+        cells = " ".join(line.split("|")[1] for line in section.splitlines() if line[:1] == "|")
+
+        assert set(re.findall(r"`(/[^`]+)`", cells)) == allowlist, name
+
+
+def test_production_page_names_what_is_not_public() -> None:
+    section = _section(_EXPOSED_HEADING, _PRODUCTION_SECURITY)
+
+    for surface in ("/livez", "/readyz", "/metrics", "/auth/if/admin/", "/auth/if/user/"):
+        assert f"`{surface}`" in section, surface
+    assert "port-forward" in section
+    assert "not on AKS" in section
+
+
 def test_upgrade_note_names_8000_removal_and_reenrolment() -> None:
     section = _section(_UPGRADE_HEADING, _EVALUATOR_OPERATIONS)
 
@@ -52,10 +81,10 @@ def test_upgrade_note_names_8000_removal_and_reenrolment() -> None:
 
 _DOC_FILES = (
     *_EVAL_PAGES,
-    _REPO / "docs" / "artifacts" / "installation-guide.md",
+    *_INSTALL_PAGES,
+    _PRODUCTION_SECURITY,
     *_OPERATE_PAGES,
     _SITE / "reference" / "identity-provider" / "index.md",
-    _SITE / "install" / "identity-provider" / "index.md",
     _REPO / "docs" / "content" / "reference" / "helm-values" / "index.md",
     *_USE_PAGES,
     _PS_CLI_REFERENCE,
