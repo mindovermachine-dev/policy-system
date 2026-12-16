@@ -42,7 +42,6 @@ EXIT_ERROR = 2
 
 GIT_TIMEOUT_SECONDS = 30.0
 EXCLUDED_PREFIXES = (
-    "docs/regulations/",
     "test-data/",
     "node_modules/",
     ".venv/",

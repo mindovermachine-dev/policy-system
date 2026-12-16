@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Load the Policy System domain graph (policy_system_graph.json) into FalkorDB.
+"""Load the Policy System domain graph from a JSON file into FalkorDB.
 
 Generic over the JSON's node/edge shape -- it needs no per-concept insert
 functions. Each node is addressed by (label, id) and MERGEd on that key; each
@@ -12,8 +12,7 @@ loader needs no per-label logic to place a fact on the right side of a node/edge
 boundary -- the JSON already encodes it.
 
 Options:
-    --file        Graph JSON file to load (default:
-                  test-data/eu-regulations/policy_system_graph.json).
+    --file        Graph JSON file to load (required).
     --host/--port FalkorDB location (default: env PS_FALKORDB_HOST / PS_FALKORDB_PORT,
                   else localhost:6379).
     --graph-name  Graph to load into (default: the `graph_name` field of the JSON file).
@@ -62,14 +61,6 @@ if TYPE_CHECKING:
 
     class _FalkorDB(Protocol):
         def select_graph(self, name: str) -> _Graph: ...
-
-
-DEFAULT_DATA_FILE = (
-    Path(__file__).resolve().parents[2]
-    / "test-data"
-    / "eu-regulations"
-    / "policy_system_graph.json"
-)
 
 
 def load_data(path: Path) -> dict[str, Any]:
@@ -234,8 +225,8 @@ def main() -> int:
     parser.add_argument(
         "--file",
         type=Path,
-        default=DEFAULT_DATA_FILE,
-        help=f"Path to the graph JSON file (default: {DEFAULT_DATA_FILE.name})",
+        required=True,
+        help="Path to the graph JSON file",
     )
     parser.add_argument("--host", default=DEFAULT_HOST, help="FalkorDB host")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="FalkorDB port")

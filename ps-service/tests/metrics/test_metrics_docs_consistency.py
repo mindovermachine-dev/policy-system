@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[3]
 DOCS = ROOT / "docs"
 SOLUTION_DOC = DOCS / "architecture" / "ps-solution-architecture.md"
 METRICS_SOURCE = ROOT / "ps-service" / "src" / "ps_service" / "metrics"
-_EXCLUDED_TREES = ("regulations", "policy")
+_EXCLUDED_TREES = ("policy",)
 _NO_METRICS_CLAIMS = (
     re.compile(r"(?i)\b(?:exposes?|has|with)\s+no\s+metrics\b(?!-)"),
     re.compile(r"(?i)\bno\s+metrics\s+of\s+any\s+kind\b"),

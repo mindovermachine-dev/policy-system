@@ -13,26 +13,13 @@ Reusable utilities for loading and converging Policy System graph datasets into 
 Run these from the repo root -- `uv run` resolves the single repo-root
 `.venv`/`pyproject.toml` regardless of which subdirectory a script lives in.
 
-1. Load baseline and regulation datasets into one graph namespace:
+1. Load one or more graph JSON files into one graph namespace. `--reset` deletes the
+   graph first, so pass it only for the first file:
 
 ```bash
 uv run python tools/graph-ingestion/load_graph.py \
-  --file test-data/eu-regulations/cra.json \
+  --file internal-sources/engineering-practices/engineering-practices-seed.json \
   --graph-name policy_system --reset
-
-uv run python tools/graph-ingestion/load_graph.py \
-  --file test-data/eu-regulations/nis2.json \
-  --graph-name policy_system
-
-uv run python tools/graph-ingestion/load_graph.py \
-  --file test-data/eu-regulations/gdpr.json \
-  --graph-name policy_system
-```
-
-Or run all datasets (CRA, GDPR, NIS2, Engineering Practices) in one go:
-
-```bash
-tools/graph-ingestion/load_all.sh
 ```
 
 2. Shortlist duplicate capabilities:
@@ -42,12 +29,12 @@ uv run python tools/graph-ingestion/find_capability_duplicates.py \
   --graph-name policy_system --threshold 0.35
 ```
 
-3. Record decisions in test-data/eu-regulations/capability_merges.json, then apply:
+3. Record decisions in a JSON file (format: `merge_capabilities.py --help`), then apply:
 
 ```bash
 uv run python tools/graph-ingestion/merge_capabilities.py \
   --graph-name policy_system \
-  --decisions test-data/eu-regulations/capability_merges.json
+  --decisions capability_merges.json
 ```
 
 Use --dry-run to preview merge effects.

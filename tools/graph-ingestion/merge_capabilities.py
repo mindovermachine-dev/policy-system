@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Apply human-reviewed Capability merge decisions to a FalkorDB graph.
 
-Reads a decisions file (see capability_merges.json) produced after reviewing
+Reads a decisions file produced after reviewing
 find_capability_duplicates.py's output, and for each {keep, drop} pair:
 rewires every edge (any type, any direction -- REQUIRES today, GOVERNED_BY /
 future Policy-Standard-Control edges tomorrow) touching a "drop" node onto
@@ -15,7 +15,7 @@ appending to it as more regulations are loaded.
 
 Usage (a single command line, wrapped here for width):
     python tools/graph-ingestion/merge_capabilities.py
-      --decisions test-data/eu-regulations/capability_merges.json
+      --decisions capability_merges.json
       --graph-name policy_system
 
 Options:
