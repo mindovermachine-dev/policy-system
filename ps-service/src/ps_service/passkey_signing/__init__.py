@@ -3,7 +3,8 @@
 The service acts as its own WebAuthn relying party for transaction signing, separate from the
 identity provider's login-time WebAuthn. A privileged action is parked as a pending approval; the
 approver signs it with a passkey in a companion browser; only then does the action run. Domain
-path: `ps.service.passkeysigning` (`docs/architecture/ps-service-container-architecture.md`).
+path: `ps.service.passkeysigning`
+(`docs/content/development/architecture/ps-service/passkey-signing/index.md`).
 
 Public surface re-exported here:
     Row types: `PendingApprovalRow`, `SigningCredentialRow`.

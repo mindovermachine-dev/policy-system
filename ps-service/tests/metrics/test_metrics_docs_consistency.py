@@ -7,9 +7,10 @@ from pathlib import Path
 
 import pytest
 
+from ps_test_support.architecture_pages import all_pages, component_page
+
 ROOT = Path(__file__).resolve().parents[3]
 DOCS = ROOT / "docs"
-CONTAINER_DOC = DOCS / "architecture" / "ps-service-container-architecture.md"
 SOLUTION_DOC = DOCS / "architecture" / "ps-solution-architecture.md"
 AUDIT_DOC = DOCS / "audits" / "observability-audit.md"
 METRICS_SOURCE = ROOT / "ps-service" / "src" / "ps_service" / "metrics"
@@ -77,11 +78,9 @@ def test_the_claim_patterns_do_catch_the_old_wording(phrase: str) -> None:
 
 
 def test_the_container_architecture_has_a_metrics_component_section() -> None:
-    text = CONTAINER_DOC.read_text(encoding="utf-8")
+    text = all_pages()
 
-    assert "- [Metrics](#metrics)" in text
-    assert "\n### Metrics\n" in text
-    assert "| Metrics | `ps.service.metrics` |" in text
+    assert "| [Metrics](./metrics/) | `ps.service.metrics` |" in text
     assert "`ps_service.metrics`" in text
     assert "        Metrics[Metrics]" in text
     assert "ExposeMetrics" in text
@@ -89,16 +88,14 @@ def test_the_container_architecture_has_a_metrics_component_section() -> None:
 
 
 def test_every_metrics_module_is_registered_in_the_container_architecture() -> None:
-    text = CONTAINER_DOC.read_text(encoding="utf-8")
+    text = all_pages()
 
     for module in sorted(METRICS_SOURCE.glob("*.py")):
         assert f"ps-service/src/ps_service/metrics/{module.name}" in text, module.name
 
 
 def test_the_process_harness_documents_the_metrics_route() -> None:
-    text = CONTAINER_DOC.read_text(encoding="utf-8")
-    harness = text[text.index("\n### Process Harness\n") :]
-    harness = harness[: harness.index("\n### Domain Schema\n")]
+    harness = component_page("Process Harness")
 
     assert "/metrics" in harness
     assert "outermost" in harness
@@ -107,7 +104,7 @@ def test_the_process_harness_documents_the_metrics_route() -> None:
 
 def test_the_solution_architecture_lists_the_metrics_component_with_the_same_domain_path() -> None:
     solution = SOLUTION_DOC.read_text(encoding="utf-8")
-    container = CONTAINER_DOC.read_text(encoding="utf-8")
+    container = all_pages()
 
     assert "| Metrics |" in solution
     assert "ps.service.metrics" in solution

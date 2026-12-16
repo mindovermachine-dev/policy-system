@@ -13,8 +13,9 @@ from pathlib import Path
 
 import pytest
 
+from ps_test_support.architecture_pages import all_pages, component_page
+
 _REPO = Path(__file__).resolve().parents[3]
-_ARCHITECTURE = _REPO / "docs" / "architecture" / "ps-service-container-architecture.md"
 _PYTHON_STANDARD = (
     _REPO / "docs" / "content" / "development" / "coding-standards" / "python" / "index.md"
 )
@@ -24,11 +25,7 @@ _LOGGING_AUDIT = _REPO / "docs" / "audits" / "logging-audit.md"
 def _architecture_row(action: str) -> str:
     """Return the container-architecture table row for `action`."""
     prefix = f"| {action} |"
-    rows = [
-        line
-        for line in _ARCHITECTURE.read_text(encoding="utf-8").splitlines()
-        if line.startswith(prefix)
-    ]
+    rows = [line for line in all_pages().splitlines() if line.startswith(prefix)]
     assert len(rows) == 1, f"expected one {action} row, found {len(rows)}"
     return rows[0]
 
@@ -41,14 +38,13 @@ def test_container_architecture_verify_token_row_logs_no_token_claim_on_success(
 
 
 def test_architecture_logging_section_attaches_no_local_test_principal_to_query_entries() -> None:
-    text = _ARCHITECTURE.read_text(encoding="utf-8")
+    text = all_pages()
 
     assert "attached to every query" + "'s structured log entry" not in text
 
 
 def test_container_architecture_logging_section_says_log_entries_carry_no_user_identifier() -> None:
-    text = _ARCHITECTURE.read_text(encoding="utf-8")
-    logging_section = text.split("\n### Logging\n", 1)[1].split("\n### ", 1)[0]
+    logging_section = component_page("Logging")
 
     assert (
         "Log entries carry no user identifier; actor attribution is in the Audit component."

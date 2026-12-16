@@ -17,9 +17,9 @@ curated-content/
 Each `{INSTRUMENT_ID}/` directory is produced once, by a project maintainer, via
 `tools/curated-export/export_instrument.py` run against an already-ingested source —
 see
-[`ps-service-container-architecture.md`'s Export section](../docs/architecture/ps-service-container-architecture.md#export)
+[Export](https://docs.mindovermachine.dev/policy-system/development/architecture/ps-service/export/)
 for the mechanism, and
-[`ps-service-container-architecture.md`'s Restore section](../docs/architecture/ps-service-container-architecture.md#restore)
+[Restore](https://docs.mindovermachine.dev/policy-system/development/architecture/ps-service/restore/)
 for how the `restore-instrument` tool (the `ps-restore-instrument` skill) loads one back into a target
 deployment. The export CLI needs more than FalkorDB and an LLM provider: it writes the
 embedding backfill through the Graph Write Gateway, so the PS state Postgres (the graph

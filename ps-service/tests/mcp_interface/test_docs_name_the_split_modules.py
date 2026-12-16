@@ -13,10 +13,10 @@ from pathlib import Path
 import pytest
 
 import ps_service.mcp_interface as mcp_package
+from ps_test_support.architecture_pages import all_pages, component_page
 
 _REPO = Path(__file__).resolve().parents[3]
 _MI = Path(mcp_package.__file__).parent
-_ARCHITECTURE = _REPO / "docs" / "architecture" / "ps-service-container-architecture.md"
 _LEVEL2 = _REPO / "docs" / "content" / "development" / "coding-standards" / "python" / "index.md"
 _THREAT_MAP = _REPO / ".agents" / "skills" / "ps-pentest" / "threat-coverage-map.md"
 _AUTHOR_SKILL = _REPO / "ps-skills" / "ps-plugin" / "skills" / "ps-author-policy" / "SKILL.md"
@@ -30,14 +30,13 @@ def _section(text: str, start: str, end: str) -> str:
 
 
 def _architecture_registration() -> str:
-    text = _ARCHITECTURE.read_text(encoding="utf-8")
-    mcp = text.split("\n### MCP Interface\n", 1)[1]
-    return _section(mcp, "#### Implementation Registration", "\n#### Actions")
+    page = component_page("MCP Interface")
+    return _section(page, "## Implementation Registration", "\n## Actions")
 
 
 def _architecture_authorization() -> str:
-    text = _ARCHITECTURE.read_text(encoding="utf-8")
-    return _section(text, "\n#### MCP tool authorization\n", "\n---\n")
+    page = component_page("MCP Interface")
+    return _section(page, "\n## MCP tool authorization\n", "\n## ")
 
 
 @pytest.mark.parametrize("stem", _MODULE_STEMS)
@@ -63,7 +62,7 @@ def test_architecture_front_door_row_no_longer_claims_to_register_the_tools_itse
 
 
 def test_architecture_curated_source_row_names_the_catalog_tools_module() -> None:
-    text = _ARCHITECTURE.read_text(encoding="utf-8")
+    text = all_pages()
     (row,) = [
         line
         for line in text.splitlines()

@@ -54,7 +54,7 @@ run them all with `gh insitu run trunk-worthy test audit`.
 Architecture and domain documentation lives in [docs/](./docs):
 
 - [`docs/architecture/ps-solution-architecture.md`](./docs/architecture/ps-solution-architecture.md) — system context and containers
-- [`docs/architecture/ps-service-container-architecture.md`](./docs/architecture/ps-service-container-architecture.md) — PS Service component design
+- [PS Service](https://docs.mindovermachine.dev/policy-system/development/architecture/ps-service/) — components, one page each
 - [Concepts](https://docs.mindovermachine.dev/policy-system/concepts/) and [Domain model](https://docs.mindovermachine.dev/policy-system/reference/domain-model/) — the graph's entities, relationships, and vocabulary
 
 ## Repository layout

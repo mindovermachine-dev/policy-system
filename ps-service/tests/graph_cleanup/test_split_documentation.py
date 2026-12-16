@@ -14,8 +14,9 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from ps_test_support.architecture_pages import all_pages
+
 _REPO = Path(__file__).resolve().parents[3]
-_CONTAINER_ARCHITECTURE = _REPO / "docs" / "architecture" / "ps-service-container-architecture.md"
 _USER_GUIDE = _REPO / "docs" / "artifacts" / "user-guide.md"
 _DOMAIN_CONCEPTS = (
     _REPO / "ps-service" / "src" / "ps_service" / "mcp_interface" / "ps-domain-concepts.md"
@@ -43,7 +44,7 @@ def _lines_naming(text: str, needle: str) -> list[str]:
 
 
 def test_the_container_architecture_lists_the_resolution_tools_with_their_group() -> None:
-    text = _CONTAINER_ARCHITECTURE.read_text(encoding="utf-8")
+    text = all_pages()
 
     group_lines = [
         line
@@ -57,7 +58,7 @@ def test_the_container_architecture_lists_the_resolution_tools_with_their_group(
 
 
 def test_the_container_architecture_specifies_the_resolution_list_action() -> None:
-    text = _CONTAINER_ARCHITECTURE.read_text(encoding="utf-8")
+    text = all_pages()
 
     [action_row] = [
         line for line in text.splitlines() if line.startswith("| ListCapabilityResolutions |")
@@ -89,7 +90,7 @@ def test_the_user_guide_explains_what_each_automatic_resolution_entry_shows() ->
 
 
 def test_the_container_architecture_specifies_the_split_preview_and_approval() -> None:
-    text = _CONTAINER_ARCHITECTURE.read_text(encoding="utf-8")
+    text = all_pages()
 
     [action_row] = [line for line in text.splitlines() if line.startswith("| SplitCapability |")]
     for fragment in (
@@ -117,7 +118,7 @@ def _flat(text: str) -> str:
 
 
 def test_the_container_architecture_specifies_the_split_execution() -> None:
-    text = _CONTAINER_ARCHITECTURE.read_text(encoding="utf-8")
+    text = all_pages()
 
     [constraint] = [
         line
@@ -219,7 +220,7 @@ def test_the_skill_error_reference_names_every_split_refusal() -> None:
 
 
 def test_the_container_architecture_specifies_the_audited_signer_refusal() -> None:
-    text = _CONTAINER_ARCHITECTURE.read_text(encoding="utf-8")
+    text = all_pages()
 
     [actor_bound] = _table_rows(text, "Actor-bound")
     for fragment in ("verifies", "voided", "`failed`", "`signer_not_bound_actor`", "no row"):

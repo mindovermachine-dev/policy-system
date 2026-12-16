@@ -3,7 +3,7 @@
 This component reads the curated-content catalog listing and, per instrument, the artifact
 (manifest plus baseline and native graph blobs) from a configurable HTTP(S) source, instead of
 a copy packaged at build time. Domain path: `ps.service.curatedsource`
-(`docs/architecture/ps-service-container-architecture.md`).
+(`docs/content/development/architecture/ps-service/curated-source/index.md`).
 
 Re-exports `CuratedSourceConfigurationError` and `CuratedSourceFetchError`
 (`ps_service.curated_source.errors`), as the `ps_service.restore` and `ps_service.export`

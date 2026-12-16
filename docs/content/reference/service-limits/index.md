@@ -33,7 +33,7 @@ The metrics scrape has its own fixed limits: 2 seconds to connect and 2000 ms fo
 | State Postgres does not answer at startup | The state migration fails, and the pod exits and restarts. | Pod log and restarts |
 | State Postgres does not answer on a request | The request fails with a fixed "unavailable" error. | `state_postgres` in `unhealthy_dependencies`. `/readyz` answers `503` until the database answers again. |
 | A statement in the state Postgres takes too long | The server cancels it, and the request fails with a fixed error that holds no SQL, host or driver text. | `state_postgres` in `unhealthy_dependencies`, until the next successful call to the database |
-| Passkey signing Postgres does not answer | Startup logs a warning and continues. Approvals fail. | `passkey_signing_postgres` in `unhealthy_dependencies` |
+| Passkey signing Postgres does not answer | Startup logs a warning and continues. Approvals fail. | `passkey_signing_postgres` in `unhealthy_dependencies`, if the database did not answer at startup. It is not checked again until PS Service restarts. |
 
 ### Which timeout to change
 

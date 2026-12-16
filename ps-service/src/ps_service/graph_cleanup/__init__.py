@@ -7,7 +7,7 @@ Capability from a draft governing policy, or reverses an earlier merge. Domain p
 `ps.service.graphcleanup`.
 
 The component is separate from Company Merge, which only adds and merges during the pipeline
-(`docs/architecture/ps-service-container-architecture.md`, Company Merge). Company Merge
+(`docs/content/development/architecture/ps-service/company-merge/index.md`). Company Merge
 follows the `Merged<Kind>` markers this component writes but never creates them.
 """
 

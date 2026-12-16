@@ -10,32 +10,28 @@ from __future__ import annotations
 
 import asyncio
 import re
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
 
 from ps_service.mcp_interface import mcp_server
+from ps_test_support.architecture_pages import component_path
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
+    from pathlib import Path
 
-_ARCHITECTURE = (
-    Path(__file__).resolve().parents[3]
-    / "docs"
-    / "architecture"
-    / "ps-service-container-architecture.md"
-)
-_CONVENTION_HEADING = "#### Tool naming convention"
+_MCP_INTERFACE_PAGE = component_path("MCP Interface")
+_CONVENTION_HEADING = "## Tool naming convention"
 _VERB_ROW = re.compile(r"^\| `([a-z]+)` \|", re.MULTILINE)
 _KEBAB_NAME = re.compile(r"[a-z]+(-[a-z]+)+")
 
 
-def documented_verbs(document: Path = _ARCHITECTURE) -> frozenset[str]:
+def documented_verbs(document: Path = _MCP_INTERFACE_PAGE) -> frozenset[str]:
     """The verbs listed in the document's "Tool naming convention" table."""
     text = document.read_text(encoding="utf-8")
     assert _CONVENTION_HEADING in text, f"{document.name} has no '{_CONVENTION_HEADING}' section"
-    section = text.split(_CONVENTION_HEADING, 1)[1].split("\n#### ", 1)[0]
+    section = text.split(_CONVENTION_HEADING, 1)[1].split("\n## ", 1)[0]
     verbs = frozenset(_VERB_ROW.findall(section))
     assert verbs, f"the '{_CONVENTION_HEADING}' section lists no verbs"
     return verbs

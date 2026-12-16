@@ -13,6 +13,10 @@ The steps from picking an issue to delivering it are in
 - [Checks](./checks/): what runs when, and how to fix a failure.
 - [Coding principles](./coding-standards/) and the [Python standard](./coding-standards/python/): the rules for code.
 
+## Understand the architecture
+
+- [Architecture](./architecture/): the parts of Policy System and how they work together.
+
 ## Maintain the project
 
 - [Triage issues](./triage/): how to classify an issue, and which one to work on next.
@@ -26,5 +30,3 @@ The steps from picking an issue to delivering it are in
 - [Verify the evaluator](./evaluator-verification/): what is verified, what is open and how to record a result.
 - [Check the Authentik blueprint](./authentik-blueprint/): how CI tests the blueprint, and how to run the test yourself.
 - [Test the security posture](./security-test/): what the security test covers, and how to run it.
-
-The architecture documents are in the [docs folder on GitHub](https://github.com/mindovermachine-dev/policy-system/tree/main/docs/architecture).

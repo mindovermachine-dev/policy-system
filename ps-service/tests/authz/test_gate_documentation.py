@@ -20,6 +20,7 @@ from ps_service.mcp_interface import (
     cypher_tools,
     policy_transition_tools,
 )
+from ps_test_support.architecture_pages import all_pages, component_page
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -27,7 +28,6 @@ if TYPE_CHECKING:
 _REPO = Path(__file__).resolve().parents[3]
 _SRC = _REPO / "ps-service" / "src" / "ps_service"
 _TESTS = _REPO / "ps-service" / "tests"
-_ARCHITECTURE = _REPO / "docs" / "architecture" / "ps-service-container-architecture.md"
 _LOGGING_AUDIT = _REPO / "docs" / "audits" / "logging-audit.md"
 _DOCUMENTATION_AUDIT = _REPO / "docs" / "audits" / "documentation-audit.md"
 _USER_GUIDE = _REPO / "docs" / "artifacts" / "user-guide.md"
@@ -131,7 +131,7 @@ def test_cypher_tool_docstring_says_it_writes_one_audit_row_and_nothing_to_the_g
 
 
 def test_architecture_audit_section_lists_the_new_actions_and_the_attributable_facts_rule() -> None:
-    section = _section(_text(_ARCHITECTURE), "\n### Audit\n", "\n### Graph Write Gateway\n")
+    section = component_page("Audit")
 
     for action in _NEW_ACTIONS:
         assert action in section, action
@@ -149,11 +149,11 @@ def test_architecture_audit_section_lists_the_new_actions_and_the_attributable_f
     ],
 )
 def test_architecture_file_tables_list_every_new_module(path: str) -> None:
-    assert f"`{path}`" in _text(_ARCHITECTURE)
+    assert f"`{path}`" in all_pages()
 
 
 def test_architecture_authorization_names_the_pure_check_and_the_request_gate() -> None:
-    section = _section(_text(_ARCHITECTURE), "\n### Authorization\n", "\n### Policy Lifecycle\n")
+    section = component_page("Authorization")
 
     assert "CheckRole" in section
     assert "EnforceRoleGate" in section
