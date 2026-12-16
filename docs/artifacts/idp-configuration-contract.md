@@ -163,7 +163,7 @@ password:
 
   The blueprint is applied to the pinned Authentik image in CI by the `authentik-blueprint`
   workflow (`.github/workflows/authentik-blueprint.yml`), a job that runs in parallel with the
-  trunk-worthy wave of the wrapup and ready flows; the ready flow's merge to trunk waits for it.
+  other checks of the ready flow; the ready flow's merge to trunk waits for it. Issue branches do not run it.
   The check runs only when a path listed in `scripts/authentik-blueprint-triggers.txt` changed since the
   merge base with `origin/main` (that file is the source of truth for the paths). When none
   changed, the check logs `authentik-blueprint: skipped` with the reason and exits 0 without

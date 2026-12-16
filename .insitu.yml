@@ -109,6 +109,36 @@ inventory:
     command: uv run pytest -q
     timeout: 10m
 
+  # The four checks below are the `pytest` check in four parts of about equal run time, so
+  # on_ready.yml can run them on separate runners. pytest-rest is the whole suite minus what the
+  # other three run, so a new test directory is always covered. test_insitu_waves.py fails if a test
+  # file is in no part or in two.
+  - id: pytest-eval-script
+    name: Run the eval script tests
+    command: uv run pytest -q ps-service/tests/deploy_eval/test_eval_script.py
+    timeout: 10m
+
+  - id: pytest-deploy
+    name: Run the other deploy script tests
+    command: uv run pytest -q ps-service/tests/deploy_eval ps-service/tests/deploy_lib ps-service/tests/deploy_ps --ignore=ps-service/tests/deploy_eval/test_eval_script.py
+    timeout: 10m
+
+  - id: pytest-service
+    name: Run the service interface, access and graph gateway tests
+    command: uv run pytest -q ps-service/tests/api ps-service/tests/auth ps-service/tests/authz ps-service/tests/graph_gateway ps-service/tests/invitations ps-service/tests/mcp_interface ps-service/tests/metrics ps-service/tests/passkey_signing
+    timeout: 10m
+
+  - id: pytest-rest
+    name: Run every test the other three parts leave out
+    command: uv run pytest -q --ignore=ps-service/tests/deploy_eval --ignore=ps-service/tests/deploy_lib --ignore=ps-service/tests/deploy_ps --ignore=ps-service/tests/api --ignore=ps-service/tests/auth --ignore=ps-service/tests/authz --ignore=ps-service/tests/graph_gateway --ignore=ps-service/tests/invitations --ignore=ps-service/tests/mcp_interface --ignore=ps-service/tests/metrics --ignore=ps-service/tests/passkey_signing
+    timeout: 10m
+
+  # Early feedback on an issue branch, not a gate: on_ready.yml runs the whole suite.
+  - id: pytest-changed
+    name: Run the tests of the areas this branch changed
+    command: uv run python scripts/run_changed_tests.py
+    timeout: 10m
+
   - id: authentik-blueprint
     name: Apply the chart's Authentik blueprint to the pinned Authentik image
     command: ./scripts/check-authentik-blueprint.sh
@@ -289,18 +319,57 @@ waves:
       - helm-unittest
 
   - id: test
-    name: Slow checks that run in CI after trunk-worthy passes
+    name: Slow checks, the whole suite on one machine
     parallel: true
     checks:
       - pytest
       - basedpyright
 
   - id: audit
-    name: Checks that run in CI after test passes
+    name: Dependency and action reference checks
     parallel: true
     checks:
       - pip-audit
       - action-refs
+
+  # The waves below are for CI. on_ready.yml runs the checks of the `test` wave on five runners:
+  # `types` in the build job and the four parts of the suite in the pytest jobs. Do not run two parts
+  # at the same time on one machine: each sizes its workers for all of it.
+  - id: types
+    name: Type checking
+    parallel: true
+    checks:
+      - basedpyright
+
+  - id: test-eval-script
+    name: Eval script tests
+    parallel: true
+    checks:
+      - pytest-eval-script
+
+  - id: test-deploy
+    name: Other deploy script tests
+    parallel: true
+    checks:
+      - pytest-deploy
+
+  - id: test-service
+    name: Service interface, access and graph gateway tests
+    parallel: true
+    checks:
+      - pytest-service
+
+  - id: test-rest
+    name: All other tests
+    parallel: true
+    checks:
+      - pytest-rest
+
+  - id: test-changed
+    name: Tests of the changed areas, run on every push to an issue branch
+    parallel: true
+    checks:
+      - pytest-changed
 
   - id: "fix-all"
     name: "Fix anything that can be fixed automatically"

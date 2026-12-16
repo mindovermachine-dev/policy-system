@@ -18,6 +18,7 @@ if TYPE_CHECKING:
 
 LINT_JOB = "lint-commit-header"
 BUILD_JOB = "build"
+PYTEST_JOB = "pytest"
 BLUEPRINT_JOB = "authentik-blueprint"
 MERGE_JOB = "merge-to-trunk"
 LINT_SCRIPT_PATH = "scripts/release/lint-commit-header.sh"
@@ -31,10 +32,13 @@ def _lint_step(workflow: WorkflowFile) -> dict[str, object]:
     return steps[0]
 
 
-def test_merge_to_trunk_needs_the_header_lint_job(on_ready_workflow: WorkflowFile) -> None:
+def test_merge_to_trunk_needs_every_other_job(on_ready_workflow: WorkflowFile) -> None:
     needs = on_ready_workflow.needs(on_ready_workflow.job(MERGE_JOB))
 
-    assert set(needs) == {BUILD_JOB, LINT_JOB, BLUEPRINT_JOB}, f"`{MERGE_JOB}` needs {needs}"
+    assert set(needs) == {BUILD_JOB, PYTEST_JOB, LINT_JOB, BLUEPRINT_JOB}, (
+        f"`{MERGE_JOB}` needs {needs}"
+    )
+    assert set(needs) == set(on_ready_workflow.jobs) - {MERGE_JOB}
 
 
 def test_header_lint_job_declares_contents_read_and_checks_out(

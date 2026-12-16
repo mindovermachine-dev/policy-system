@@ -38,7 +38,8 @@ The workflow is as follows:
    The issue title must carry a conventional-commit type (`feat: ...`, `fix: ...`,
    etc. -- see [Releasing](#releasing) for the full allow-list)
 
-2. Make your changes. Run tests (see [Testing](#testing) below).
+2. Make your changes. Run the tests for what you are changing (see [Testing](#testing) below).
+   You do not need to run the whole suite: CI does that in step 4.
 
 3. Commit and push your progress to the issue branch as you go:
 
@@ -46,7 +47,8 @@ The workflow is as follows:
    gh tt wrapup "<commit message>"
    ```
 
-   Repeat steps 2-3 as many times as needed.
+   The push runs the quick checks and the tests of the areas you changed. Repeat steps 2-3 as many
+   times as needed.
 
 4. When the issue is done run:
 
@@ -55,8 +57,9 @@ The workflow is as follows:
    ```
 
    Pushing a `ready/*` branch triggers `on_ready.yml`: it runs the
-   full `trunk-worthy test audit` gate, then auto-merges to `main` -- no manual Pull
-   Request needed. Once merged, `ps-service`, `policy-service plugin` and `ps-cli`
+   same checks as the `trunk-worthy test audit` gate on parallel runners, then auto-merges to `main` -- no manual Pull
+   Request needed. If a check fails, nothing is merged: fix it on the issue branch, `wrapup`, and
+   `deliver` again. Once merged, `ps-service`, `policy-service plugin` and `ps-cli`
    releases are cut automatically -- see [Releasing](#releasing) below.
 
 ## Development Setup
@@ -238,9 +241,9 @@ and [`docs/coding-standards/level1-coding-principles.md`](docs/coding-standards/
 Python code is linted with **ruff** (`select = ["ALL"]` minus a documented opt-out
 list), formatted with **ruff format**, type-checked with **basedpyright** in strict
 mode, and its dependencies audited with **pip-audit**. Config lives in the root
-`pyproject.toml`. `on_ready.yml` runs `gh insitu run trunk-worthy test audit` and `on_dev.yml` runs
-`gh insitu run trunk-worthy`: ruff check and ruff format run in the `trunk-worthy` wave, which is also the git commit hook; basedpyright runs in the
-`test` wave and pip-audit in the `audit` wave. A violation blocks the commit or fails CI.
+`pyproject.toml`. ruff check and ruff format run in the `trunk-worthy` wave, which is also the git
+commit hook and runs on every push; basedpyright and pip-audit run on `ready/*` branches. A
+violation blocks the commit or fails CI.
 
 ## Testing
 
@@ -307,7 +310,18 @@ Keep the repository `addopts` when selecting live markers across packages, for e
 which same-named test files in different packages collide at collection. `-o addopts=""` is only
 safe for a single test file.
 
-Run the full local gate exactly as CI does:
+Before a `wrapup`, the tests of the areas your branch changed are enough. Add `--list` to see the
+selection without running it:
+
+```bash
+uv run python scripts/run_changed_tests.py
+```
+
+The selection goes by directory, so it can miss a test in another package that your change breaks.
+`on_ready.yml` runs the whole suite before the merge and catches that.
+
+You can run every check on your own machine, for example to reproduce a failure in `on_ready.yml`.
+It is not a step before `gh tt deliver`, because `on_ready.yml` runs the same checks:
 
 ```bash
 uv sync --group dev
@@ -318,14 +332,28 @@ The waves run in order and a failing wave stops the later ones. `trunk-worthy` i
 wave that also runs in the git commit hook; `test` holds pytest and basedpyright; `audit`
 holds pip-audit and the action-reference check.
 
+CI runs the same checks on more than one machine, so it names other waves:
+
+- `on_dev.yml` runs two jobs side by side on every push to an issue branch: `trunk-worthy` and
+  `test-changed`. `test-changed` runs `scripts/run_changed_tests.py`: the tests of the changed
+  areas, and always `ps-service/tests/scripts`, which fails when a check, a pin or its
+  documentation is out of step. A new push cancels the run of the older one on the same branch.
+- `on_ready.yml` runs five check jobs side by side: `trunk-worthy types audit`, `test-eval-script`,
+  `test-deploy`, `test-service` and `test-rest`. The last four are the default pytest suite in four
+  parts of about equal run time. `test-rest` is everything the other three leave out, so a new test
+  directory needs no change here. Next to them it applies the Authentik blueprint when a path in
+  `scripts/authentik-blueprint-triggers.txt` changed. That takes about four minutes, so issue
+  branches do not run it. Run `./scripts/check-authentik-blueprint.sh` yourself when you change the
+  blueprint (needs podman or docker).
+
 ## Automated guardrails
 
 Mechanical rules from the audits in [`docs/audits/`](docs/audits/) are checked automatically so
 the cleanup does not regress. Each check is defined once in `.insitu.yml` and runs over the whole
 tree in the `trunk-worthy` wave: in the git commit hook (`.githooks/pre-commit`) and on every push to an issue branch (`on_dev.yml`). The
 hook checks the working tree, not the index, so a commit passes or fails on what CI will see.
-There is no push-time hook; `on_dev.yml` runs only `trunk-worthy` and `on_ready.yml` runs all three
-waves before the merge, so run `gh insitu run trunk-worthy test audit` locally before `gh tt deliver`. A failure prints
+There is no push-time hook, and an issue branch runs only `trunk-worthy` and `test-changed`;
+`on_ready.yml` runs every check before the merge. A failure prints
 `RULE <rule-id>: <file>:<line>: <what>. How to fix: <one line>` for the scripts, and the tool's
 own message for the third-party checks.
 
@@ -346,8 +374,8 @@ at commit time.
 
 ### Structural tests in the default `pytest` run
 
-Six guards are ordinary tests in the default `uv run pytest`, so they also run in CI's `pytest`
-check. They need no live service and use only dummy values. They fail, and never skip, when
+Six guards are ordinary tests in the default `uv run pytest`, so they also run in CI's
+`pytest-rest` check. They need no live service and use only dummy values. They fail, and never skip, when
 `helm` or the Authentik chart archive is missing. Each exemption a guard allows is stated, with its
 reason, in the guard's module docstring.
 
