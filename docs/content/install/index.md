@@ -20,4 +20,6 @@ See [what has been verified](https://github.com/mindovermachine-dev/policy-syste
 | Set up a server on your own Kubernetes cluster | [Install the server](./server/) |
 | Set up a server from your own Git repository with Argo CD | [Install with Argo CD](./argocd/) |
 | Have a script create a cluster and a server on Azure | [Install on Azure with the script](./azure/) |
+| Use Ollama, or your own Azure models | [Connect a language model](./language-model/) |
+| Let users log in with an existing account | [Use your own identity provider](./identity-provider/) |
 | Use a server that someone else has set up | [Set up your computer](./client/) |

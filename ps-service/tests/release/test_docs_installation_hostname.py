@@ -37,8 +37,8 @@ _MOVED_PAGES = (
     _VERIFICATION,
     _LIMITS,
 )
-_IDP = _ARTIFACTS / "idp-configuration-contract.md"
-_VALUES_REFERENCE = _ARTIFACTS / "helm-chart-values-reference.md"
+_IDP = _SITE / "reference" / "identity-provider" / "index.md"
+_VALUES_REFERENCE = _SITE / "reference" / "helm-values" / "index.md"
 _DOCS = (_INSTALL, *_MOVED_PAGES, _IDP, _VALUES_REFERENCE, *_EVAL_PAGES)
 _ISSUER_DOCS = (_INSTALL, _IDP, _VALUES_REFERENCE, _EVAL_SCRIPT)
 _VERSION = re.compile(r"\d+\.\d+")
@@ -118,8 +118,8 @@ def test_migration_page_covers_both_older_names() -> None:
 def test_values_reference_row_states_the_script_default_and_the_local_rejection() -> None:
     rows = [
         line
-        for line in (_ARTIFACTS / "helm-chart-values-reference.md").read_text().splitlines()
-        if line.startswith("| `psService.authentikHostname`")
+        for line in _page_section(_VALUES_REFERENCE, "## Values that the scripts set").split("| |")
+        if line.strip().startswith("`psService.authentikHostname`")
     ]
 
     assert len(rows) == 1
@@ -128,7 +128,7 @@ def test_values_reference_row_states_the_script_default_and_the_local_rejection(
 
 
 def test_idp_contract_says_the_redirect_uris_hold_no_hostname() -> None:
-    text = (_ARTIFACTS / "idp-configuration-contract.md").read_text()
+    text = _IDP.read_text()
     section = text.split("### Grants and redirect URIs of the `ps-cli` provider", 1)[1]
     section = section.split("\n## ", 1)[0].split("\n### ", 1)[0]
 
@@ -273,9 +273,9 @@ def test_guides_open_the_evaluator_admin_ui_through_a_port_forward_under_the_aut
 
 
 def test_values_reference_gives_the_evaluator_authentik_base_url_under_the_auth_prefix() -> None:
-    text = _squash((_ARTIFACTS / "helm-chart-values-reference.md").read_text())
+    text = _squash(_VALUES_REFERENCE.read_text())
 
-    assert "evaluator `https://<hostname>:30443/auth`" in text
+    assert "| `psService.authentik.publicUrl` | `https://<hostname>:30443/auth` |" in text
     assert "`AUTHENTIK_WEB__PATH=/auth/`" in text
 
 

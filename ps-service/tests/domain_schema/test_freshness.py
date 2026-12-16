@@ -14,7 +14,6 @@ from ps_service.domain_schema.freshness import GENERATED_DOCS, SITE_DOC
 
 _REPO = Path(__file__).resolve().parents[3]
 _INTAKE_COPIES = (
-    "docs/artifacts/schemas/internal-regulation-intake.v1.schema.json",
     "ps-service/src/ps_service/api/schemas/internal_regulation_intake_v1.schema.json",
     "ps-cli/src/ps_cli/schemas/internal_regulation_intake_v1.schema.json",
 )
@@ -87,7 +86,7 @@ def test_a_region_missing_from_a_document_is_drift(
 def test_one_byte_change_in_an_intake_copy_is_drift(
     tree: Path, capsys: pytest.CaptureFixture[str], relative: str
 ) -> None:
-    """Each of the three committed intake schema copies is compared."""
+    """Each of the committed intake schema copies is compared."""
     _flip_one_byte(tree / relative)
 
     assert _check(tree) == 1

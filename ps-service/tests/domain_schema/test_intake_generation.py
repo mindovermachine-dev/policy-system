@@ -16,7 +16,6 @@ from ps_service.domain_schema.__main__ import build_parser, main
 from ps_service.domain_schema.intake import generate_intake_schema
 
 _REPO = Path(__file__).resolve().parents[3]
-_DOCS_COPY = _REPO / "docs" / "artifacts" / "schemas" / "internal-regulation-intake.v1.schema.json"
 _SERVICE_COPY = (
     _REPO / "ps-service/src/ps_service/api/schemas/internal_regulation_intake_v1.schema.json"
 )
@@ -26,7 +25,7 @@ _FORBIDDEN_SUBCOMMANDS = ("write-intake", "write-intake-schema")
 
 def test_generated_intake_schema_is_byte_identical_to_committed() -> None:
     """Generation from `DOMAIN_SCHEMA` reproduces the committed bytes."""
-    committed = _DOCS_COPY.read_bytes()
+    committed = _SERVICE_COPY.read_bytes()
 
     assert generate_intake_schema(DOMAIN_SCHEMA).encode("utf-8") == committed
 
@@ -34,18 +33,15 @@ def test_generated_intake_schema_is_byte_identical_to_committed() -> None:
 def test_generated_intake_schema_is_valid_json_with_the_committed_top_level_order() -> None:
     parsed = json.loads(generate_intake_schema(DOMAIN_SCHEMA))
 
-    assert list(parsed) == list(json.loads(_DOCS_COPY.read_text(encoding="utf-8")))
+    assert list(parsed) == list(json.loads(_SERVICE_COPY.read_text(encoding="utf-8")))
     assert list(parsed["$defs"]) == list(
-        json.loads(_DOCS_COPY.read_text(encoding="utf-8"))["$defs"]
+        json.loads(_SERVICE_COPY.read_text(encoding="utf-8"))["$defs"]
     )
 
 
-def test_three_committed_copies_are_identical() -> None:
-    """Docs, ps-service and ps-cli copies hold the same bytes."""
-    docs = _DOCS_COPY.read_bytes()
-
-    assert _SERVICE_COPY.read_bytes() == docs
-    assert _CLI_COPY.read_bytes() == docs
+def test_both_committed_copies_are_identical() -> None:
+    """The ps-service and ps-cli copies hold the same bytes."""
+    assert _CLI_COPY.read_bytes() == _SERVICE_COPY.read_bytes()
 
 
 def test_generator_does_not_write_files(capsys: pytest.CaptureFixture[str]) -> None:
@@ -63,15 +59,15 @@ def test_print_intake_prints_the_committed_bytes(capsys: pytest.CaptureFixture[s
     exit_code = main(["print-intake"])
 
     assert exit_code == 0
-    assert capsys.readouterr().out == _DOCS_COPY.read_text(encoding="utf-8")
+    assert capsys.readouterr().out == _SERVICE_COPY.read_text(encoding="utf-8")
 
 
 def test_print_intake_does_not_modify_the_committed_files(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    before = [path.read_bytes() for path in (_DOCS_COPY, _SERVICE_COPY, _CLI_COPY)]
+    before = [path.read_bytes() for path in (_SERVICE_COPY, _SERVICE_COPY, _CLI_COPY)]
 
     main(["print-intake"])
     capsys.readouterr()
 
-    assert [path.read_bytes() for path in (_DOCS_COPY, _SERVICE_COPY, _CLI_COPY)] == before
+    assert [path.read_bytes() for path in (_SERVICE_COPY, _SERVICE_COPY, _CLI_COPY)] == before

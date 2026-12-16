@@ -18,10 +18,8 @@ from ps_service.domain_schema.intake import INTAKE_PROFILE, intake_property_defs
 
 _COMMITTED = (
     Path(__file__).resolve().parents[3]
-    / "docs"
-    / "artifacts"
-    / "schemas"
-    / "internal-regulation-intake.v1.schema.json"
+    / "ps-service/src/ps_service/api/schemas"
+    / "internal_regulation_intake_v1.schema.json"
 )
 _DEFS = json.loads(_COMMITTED.read_text(encoding="utf-8"))["$defs"]
 _LABELS = (

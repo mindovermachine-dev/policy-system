@@ -10,7 +10,7 @@ from pathlib import Path
 
 _REPO = Path(__file__).resolve().parents[2]
 _ARCH = _REPO / "docs" / "architecture" / "ps-service-container-architecture.md"
-_VALUES_REFERENCE = _REPO / "docs" / "artifacts" / "helm-chart-values-reference.md"
+_VALUES_REFERENCE = _REPO / "docs" / "content" / "reference" / "helm-values" / "index.md"
 _BUDGET_SETTING = "PS_SERVICE_SHUTDOWN_STOP_BUDGET_SECONDS"
 
 

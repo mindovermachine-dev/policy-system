@@ -28,7 +28,7 @@ _EXCLUDED_PREFIXES = ("docs/audits/", "spikes/")
 _MUST_BE_SCANNED = (
     ".devcontainer/docker-compose.yml",
     "CONTRIBUTING.md",
-    "docs/artifacts/helm-chart-values-reference.md",
+    "docs/content/reference/helm-values/index.md",
     "tools/graph-ingestion/load_all.sh",
     "tools/graph-ingestion/load_graph.py",
     "charts/policy-system/tests/falkordb-deployment_test.yaml",

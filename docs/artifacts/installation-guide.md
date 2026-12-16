@@ -370,7 +370,7 @@ Things to know:
 For the `ps-cli` configuration reference (context and credential storage, environment
 variables, config files), see [User Guide: Appendix — ps-cli
 reference](./user-guide.md#appendix-ps-cli-reference). For PS Service and chart configuration,
-see the [Helm Chart Values Reference](./helm-chart-values-reference.md).
+see the [Helm Chart Values Reference](https://docs.mindovermachine.dev/policy-system/reference/helm-values/).
 
 ---
 
@@ -669,9 +669,9 @@ declaration in Claude Desktop (`oauth.clientId`) is untested, and claude.ai is n
 **The connector must use the existing `ps-cli` client**, not a new one. The token's `aud` is the
 client ID, and PS Service accepts it only when `PS_AUTH_AUDIENCE` equals that client ID.
 The chart provisions the client. The grants and redirect URIs are in the
-[IdP configuration contract](./idp-configuration-contract.md#grants-and-redirect-uris-of-the-ps-cli-provider).
+[IdP configuration contract](https://docs.mindovermachine.dev/policy-system/reference/identity-provider/#grants-and-redirect-uris-of-the-ps-cli-provider).
 For an identity provider other than Authentik, see
-[Other identity providers](./idp-configuration-contract.md#other-identity-providers).
+[Other identity providers](https://docs.mindovermachine.dev/policy-system/install/identity-provider/#check-that-claude-can-use-your-provider).
 
 Two behaviours of Claude Code 2.1.236 (CLI), Verified. They are also expected in the
 Desktop Code tab, but not separately verified there. They are not claimed for Chat, Cowork or
@@ -784,7 +784,7 @@ and names it.
 If you run `helm upgrade` yourself, add `--set psService.publicUrl=https://<hostname>`. The value
 has no path, query or fragment, and uses `https` unless the local-test bypass is on. See the
 [Helm Chart Values
-Reference](./helm-chart-values-reference.md).
+Reference](https://docs.mindovermachine.dev/policy-system/reference/helm-values/).
 
 **Owner links from before the upgrade.** An owner enrolment link issued before you upgrade to
 a release whose enrolment ends on the PS Service page `/enrolled` still registers the passkey,
@@ -828,7 +828,7 @@ To fix it:
 
 2. Store the token in a Secret with the key `PS_AUTHENTIK_API_TOKEN`.
 3. Set `psService.authentik.existingSecret` to the name of that Secret. See the [Helm Chart
-   Values Reference](./helm-chart-values-reference.md#authentik-and-local-tls-values).
+   Values Reference](https://docs.mindovermachine.dev/policy-system/reference/helm-values/#connection-to-authentik).
 4. Run the deploy script again.
 
 **Evaluator cluster with no data to keep:** it is simpler to delete the cluster and start

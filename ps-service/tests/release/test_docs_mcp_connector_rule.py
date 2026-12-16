@@ -4,7 +4,7 @@ Structural: wording and issue numbers are free. The tests read the real markdown
 disk (no fakes) and check shape only: no doc ties the direct connector to a Dynamic Client
 Registration prerequisite, the reach matrix exists with every row tagged verified or
 expected, the user guide links to it, the architecture entries name the `ps-cli` client and
-no MCP bridge, and the identity-provider contract defines the other-provider case.
+no MCP bridge, and the identity provider page defines the other-provider case.
 """
 
 from __future__ import annotations
@@ -22,7 +22,8 @@ _ARCHITECTURE = _ARCHITECTURE_DIR / "ps-solution-architecture.md"
 _INSTALL = _ARTIFACTS / "installation-guide.md"
 _USER = _ARTIFACTS / "user-guide.md"
 _OPERATE_PAGES = tuple(sorted((_REPO / "docs" / "content" / "operate").rglob("*.md")))
-_IDP_CONTRACT = _ARTIFACTS / "idp-configuration-contract.md"
+_IDP_REFERENCE = _REPO / "docs" / "content" / "reference" / "identity-provider" / "index.md"
+_IDP_SETUP = _REPO / "docs" / "content" / "install" / "identity-provider" / "index.md"
 _SKILLS_README = _REPO / "ps-skills" / "readme.md"
 _UX_DESIGN = _ARCHITECTURE_DIR / "ps-client-ux-design.md"
 _NATIVE_EXPLORATION = _ARCHITECTURE_DIR / "ps-native-client-exploration.md"
@@ -31,12 +32,13 @@ _GUIDES = (_INSTALL, _USER, *_OPERATE_PAGES)
 _RULE_DOCS = (
     _ARCHITECTURE,
     *_GUIDES,
-    _IDP_CONTRACT,
+    _IDP_REFERENCE,
+    _IDP_SETUP,
     _SKILLS_README,
     _UX_DESIGN,
     _NATIVE_EXPLORATION,
 )
-_FRAGMENT_DOCS = (_ARCHITECTURE, _IDP_CONTRACT)
+_FRAGMENT_DOCS = (_ARCHITECTURE,)
 
 _DCR_PREREQUISITE = re.compile(
     r"(?i)(IdPs?|identity providers?)\s+(that\s+)?"
@@ -149,13 +151,9 @@ def test_architecture_entries_require_ps_cli_client_and_name_no_bridge() -> None
     assert "bridge" not in (cli_entry + skill_entry).lower()
 
 
-def test_idp_contract_defines_other_identity_providers() -> None:
-    assert any("Other identity providers" in h for h in _headings(_IDP_CONTRACT))
-
-
-def test_idp_contract_other_providers_name_federation_and_no_direct_path() -> None:
-    section = _section(_IDP_CONTRACT, "### Other identity providers").lower()
-    for needle in ("authentik", "federate", "no direct"):
+def test_identity_provider_page_other_providers_name_federation_and_no_direct_path() -> None:
+    section = _section(_IDP_SETUP, "## Check that Claude can use your provider").lower()
+    for needle in ("bundled authentik", "connect your provider", "no direct"):
         assert needle in section, f"other-providers section lacks {needle!r}"
     assert "bridge" not in section
 
@@ -186,7 +184,7 @@ def _broken_fragment_links(doc: Path) -> list[str]:
 
 
 @pytest.mark.parametrize("doc", _FRAGMENT_DOCS, ids=lambda p: p.name)
-def test_fragment_links_resolve_in_architecture_and_idp_contract(doc: Path) -> None:
+def test_fragment_links_resolve_in_architecture(doc: Path) -> None:
     assert _broken_fragment_links(doc) == []
 
 

@@ -25,7 +25,6 @@ PACKAGED_DOC = "ps-service/src/ps_service/mcp_interface/ps-domain-concepts.md"
 SITE_DOC = "docs/content/reference/domain-model/index.md"
 GENERATED_DOCS = (PACKAGED_DOC, SITE_DOC)
 INTAKE_COPIES = (
-    "docs/artifacts/schemas/internal-regulation-intake.v1.schema.json",
     "ps-service/src/ps_service/api/schemas/internal_regulation_intake_v1.schema.json",
     "ps-cli/src/ps_cli/schemas/internal_regulation_intake_v1.schema.json",
 )

@@ -10,7 +10,7 @@ from pathlib import Path
 
 _REPO = Path(__file__).resolve().parents[3]
 _GATES = _REPO / "ps-skills" / "ps-plugin" / "rubrics" / "dataset-gates.md"
-_INTAKE = _REPO / "docs" / "artifacts" / "internal-regulation-intake-format.md"
+_INTAKE = _REPO / "docs" / "content" / "use" / "internal-documents" / "index.md"
 
 
 def _text(path: Path) -> str:

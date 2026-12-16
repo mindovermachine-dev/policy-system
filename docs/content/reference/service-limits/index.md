@@ -108,4 +108,4 @@ script sets it to `https://<hostname>:30443`.
 | The first entry changes | Every passkey that was enrolled under the old entry stops working, until it is enrolled again. |
 | A client used a name that is not listed | Its approval link gets `421`, because the link has the `Host` of the request. Open the approval on a listed name. |
 
-See the [values reference](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/helm-chart-values-reference.md).
+For the chart values, see [Helm chart values](../helm-values/).

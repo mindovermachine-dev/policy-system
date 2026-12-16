@@ -110,8 +110,8 @@ class InternalRegulationSeed(BaseModel):
     """The whole submitted document: `{nodes: [...], edges: [...]}`.
 
     The model has no `graph_name` or other target-graph field. PS Service derives where the data
-    is stored from the submitted `RegulatoryInstrument` node's own `id` (see "Format overview" in
-    `internal-regulation-intake-format.md`). `extra="forbid"` makes that structural: an
+    is stored from the submitted `RegulatoryInstrument` node's own `id` (see "Structure" in
+    `docs/content/reference/intake-format/index.md`). `extra="forbid"` makes that structural: an
     unrecognized top-level key is rejected outright rather than silently dropped, so no submitted
     field can redirect a write.
 

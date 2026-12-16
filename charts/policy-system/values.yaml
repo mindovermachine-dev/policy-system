@@ -174,7 +174,7 @@ psService:
     # practice: ps-cli's device-flow login sends whatever PS Service advertises
     # in scopes_supported as the literal OAuth `scope` parameter, and most IdPs
     # reject an empty scope outright. See
-    # docs/artifacts/idp-configuration-contract.md.
+    # https://docs.mindovermachine.dev/policy-system/reference/identity-provider/.
     issuer: ""
     audience: ""
     cliClientId: ""
@@ -189,7 +189,7 @@ psService:
     # localTestBypass.enabled=false -- see templates/ps-service-deployment.yaml's
     # fail() guard. Operator-configured expected first-owner identity (issue #144):
     # only a principal whose (sub, iss) matches these two values is ever granted
-    # SystemOwner via RBAC bootstrap. See docs/artifacts/idp-configuration-contract.md.
+    # SystemOwner via RBAC bootstrap. See https://docs.mindovermachine.dev/policy-system/reference/identity-provider/.
     subject: ""
     issuer: ""
   authentik:

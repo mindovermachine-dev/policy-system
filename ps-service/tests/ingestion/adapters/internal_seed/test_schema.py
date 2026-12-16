@@ -1,6 +1,6 @@
 """Tests for ps_service.ingestion.adapters.internal_seed.schema.
 
-`_VALID_SEED_DOCUMENT` mirrors `docs/artifacts/internal-regulation-intake-format.md`'s
+`_VALID_SEED_DOCUMENT` mirrors `docs/content/reference/intake-format/index.md`'s
 own worked example verbatim (one instrument, two roles, two requirements, two
 obligations, two capabilities, a full Policy/Standard/Control governance chain, a
 PracticeArea/RiskPath baseline-classification layer over that chain, and every edge

@@ -136,7 +136,7 @@ def _requirement_id(regulatory_instrument_id: str, source_ref: str) -> str:
     """Return the internal-source Requirement id `{instrument_id}_req_{slug(source_ref)}`.
 
     The id is minted from the instrument's id plus the Requirement's `EXPRESSES` edge's
-    `source_ref` (see the Ids table in `internal-regulation-intake-format.md`). It is
+    `source_ref` (see the Ids table in `docs/content/reference/intake-format/index.md`). It is
     deliberately non-opaque: location alone, no hash, as for the external path. It is a separate
     formula from `domain_mapper.identity.requirement_id`, whose signature expects a structured
     article/paragraph/letter locator.

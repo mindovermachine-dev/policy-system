@@ -6,13 +6,13 @@ metadata:
     {{- include "policy-system.labels" . | nindent 4 }}
     app.kubernetes.io/component: ps-service
 {{- if and (not .Values.psService.localTestBypass.enabled) (or (not .Values.psService.auth.issuer) (not .Values.psService.auth.audience)) }}
-{{- fail "psService.auth.issuer and psService.auth.audience must both be set when psService.localTestBypass.enabled=false: set both (production requires real OIDC auth against your IdP), or set psService.localTestBypass.enabled=true for local-only evaluation. See docs/artifacts/idp-configuration-contract.md." }}
+{{- fail "psService.auth.issuer and psService.auth.audience must both be set when psService.localTestBypass.enabled=false: set both (production requires real OIDC auth against your IdP), or set psService.localTestBypass.enabled=true for local-only evaluation. See https://docs.mindovermachine.dev/policy-system/reference/identity-provider/." }}
 {{- end }}
 {{- if and (not .Values.psService.localTestBypass.enabled) (or (not .Values.psService.authzBootstrapOwner.subject) (not .Values.psService.authzBootstrapOwner.issuer)) }}
-{{- fail "psService.authzBootstrapOwner.subject and psService.authzBootstrapOwner.issuer must both be set when psService.localTestBypass.enabled=false: set both (the configured expected first-owner identity for RBAC bootstrap, issue #144), or set psService.localTestBypass.enabled=true for local-only evaluation. See docs/artifacts/idp-configuration-contract.md." }}
+{{- fail "psService.authzBootstrapOwner.subject and psService.authzBootstrapOwner.issuer must both be set when psService.localTestBypass.enabled=false: set both (the configured expected first-owner identity for RBAC bootstrap, issue #144), or set psService.localTestBypass.enabled=true for local-only evaluation. See https://docs.mindovermachine.dev/policy-system/reference/identity-provider/." }}
 {{- end }}
 {{- if and (not .Values.psService.localTestBypass.enabled) (not .Values.psService.publicUrl) }}
-{{- fail "psService.publicUrl must be set when psService.localTestBypass.enabled=false: the public origin clients use to reach PS Service, as https://host[:port] with no path (for example https://ps.example.com). PS Service publishes it in its OAuth protected-resource metadata. See docs/artifacts/helm-chart-values-reference.md." }}
+{{- fail "psService.publicUrl must be set when psService.localTestBypass.enabled=false: the public origin clients use to reach PS Service, as https://host[:port] with no path (for example https://ps.example.com). PS Service publishes it in its OAuth protected-resource metadata. See https://docs.mindovermachine.dev/policy-system/reference/helm-values/." }}
 {{- end }}
 spec:
   replicas: 1

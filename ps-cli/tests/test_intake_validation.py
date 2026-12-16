@@ -1,6 +1,6 @@
 """Tests for ps_cli.intake_validation: validate_local_seed_file.
 
-`_VALID_SEED_DOCUMENT` mirrors `docs/artifacts/internal-regulation-intake-format.md`'s
+`_VALID_SEED_DOCUMENT` mirrors `docs/content/reference/intake-format/index.md`'s
 own worked example verbatim, kept in lockstep with the equivalent fixture in
 `ps-service/tests/ingestion/adapters/internal_seed/test_schema.py` (both members
 validate the same document against their own packaged copy of the same schema).

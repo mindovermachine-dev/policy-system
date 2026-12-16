@@ -98,7 +98,7 @@ it also covers the GDPR duty. The diagram leaves out the other Requirements and 
 | | External | Internal |
 | --- | --- | --- |
 | What it is | EU legislation, an international standard or national law | A standard that your organization wrote |
-| How it arrives | Its text is fetched, and a language model extracts the nodes | You write the nodes in an [intake document](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/internal-regulation-intake-format.md) |
+| How it arrives | Its text is fetched, and a language model extracts the nodes | You write the nodes in an [intake document](../../reference/intake-format/) |
 | How far it reaches | To the Capability, always | To the Control, if you include Policies |
 
 Both kinds use the same nodes and relationships. A question about the graph does not have to know which kind it is

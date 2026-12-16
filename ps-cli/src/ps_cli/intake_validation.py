@@ -33,10 +33,9 @@ def _load_validator() -> Draft202012Validator:
     """Load and compile `ps-cli`'s packaged copy of the schema; cached for the process lifetime.
 
     Reads the packaged copy (`ps_cli/schemas/internal_regulation_intake_v1
-    .schema.json`, byte-identical to `docs/artifacts/schemas/internal-regulation-
-    intake.v1.schema.json`) via `importlib.resources`, never a relative
-    filesystem path, so resolution is identical whether run from source or an
-    installed wheel.
+    .schema.json`, byte-identical to the copy that `ps-service` packages) via
+    `importlib.resources`, never a relative filesystem path, so resolution is
+    identical whether run from source or an installed wheel.
     """
     resource = resources.files(_SCHEMA_PACKAGE).joinpath(_SCHEMA_RESOURCE_NAME)
     schema = json.loads(resource.read_text(encoding="utf-8"))
