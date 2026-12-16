@@ -101,18 +101,6 @@ def test_env_var_named_only_by_a_document_is_accepted(
     assert (code, out) == (0, "")
 
 
-def test_env_var_named_only_in_an_audit_report_still_fails(
-    tree: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    _write(tree, "ps-service/src/ps_service/extra.py", 'X = "PS_AUDIT_ONLY"\n')
-    _write(tree, "docs/audits/report.md", "PS_AUDIT_ONLY appears here.\n")
-
-    code, out = _run(tree, capsys)
-
-    assert code == 1
-    assert "RULE env-var-unlisted" in out
-
-
 def test_env_var_prefix_ending_in_underscore_is_not_a_variable_name(
     tree: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

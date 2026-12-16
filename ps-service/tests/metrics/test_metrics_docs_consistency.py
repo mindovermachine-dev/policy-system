@@ -1,4 +1,4 @@
-"""The audit and architecture documents describe the delivered metrics, not their absence."""
+"""The documents describe the delivered metrics, not their absence."""
 
 from __future__ import annotations
 
@@ -12,7 +12,6 @@ from ps_test_support.architecture_pages import all_pages, component_page
 ROOT = Path(__file__).resolve().parents[3]
 DOCS = ROOT / "docs"
 SOLUTION_DOC = DOCS / "architecture" / "ps-solution-architecture.md"
-AUDIT_DOC = DOCS / "audits" / "observability-audit.md"
 METRICS_SOURCE = ROOT / "ps-service" / "src" / "ps_service" / "metrics"
 _EXCLUDED_TREES = ("regulations", "policy")
 _NO_METRICS_CLAIMS = (
@@ -20,7 +19,6 @@ _NO_METRICS_CLAIMS = (
     re.compile(r"(?i)\bno\s+metrics\s+of\s+any\s+kind\b"),
     re.compile(r"(?i)\bservice\b[^.\n]{0,60}\bno\s+metrics\b(?!-server)"),
 )
-_HISTORY_WORDS = ("delivered", "was")
 
 
 def _doc_files() -> list[Path]:
@@ -34,34 +32,9 @@ def _doc_files() -> list[Path]:
 def _claims(path: Path) -> list[tuple[int, str]]:
     found: list[tuple[int, str]] = []
     for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
-        if not any(pattern.search(line) for pattern in _NO_METRICS_CLAIMS):
-            continue
-        allowed_history = (
-            path == AUDIT_DOC
-            and line.lstrip().startswith("|")
-            and any(re.search(rf"\b{word}\b", line, re.IGNORECASE) for word in _HISTORY_WORDS)
-        )
-        if not allowed_history:
+        if any(pattern.search(line) for pattern in _NO_METRICS_CLAIMS):
             found.append((number, line))
     return found
-
-
-def _obs_27_row() -> str:
-    rows = [
-        line
-        for line in AUDIT_DOC.read_text(encoding="utf-8").splitlines()
-        if line.startswith("| OBS-27 ")
-    ]
-    assert len(rows) == 1
-    return rows[0]
-
-
-def test_obs_27_names_the_delivered_change() -> None:
-    row = _obs_27_row()
-
-    assert "#321" in row
-    assert re.search(r"\bdelivered\b", row, re.IGNORECASE)
-    assert not re.match(r"\|[^|]*\|[^|]*\|[^|]*\|\s*No metrics", row)
 
 
 def test_no_document_claims_the_service_exposes_no_metrics() -> None:

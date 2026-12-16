@@ -23,7 +23,7 @@ import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 TEMPLATES = ".agents/skills/init-takt-devcontainer/templates"
-HISTORICAL_PREFIXES = ("docs/audits/", "spikes/", ".orchestrator/")
+HISTORICAL_PREFIXES = ("spikes/", ".orchestrator/")
 THIS_FILE = "ps-service/tests/release/test_toolchain_pins.py"
 
 NODE_MAJOR = 26

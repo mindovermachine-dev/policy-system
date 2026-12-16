@@ -32,9 +32,8 @@ Building blocks:
   Tier B is up to `_TIER_B_SIZE` further units whose text matches the conditional-permissive
   pattern.
 - `RegulationSummary`, `summarize_regulation`, `render_findings_report` and
-  `load_regulation_records` assemble the findings report
-  `docs/audits/domain-mapper-exclusion-audit-findings.md` from `{regulation}.json` records
-  without calling the LLM.
+  `load_regulation_records` assemble the findings report from
+  `{regulation}.json` records without calling the LLM.
 
 The command line (`main`) is cached mode only: it reads already-captured records from the
 required `--cache-dir` and writes the report to `--report-path`. `--record-source` defaults to,
@@ -45,7 +44,7 @@ Usage:
     python tools/domain-mapper/exclusion_audit.py --help
     python tools/domain-mapper/exclusion_audit.py \
         --cache-dir ./exclusion-audit-records \
-        --report-path docs/audits/domain-mapper-exclusion-audit-findings.md
+        --report-path ./domain-mapper-exclusion-audit-findings.md
 
 This module is exercised hermetically via
 `ps-service/tests/domain_mapper/test_exclusion_audit_capture.py`,
@@ -77,8 +76,7 @@ if TYPE_CHECKING:
     from ps_service.llm_interface.client import CompletionCaller
     from ps_service.logging import LogEmitter
 
-_REPO_ROOT = Path(__file__).resolve().parents[2]
-_DEFAULT_REPORT_PATH = _REPO_ROOT / "docs" / "audits" / "domain-mapper-exclusion-audit-findings.md"
+_DEFAULT_REPORT_PATH = Path("domain-mapper-exclusion-audit-findings.md")
 _REPORT_REGULATIONS: tuple[tuple[str, str], ...] = (
     ("CRA", "cra.json"),
     ("GDPR", "gdpr.json"),
@@ -756,7 +754,7 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         epilog=(
             "Example: python tools/domain-mapper/exclusion_audit.py "
             "--cache-dir ./exclusion-audit-records "
-            "--report-path docs/audits/domain-mapper-exclusion-audit-findings.md"
+            "--report-path ./domain-mapper-exclusion-audit-findings.md"
         ),
     )
     parser.add_argument(
@@ -776,7 +774,7 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         default=_DEFAULT_REPORT_PATH,
         help=(
             "Where the assembled findings-report Markdown is written; parent "
-            f"directories are created if needed. (default: {_DEFAULT_REPORT_PATH})"
+            f"directories are created if needed. (default: ./{_DEFAULT_REPORT_PATH})"
         ),
     )
     parser.add_argument(

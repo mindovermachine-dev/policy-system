@@ -1,9 +1,9 @@
 """Documentation lint for the rule that log entries carry no user identifier.
 
 A whole-tree docs lint, a deliberate exception to the one-to-one `tests/` to `src/` mirror: it
-reads the container architecture, the Python coding standard and the logging audit and pins that
-their statements about what each log entry carries match the code. Matched phrases are assembled
-by concatenation so this file does not match its own scan.
+reads the container architecture and the Python coding standard and pins that their statements
+about what each log entry carries match the code. Matched phrases are assembled by concatenation
+so this file does not match its own scan.
 """
 
 from __future__ import annotations
@@ -19,7 +19,6 @@ _REPO = Path(__file__).resolve().parents[3]
 _PYTHON_STANDARD = (
     _REPO / "docs" / "content" / "development" / "coding-standards" / "python" / "index.md"
 )
-_LOGGING_AUDIT = _REPO / "docs" / "audits" / "logging-audit.md"
 
 
 def _architecture_row(action: str) -> str:
@@ -99,38 +98,3 @@ def test_container_architecture_tool_rows_close_the_audit_trail_clause_with_punc
     row = _architecture_row(action)
 
     assert re.search(r"not the log[.,]", row), f"{action}: clause runs into the next sentence"
-
-
-def _logging_audit_rows(prefix: str) -> list[str]:
-    """Return the logging-audit table rows that start with `prefix`."""
-    lines = _LOGGING_AUDIT.read_text(encoding="utf-8").splitlines()
-    return [line for line in lines if line.startswith(prefix)]
-
-
-def test_logging_audit_shows_log07_fixed_and_identifier_rule_enforced() -> None:
-    text = _LOGGING_AUDIT.read_text(encoding="utf-8")
-    [log07] = _logging_audit_rows("| LOG-07 |")
-
-    assert log07.split("|")[-2].strip().startswith("fixed")
-    assert "Partially " + "met" not in text
-    assert _logging_audit_rows("| User identifiers do not appear in log entries |") == [
-        (
-            "| User identifiers do not appear in log entries | enforced | "
-            "`pytest` (log-leakage canary test) |"
-        )
-    ]
-    [exception_text] = _logging_audit_rows("| Exception text in log entries |")
-    assert exception_text.split("|")[2].strip() == "review-only"
-    assert _logging_audit_rows("| Exception text and user " + "identifiers") == []
-
-
-@pytest.mark.parametrize(
-    ("flow", "canaries"),
-    [
-        ("| Accepted bearer token with a canary subject |", "raw token, `Bearer ` prefix, user"),
-        ("| MCP tool calls by a canary principal (`cypher`, gate refusal) |", "user"),
-        ("| Invite flow by a canary caller for a canary email |", "user, email"),
-    ],
-)
-def test_logging_audit_canary_table_lists_the_identifier_flows(flow: str, canaries: str) -> None:
-    assert _logging_audit_rows(flow) == [f"{flow} {canaries} |"]

@@ -48,7 +48,7 @@ LISTING_PATHS = (
     "README.md",
     "ps-skills",
 )
-SKIPPED_DIRS = frozenset({"__pycache__", "node_modules", ".venv", ".git", "audits"})
+SKIPPED_DIRS = frozenset({"__pycache__", "node_modules", ".venv", ".git"})
 SKIPPED_SUFFIXES = (".pyc", ".png", ".gz", ".tgz", ".jpg", ".ico")
 CHART_DIR = "charts/policy-system"
 REFERENCE_DOC = "docs/content/reference/helm-values/index.md"

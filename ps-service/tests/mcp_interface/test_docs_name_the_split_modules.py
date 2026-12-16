@@ -2,7 +2,6 @@
 
 A whole-tree docs lint (a deliberate exception to the one-to-one `tests/` to `src/` mirror). The
 checks are driven by the files on disk, so a new module without a documentation row fails here.
-`docs/audits/` is historical and is not scanned.
 """
 
 from __future__ import annotations
