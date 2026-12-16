@@ -25,7 +25,7 @@ _HISTORY_WORDS = ("delivered", "was")
 def _doc_files() -> list[Path]:
     return [
         path
-        for path in sorted(DOCS.rglob("*.md"))
+        for path in sorted([*DOCS.rglob("*.md"), *DOCS.rglob("*.mdx")])
         if path.relative_to(DOCS).parts[0] not in _EXCLUDED_TREES
     ]
 

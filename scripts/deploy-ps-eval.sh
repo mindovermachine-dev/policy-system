@@ -133,7 +133,8 @@ readonly INGRESS_REDIRECT_PATH="${AUTHENTIK_WEB_PATH}/flows/-/default/authentica
 readonly AUTHENTIK_APP_SLUG="ps-cli"
 readonly AUTHENTIK_SCOPES="openid profile email offline_access"
 readonly PS_CLI_CONTEXT="eval"
-readonly INSTALL_GUIDE="docs/artifacts/evaluator-installation-guide.md"
+readonly SITE_SERVER_PAGE="https://docs.mindovermachine.dev/policy-system/get-started/evaluate/server/"
+readonly SITE_SECURITY_PAGE="https://docs.mindovermachine.dev/policy-system/reference/evaluator-security/"
 readonly OPERATIONS_GUIDE="docs/artifacts/operations-guide.md"
 
 # Process-wide state, plain assignment only (never inside $(...), so writes reach the caller).
@@ -405,8 +406,8 @@ check_host_exposure() {
     for address in "${offending[@]}"; do
       print_error 'exposure: public address %s on this machine\n' "$address"
     done
-    print_error 'The cluster publishes the ingress controller (port 30443) on every interface of this machine, so it would be reachable from those addresses. Fix: disconnect or firewall them, or re-run with --allow-public-host to accept the exposure (see %s, What is exposed).\n' \
-      "$INSTALL_GUIDE"
+    print_error 'The cluster publishes the ingress controller (port 30443) on every interface of this machine, so it would be reachable from those addresses. Fix: disconnect or firewall them, or re-run with --allow-public-host to accept the exposure. See %s\n' \
+      "${SITE_SECURITY_PAGE}#the-exposure-check"
     exit "$EXIT_FAILURE"
   fi
   log_step "Exposure check passed: no public address on this machine"
@@ -425,7 +426,7 @@ check_required_tools() {
       joined="${joined:+$joined, }$item"
     done
     print_error 'Missing required tool(s): %s\n' "$joined"
-    print_error 'Fix: install them (see %s, Step 1) and re-run.\n' "$INSTALL_GUIDE"
+    print_error 'Fix: install them and re-run. See %s\n' "${SITE_SERVER_PAGE}#1-install-the-tools"
     exit "$EXIT_FAILURE"
   fi
 }
@@ -476,8 +477,8 @@ require_ingress_controller() {
 # require_llm_secret: the chart's PS Service reads its LLM credentials from this Secret.
 require_llm_secret() {
   if ! kubectl -n "$namespace" get secret "$LLM_SECRET_NAME" -o name >/dev/null 2>&1; then
-    print_error 'Secret %s not found in namespace %s. Fix: create it first (scripts/sync-llm-secrets-to-kind.sh, see %s step 4), then re-run.\n' \
-      "$LLM_SECRET_NAME" "$namespace" "$INSTALL_GUIDE"
+    print_error 'Secret %s not found in namespace %s. Fix: create it first (scripts/sync-llm-secrets-to-kind.sh), then re-run. See %s\n' \
+      "$LLM_SECRET_NAME" "$namespace" "${SITE_SERVER_PAGE}#5-create-the-ai-models-in-azure"
     exit "$EXIT_FAILURE"
   fi
 }
@@ -1070,7 +1071,7 @@ configure_ps_cli_context() {
 # hosts line (with a conflicting hosts line and its fix right after it), the absolute path of
 # ca.pem, and the owner's enrolment link or the already-enrolled message. A pointer line sits
 # before the link when the replaced CA is still trusted here. Per-OS, per-client and ps-cli steps
-# live in the installation guide. The enrolment link is printed last, exactly once (it is a
+# live on the documentation site. The enrolment link is printed last, exactly once (it is a
 # single-use credential-equivalent).
 print_closing_summary() {
   local host="$1"

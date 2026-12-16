@@ -20,7 +20,13 @@ _REPO = Path(__file__).resolve().parents[3]
 _ARTIFACTS = _REPO / "docs" / "artifacts"
 _OPS = _ARTIFACTS / "operations-guide.md"
 _INSTALL = _ARTIFACTS / "installation-guide.md"
-_EVAL_INSTALL = _ARTIFACTS / "evaluator-installation-guide.md"
+_SITE = _REPO / "docs" / "content"
+_EVAL_OVERVIEW = _SITE / "get-started" / "evaluate" / "index.md"
+_EVAL_SERVER = _SITE / "get-started" / "evaluate" / "server" / "index.mdx"
+_EVAL_CLIENT = _SITE / "get-started" / "evaluate" / "client" / "index.mdx"
+_EVAL_SECURITY = _SITE / "reference" / "evaluator-security" / "index.md"
+_EVAL_SCRIPT = _SITE / "reference" / "evaluator-script" / "index.md"
+_EVAL_PAGES = (_EVAL_OVERVIEW, _EVAL_SERVER, _EVAL_CLIENT, _EVAL_SECURITY, _EVAL_SCRIPT)
 _CONTAINER = _REPO / "docs" / "architecture" / "ps-service-container-architecture.md"
 _AZURE = _REPO / "docs" / "architecture" / "customer-azure-deployment.md"
 
@@ -63,7 +69,7 @@ _LOST_DEVICE_LOCATIONS = {
     "ops-eval": (_OPS, "### Owner recovery, certificate renewal and re-running the script"),
     "ops-prod": (_OPS, "### Owner recovery and the Authentik admin UI"),
     "install-guide": (_INSTALL, "#### Recover the owner"),
-    "evaluator-common-problems": (_EVAL_INSTALL, "### Common problems"),
+    "evaluator-common-problems": (_EVAL_CLIENT, "## If something goes wrong"),
 }
 
 
@@ -84,7 +90,7 @@ def test_no_doc_tells_the_owner_to_remove_a_device_in_the_admin_ui() -> None:
         r"|remove the (?:lost )?device[^.]{0,80}admin UI",
         re.IGNORECASE,
     )
-    paths = [*sorted(_ARTIFACTS.glob("*.md")), _CONTAINER, _AZURE]
+    paths = [*sorted(_ARTIFACTS.glob("*.md")), *_EVAL_PAGES, _CONTAINER, _AZURE]
     offenders = [
         path.name for path in paths if removal.search(_collapsed(path.read_text(encoding="utf-8")))
     ]

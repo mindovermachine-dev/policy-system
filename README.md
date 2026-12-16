@@ -33,15 +33,15 @@ policy content that was retrieved. AI is used to analyze questions, derive inten
 
 ### Evaluating Policy System
 
-If you want to try Policy System and evaluate it on your own computer this is documented in the
-[Evaluator Installation Guide](./docs/artifacts/evaluator-installation-guide.md).
+To evaluate Policy System on your own computer, see
+[Try Policy System](https://docs.mindovermachine.dev/policy-system/get-started/evaluate/).
 
 ### Installation paths
 
-| Path                                                                         | Support level                                 | Verified                                                                                                                        |
-| ---------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| [Evaluator](./docs/artifacts/evaluator-installation-guide.md)                | Supported for evaluation on your own computer | Live on a clean `kind` cluster; see [Supported scenarios](./docs/artifacts/evaluator-installation-guide.md#supported-scenarios) |
-| [Production](./docs/artifacts/installation-guide.md#production-installation) | **Experimental**, not verified on AKS         | On `kind` only; see [Verification status](./docs/artifacts/installation-guide.md#verification-status)                           |
+| Path                                                                              | Support level                                 | Verified                                                                                                                                            |
+| --------------------------------------------------------------------------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Evaluator](https://docs.mindovermachine.dev/policy-system/get-started/evaluate/) | Supported for evaluation on your own computer | Live on a clean `kind` cluster; see [Supported scenarios](https://docs.mindovermachine.dev/policy-system/get-started/evaluate/#supported-scenarios) |
+| [Production](./docs/artifacts/installation-guide.md#production-installation)      | **Experimental**, not verified on AKS         | On `kind` only; see [Verification status](./docs/artifacts/installation-guide.md#verification-status)                                               |
 
 ### Contributing to Policy Systems codebase
 

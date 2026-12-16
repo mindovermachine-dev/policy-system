@@ -11,13 +11,19 @@ from pathlib import Path
 import yaml
 
 _REPO = Path(__file__).resolve().parents[3]
-_INSTALL = _REPO / "docs" / "artifacts" / "evaluator-installation-guide.md"
+_SITE = _REPO / "docs" / "content"
+_EVAL_OVERVIEW = _SITE / "get-started" / "evaluate" / "index.md"
+_EVAL_SERVER = _SITE / "get-started" / "evaluate" / "server" / "index.mdx"
+_EVAL_CLIENT = _SITE / "get-started" / "evaluate" / "client" / "index.mdx"
+_EVAL_SECURITY = _SITE / "reference" / "evaluator-security" / "index.md"
+_EVAL_SCRIPT = _SITE / "reference" / "evaluator-script" / "index.md"
+_EVAL_PAGES = (_EVAL_OVERVIEW, _EVAL_SERVER, _EVAL_CLIENT, _EVAL_SECURITY, _EVAL_SCRIPT)
 _OPERATIONS = _REPO / "docs" / "artifacts" / "operations-guide.md"
-_EXPOSED_HEADING = "### What is exposed"
+_EXPOSED_HEADING = "## What is exposed"
 _UPGRADE_HEADING = "### Upgrading an existing evaluator"
 
 
-def _section(heading: str, path: Path = _INSTALL) -> str:
+def _section(heading: str, path: Path = _EVAL_SECURITY) -> str:
     text = re.sub(r"\s+", " ", path.read_text().split(heading, 1)[1])
     return re.split(r" #{2,4} ", text, maxsplit=1)[0]
 
@@ -40,7 +46,7 @@ def test_upgrade_note_names_8000_removal_and_reenrolment() -> None:
 
 
 _DOC_FILES = (
-    _INSTALL,
+    *_EVAL_PAGES,
     _REPO / "docs" / "artifacts" / "installation-guide.md",
     _OPERATIONS,
     _REPO / "docs" / "artifacts" / "idp-configuration-contract.md",
@@ -73,7 +79,7 @@ def _tracked_texts() -> dict[Path, str]:
         path: path.read_text()
         for path in paths
         if path.is_file()
-        and path.suffix in {".md", ".yaml", ".sh", ".tpl", ".txt"}
+        and path.suffix in {".md", ".mdx", ".yaml", ".sh", ".tpl", ".txt"}
         and (_CHART not in path.parents or "tests" not in path.relative_to(_CHART).parts)
     }
 

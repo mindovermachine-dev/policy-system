@@ -2,7 +2,7 @@
 
 Every operator-facing key in `charts/policy-system/values.yaml` (local-test default) and
 `charts/policy-system/values-prod.yaml` (production override file, passed via
-`-f values-prod.yaml`). See the [Evaluator Installation Guide](./evaluator-installation-guide.md) for
+`-f values-prod.yaml`). See [Install the evaluator server](https://docs.mindovermachine.dev/policy-system/get-started/evaluate/server/) for
 how to deploy the chart in the first place — this page is the values reference for
 that walkthrough, the deploy script step onward. The evaluator and production scripts
 (`scripts/deploy-ps-eval.sh`, `scripts/deploy-ps-prod.sh`) set most of the Authentik-related

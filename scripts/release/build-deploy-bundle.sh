@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the deploy bundle: the few repo files the installation guide runs (evaluator steps 4-7 and
+# Builds the deploy bundle: the few repo files the installation pages run (the evaluator server and
 # the production path), so nobody has to clone the repo to install (issue #337 follow-up).
 #
 # Usage: build-deploy-bundle.sh <image_tag> <out_dir>

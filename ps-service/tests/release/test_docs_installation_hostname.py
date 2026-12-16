@@ -1,8 +1,8 @@
 """The evaluator hostname documentation (`ps.test`, `.local` rejected, migration sections).
 
-Reads the real markdown files off disk; no fakes. The evaluator guide holds the install and
-exposure text, the operations guide holds the migration and evidence sections, and the production
-installation guide keeps the surface table. Needles for earlier names are built by
+Reads the real markdown files off disk; no fakes. The evaluator pages of the site hold the
+install and exposure text, the operations guide holds the migration and evidence sections, and the
+production installation guide keeps the surface table. Needles for earlier names are built by
 concatenation so a repo-wide search for them stays empty.
 Deliberately limited to absence rules, the option row, the surface-table rule and section
 existence; the wording of the upgrade and evidence sections is reviewed by hand, not pinned here.
@@ -20,27 +20,39 @@ _OLD_LOCAL = "authentik" + ".local"
 _REPO = Path(__file__).resolve().parents[3]
 _ARTIFACTS = _REPO / "docs" / "artifacts"
 _INSTALL = _ARTIFACTS / "installation-guide.md"
-_EVAL = _ARTIFACTS / "evaluator-installation-guide.md"
+_SITE = _REPO / "docs" / "content"
+_EVAL_OVERVIEW = _SITE / "get-started" / "evaluate" / "index.md"
+_EVAL_SERVER = _SITE / "get-started" / "evaluate" / "server" / "index.mdx"
+_EVAL_CLIENT = _SITE / "get-started" / "evaluate" / "client" / "index.mdx"
+_EVAL_SECURITY = _SITE / "reference" / "evaluator-security" / "index.md"
+_EVAL_SCRIPT = _SITE / "reference" / "evaluator-script" / "index.md"
+_EVAL_PAGES = (_EVAL_OVERVIEW, _EVAL_SERVER, _EVAL_CLIENT, _EVAL_SECURITY, _EVAL_SCRIPT)
 _OPS = _ARTIFACTS / "operations-guide.md"
-_DOCS = (
-    _INSTALL,
-    _OPS,
-    _ARTIFACTS / "idp-configuration-contract.md",
-    _ARTIFACTS / "helm-chart-values-reference.md",
-    _EVAL,
-)
+_IDP = _ARTIFACTS / "idp-configuration-contract.md"
+_VALUES_REFERENCE = _ARTIFACTS / "helm-chart-values-reference.md"
+_DOCS = (_INSTALL, _OPS, _IDP, _VALUES_REFERENCE, *_EVAL_PAGES)
+_ISSUER_DOCS = (_INSTALL, _IDP, _VALUES_REFERENCE, _EVAL_SCRIPT)
 _VERSION = re.compile(r"\d+\.\d+")
 _OLD_NAME = "authentik" + ".test"
 _MIGRATION_HEADING = f"### Moving an existing evaluator from {_OLD_NAME} to ps.test"
 _LOCAL_HEADING = "### Moving an existing evaluator off a .local hostname"
 
 
+def _doc_id(path: Path) -> str:
+    return path.relative_to(_REPO / "docs").as_posix()
+
+
 def _text() -> str:
     return _INSTALL.read_text()
 
 
-def _eval_text() -> str:
-    return _EVAL.read_text()
+def _page_section(path: Path, heading: str) -> str:
+    """The squashed text of `path` from the `##` line `heading` to the next `##` line."""
+    lines = path.read_text().splitlines()
+    assert lines.count(heading) == 1, f"expected {heading!r} exactly once in {path}"
+    start = lines.index(heading) + 1
+    end = next((i for i in range(start, len(lines)) if lines[i].startswith("## ")), len(lines))
+    return _squash("\n".join(lines[start:end]))
 
 
 def _ops_text() -> str:
@@ -51,20 +63,22 @@ def _squash(text: str) -> str:
     return re.sub(r"\s+", " ", text)
 
 
-@pytest.mark.parametrize("path", [_INSTALL, _EVAL], ids=lambda p: p.name)
+@pytest.mark.parametrize("path", [_INSTALL, *_EVAL_PAGES], ids=_doc_id)
 def test_install_guides_have_no_mdns_five_second_delay_guidance(path: Path) -> None:
     for stale in ("mDNS", "5 seconds", "pauses for about 10"):
         assert stale not in path.read_text(), stale
 
 
-@pytest.mark.parametrize("path", _DOCS, ids=lambda p: p.name)
+@pytest.mark.parametrize("path", _DOCS, ids=_doc_id)
 def test_docs_never_name_the_old_default_hostname(path: Path) -> None:
     assert _OLD_LOCAL not in path.read_text()
 
 
 def test_guide_names_the_default_hostname_and_the_local_rejection() -> None:
     assert "https://ps.test:30443/auth/application/o/ps-cli/" in _squash(_text())
-    assert "rejects any `--hostname` that ends in `.local`" in _squash(_eval_text())
+    assert "rejects any `--hostname` that ends in `.local`" in _page_section(
+        _EVAL_SCRIPT, "## Hostname"
+    )
 
 
 @pytest.mark.parametrize("surface", ["| Claude Code (CLI) |", "| Claude Desktop - Code tab |"])
@@ -127,12 +141,13 @@ _CHECK = "scripts/deploy-ps-eval.sh --check-exposure"
 _KIND_CREATE = "kind create cluster --config"
 
 
-_EXPOSURE_STEP = "#### Step 2: Check that the machine is safe to expose"
+_EXPOSURE_STEP = "## 3. Check that the machine is safe to expose"
+_CLUSTER_STEP = "## 4. Create the cluster"
 
 
 def test_evaluator_guide_runs_the_exposure_check_before_creating_the_cluster() -> None:
-    text = _eval_text()
-    step = text.split(_EXPOSURE_STEP, 1)[1].split("\n#### ", 1)[0]
+    text = _EVAL_SERVER.read_text()
+    step = _page_section(_EVAL_SERVER, _EXPOSURE_STEP)
 
     assert _CHECK in step
     assert text.index(_CHECK) < text.index(_KIND_CREATE)
@@ -140,10 +155,12 @@ def test_evaluator_guide_runs_the_exposure_check_before_creating_the_cluster() -
 
 
 def test_evaluator_guide_recreate_path_points_back_to_the_exposure_check() -> None:
-    warning = _eval_text().split("> If a `policy-system` kind cluster already exists", 1)[1]
-    recreate = warning.split("\n#### ", 1)[0]
+    step = _page_section(_EVAL_SERVER, _CLUSTER_STEP)
+    delete, separator, after = step.partition("kind delete cluster --name policy-system")
 
-    assert "exposure check" in _squash(recreate)
+    assert separator
+    assert "destroys the graph and both Postgres databases" in delete
+    assert "exposure check in step 3 again" in after.split(_KIND_CREATE, 1)[0]
 
 
 def test_operations_guide_recreate_path_runs_the_exposure_check_first() -> None:
@@ -154,13 +171,8 @@ def test_operations_guide_recreate_path_runs_the_exposure_check_first() -> None:
     assert section.index(_CHECK) < section.index("kind create cluster")
 
 
-def _exposed_section() -> str:
-    text = _squash(_eval_text())
-    return text.split("### What is exposed", 1)[1].split("### After the install", 1)[0]
-
-
 def test_exposed_section_describes_the_preflight_and_the_flag() -> None:
-    section = _exposed_section()
+    section = _page_section(_EVAL_SECURITY, "## The exposure check")
 
     assert "--check-exposure" in section
     assert "--allow-public-host" in section
@@ -168,11 +180,11 @@ def test_exposed_section_describes_the_preflight_and_the_flag() -> None:
 
 
 def test_guide_says_a_multi_homed_rerun_needs_the_flag_on_both_calls() -> None:
-    assert "on both calls" in _exposed_section()
+    assert "on both calls" in _page_section(_EVAL_SECURITY, "## The exposure check")
 
 
 def test_exposed_section_explains_the_configured_approval_origins() -> None:
-    section = _exposed_section()
+    section = _page_section(_EVAL_SECURITY, "## Approval-page names")
 
     assert "psService.passkeySigning.allowedOrigins" in section
     assert "421" in section
@@ -201,18 +213,19 @@ def test_architecture_doc_states_the_configured_origins_and_host_rejection() -> 
 
 
 def test_install_guide_describes_the_constrained_short_lived_ca() -> None:
-    text = _squash(_eval_text())
-    flow = text.split("It creates a local certificate authority", 1)[1].split(" 5. It runs", 1)[0]
-    key_bullet = text.split("The local CA private key (`ca.key`", 1)[1].split(
-        "The Authentik API token", 1
-    )[0]
+    certificates = _page_section(_EVAL_SCRIPT, "## Local certificates")
+    key_rows = [
+        line for line in _EVAL_SECURITY.read_text().splitlines() if line.startswith("| `ca.key`")
+    ]
 
-    assert "name constraint" in flow
-    assert "730 days" in flow
-    assert "TLS server authentication" in flow
-    assert "replaces" in flow
-    assert "only for the evaluator hostname" in key_bullet
-    assert "Share `ca.pem` only" in key_bullet
+    assert "name constraint" in certificates
+    assert "730 days" in certificates
+    assert "TLS server authentication" in certificates
+    assert "CA replacement" in certificates
+    assert len(key_rows) == 1
+    assert "only for the evaluator hostname" in key_rows[0]
+    assert "Never copy it" in key_rows[0]
+    assert "Share `ca.pem` only" in key_rows[0]
 
 
 def test_architecture_doc_says_the_evaluator_ca_is_name_constrained_and_tls_only() -> None:
@@ -230,7 +243,7 @@ _ROOT_ADMIN_UI = ":30443" + "/if/admin/"
 _ROOT_PORT_FORWARD_ADMIN_UI = "127.0.0.1:9000" + "/if/admin/"
 
 
-@pytest.mark.parametrize("path", _DOCS, ids=lambda p: p.name)
+@pytest.mark.parametrize("path", _DOCS, ids=_doc_id)
 def test_docs_give_no_evaluator_issuer_or_admin_ui_without_the_auth_prefix(path: Path) -> None:
     text = path.read_text()
     if path == _OPS:
@@ -241,7 +254,7 @@ def test_docs_give_no_evaluator_issuer_or_admin_ui_without_the_auth_prefix(path:
     assert _ROOT_PORT_FORWARD_ADMIN_UI not in text
 
 
-@pytest.mark.parametrize("path", _DOCS[:1] + _DOCS[2:], ids=lambda p: p.name)
+@pytest.mark.parametrize("path", _ISSUER_DOCS, ids=_doc_id)
 def test_docs_state_the_evaluator_issuer_under_the_auth_prefix(path: Path) -> None:
     text = _squash(path.read_text())
 
@@ -250,7 +263,7 @@ def test_docs_state_the_evaluator_issuer_under_the_auth_prefix(path: Path) -> No
     )
 
 
-@pytest.mark.parametrize("path", _DOCS[:2], ids=lambda p: p.name)
+@pytest.mark.parametrize("path", [_INSTALL, _OPS], ids=_doc_id)
 def test_guides_open_the_evaluator_admin_ui_through_a_port_forward_under_the_auth_prefix(
     path: Path,
 ) -> None:
@@ -271,19 +284,19 @@ def test_values_reference_gives_the_evaluator_authentik_base_url_under_the_auth_
 
 
 def test_evaluator_guide_maps_the_name_to_the_lan_address_and_trusts_for_tls_only() -> None:
-    text = _squash(_eval_text())
-    client = text.split("### Client on macOS", 1)[1].split("## Part 3", 1)[0]
-    reference = text.split("### What the deploy script does", 1)[1]
+    client = _page_section(_EVAL_CLIENT, "## 2. Trust the certificate authority")
+    reference = _page_section(_EVAL_SCRIPT, "## LAN address")
 
-    assert "LAN address" in reference or "LAN" in reference
     assert "--lan-address" in reference
     assert "default route" in reference
     assert "never edited" in reference
     assert "-r trustRoot -p ssl -k /Library/Keychains/System.keychain" in client
     assert "TLS server authentication" in client
     assert "`ca.pem`" in client
-    assert "Never copy `ca.key`" in client
-    assert "Reserve this machine's address" in text
+    assert "Never copy `ca.key`" in client.split("<Tabs", 1)[0]
+    assert "Reserve this machine's address" in _page_section(
+        _EVAL_SERVER, "## 7. Let other computers connect"
+    )
 
 
 def _section(heading: str) -> str:

@@ -1,0 +1,180 @@
+---
+title: Connect a computer to the evaluator
+description: Connect Claude on macOS or Windows to your evaluator server.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Do these steps on every computer that uses Policy System, after you
+[install the server](../server/).
+
+## Before you start
+
+Get these from the person who installed the server:
+
+- **The hosts line**, `<server address> ps.test`
+- **The file `ca.pem`**, or access to the server to copy it
+- **A personal link**: the owner's link, or an invitation from the owner for everyone else
+
+Both links work once and expire after 30 minutes. If you are not the owner, do steps 1 to 3 before you
+ask for the invitation. The owner must finish this page first, and can then
+[invite you](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/user-guide.md#invite-a-new-user).
+
+If you ran the deploy script on this Mac with `--apply-host-setup`, or answered `y` when it asked, steps
+1 and 2 are already done. Go to step 3.
+
+## 1. Add the hosts line
+
+The line tells this computer where to find the server.
+
+<Tabs syncKey="os">
+<TabItem label="macOS">
+
+```bash
+echo '<server address> ps.test' | sudo tee -a /etc/hosts
+```
+
+</TabItem>
+<TabItem label="Windows">
+
+Open PowerShell as administrator, and open the hosts file:
+
+```powershell
+notepad C:\Windows\System32\drivers\etc\hosts
+```
+
+Add the line and save the file:
+
+```text
+<server address> ps.test
+```
+
+</TabItem>
+</Tabs>
+
+## 2. Trust the certificate authority
+
+The server uses its own certificate authority (CA). It can only vouch for the evaluator's hostname, and
+only for TLS server authentication.
+
+If someone sent you `ca.pem`, save it in your home folder and skip the copy command.
+
+:::danger[Never copy `ca.key`]
+Copy `ca.pem` only. `ca.key` is in the same folder and must stay on the server.
+:::
+
+<Tabs syncKey="os">
+<TabItem label="macOS">
+
+If this computer is also the server, do not copy the file. Use
+`~/.config/policy-system/eval-tls/ca.pem` instead of `~/ca.pem` in the commands below.
+
+Copy `ca.pem` from the server:
+
+```bash
+scp <user>@<server address>:~/.config/policy-system/eval-tls/ca.pem ~/ca.pem
+```
+
+Trust it for TLS server authentication:
+
+```bash
+sudo security add-trusted-cert -d -r trustRoot -p ssl -k /Library/Keychains/System.keychain ~/ca.pem
+```
+
+</TabItem>
+<TabItem label="Windows">
+
+In PowerShell as administrator, copy `ca.pem` from the server:
+
+```powershell
+scp <user>@<server address>:~/.config/policy-system/eval-tls/ca.pem $HOME\ca.pem
+```
+
+Add it to the trusted root certificates:
+
+```powershell
+certutil -addstore -f Root $HOME\ca.pem
+```
+
+</TabItem>
+</Tabs>
+
+## 3. Check the connection
+
+Open `https://ps.test:30443/status` in a browser. It loads without a certificate warning and shows the
+status and version of the server.
+
+On a Mac that is also the server, you can check it in the terminal instead:
+
+```bash
+curl --cacert ~/.config/policy-system/eval-tls/ca.pem https://ps.test:30443/status
+```
+
+## 4. Register your passkey
+
+Open your personal link in a browser on this computer and register a passkey. You can use a security
+key, the passkey built into your computer, or a phone. There is no password. If you open an invitation,
+you also enter a username, a name and an email.
+
+The last page, at `https://<host>/enrolled`, says that the passkey is registered and you are signed in.
+It also mentions `ps-cli auth login`. Ignore that, and close the tab.
+
+## 5. Connect Claude
+
+Follow [Set up your computer](../../../install/client/#2-install-claude-code) from step 2, with these
+differences:
+
+- In step 4, use this value for `PS_MCP_URL`. Include the last slash.
+
+  ```json
+  {
+    "env": {
+      "PS_MCP_URL": "https://ps.test:30443/mcp/"
+    }
+  }
+  ```
+
+  If the deploy script ran with `--hostname`, use that name instead of `ps.test`.
+- On Windows, install Claude Code on Windows, not inside WSL2.
+- Sign in from Claude Code in the terminal, also if you use Claude Desktop. In testing, signing in from
+  inside Claude Desktop did not work reliably.
+- If you install `ps-cli`, use `eval` instead of `prod`, and `https://ps.test:30443` as the address.
+
+When Claude lists the Policy System tools, come back here for step 6.
+
+## 6. Load content
+
+A new server is empty and cannot answer questions. The owner loads content once. Everyone else can skip
+this step.
+
+Loading content needs the `ComplianceOfficer` role, which the owner does not have at first. The owner
+asks Claude:
+
+```text
+Use the grant-access-role tool to grant ComplianceOfficer to <owner address>.
+```
+
+If that does not work,
+[grant the role from the command line](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/operations-guide.md#granting-an-access-role-from-the-command-line).
+
+Then the owner [loads regulations](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/user-guide.md#load-curated-content)
+and can [ask your first question](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/user-guide.md#ask-a-question).
+
+## If something goes wrong
+
+| Problem | What to do |
+| --- | --- |
+| The browser shows a certificate warning | This computer does not trust `ca.pem`. Do [step 2](#2-trust-the-certificate-authority). |
+| `ps.test` does not resolve | The hosts line is missing, or another line maps `ps.test` to a different address. Fix the hosts file. The deploy script reports a conflicting line but never edits it. |
+| `ps.test` worked before but no longer connects | The server's address changed. Put the new address in the hosts line. |
+| The owner's link no longer works | It expired or was used. [Get a new link](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/operations-guide.md#owner-recovery-certificate-renewal-and-re-running-the-script). |
+| The owner's only passkey device is lost or stolen | On the server, run `scripts/deploy-ps-eval.sh --reset-owner-passkey --owner-email <email>` and open the new link. The signing passkey is re-enrolled at the next approval. See [Resetting the owner's passkeys](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/operations-guide.md#resetting-the-owners-passkeys-after-a-lost-or-stolen-device). |
+
+For problems with Claude or the plugin, see
+[Set up your computer](../../../install/client/#if-something-goes-wrong).
+
+## Keep it running
+
+- [Update to the latest version](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/operations-guide.md#updating-to-the-latest-version)
+- [Recover the owner or renew the certificate](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/operations-guide.md#owner-recovery-certificate-renewal-and-re-running-the-script)
+- [All evaluator operations](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/operations-guide.md#evaluator-local-test-operations)
