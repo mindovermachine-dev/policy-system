@@ -30,7 +30,9 @@ service is ready.
 | Symptom | Cause and fix |
 | --- | --- |
 | `ps-cli` reports "Could not reach PS Service" | Check the address with `ps-cli config get-contexts` and `echo $PS_CLI_SERVICE_URL`. Check that PS Service runs there. |
-| `ps-cli` says that a context does not exist | It lists the valid names. See [ps-cli troubleshooting](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/user-guide.md#troubleshooting). |
+| `ps-cli` says that a context does not exist | The error lists the valid names. Select one with `ps-cli config use-context <name>`, or [create the context](../../reference/ps-cli/#contexts). |
+| `ps-cli` says that `targets.toml` contains invalid TOML | The message names the file and the line. Correct it, or delete the file and create the contexts again. |
+| `ps-cli` says that there is no context to authenticate | A login needs a [context](../../reference/ps-cli/#contexts). Create and select one, and remove `PS_CLI_SERVICE_URL` if it is set. |
 | `ps-cli auth login` reports "Could not verify the TLS certificate of ..." (evaluator) | The local CA is not in the trust store of the operating system. [Trust it](../../get-started/evaluate/client/#2-trust-the-certificate-authority). On the server, `scripts/deploy-ps-eval.sh --apply-host-setup` does this. "Could not reach ..." means instead that the host is unreachable. |
 | The browser shows a certificate warning, or refuses the passkey (evaluator) | The browser does not trust the local CA, or the hosts file does not map the hostname. Passkeys need a trusted HTTPS address. See [Connect a computer to the evaluator](../../get-started/evaluate/client/). |
 | Every request gets `401` although the token is new | PS Service cannot reach the identity provider or its keys (JWKS), or the issuer or audience of the token does not match `PS_AUTH_ISSUER` or `PS_AUTH_AUDIENCE`. Look in `kubectl logs` for the unauthenticated entries and their reason. The service can still be `ready`. |

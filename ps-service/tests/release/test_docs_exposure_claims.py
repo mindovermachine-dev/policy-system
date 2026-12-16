@@ -22,6 +22,8 @@ _EVAL_SCRIPT = _SITE / "reference" / "evaluator-script" / "index.md"
 _EVAL_PAGES = (_EVAL_OVERVIEW, _EVAL_SERVER, _EVAL_CLIENT, _EVAL_SECURITY, _EVAL_SCRIPT)
 _EVALUATOR_OPERATIONS = _SITE / "operate" / "evaluator" / "index.md"
 _OPERATE_PAGES = tuple(sorted((_SITE / "operate").rglob("*.md")))
+_USE_PAGES = tuple(sorted((_SITE / "use").rglob("*.md")))
+_PS_CLI_REFERENCE = _SITE / "reference" / "ps-cli" / "index.md"
 _EXPOSED_HEADING = "## What is exposed"
 _UPGRADE_HEADING = "## What an update changes on an older cluster"
 
@@ -55,7 +57,9 @@ _DOC_FILES = (
     _SITE / "reference" / "identity-provider" / "index.md",
     _SITE / "install" / "identity-provider" / "index.md",
     _REPO / "docs" / "content" / "reference" / "helm-values" / "index.md",
-    _REPO / "docs" / "artifacts" / "user-guide.md",
+    *_USE_PAGES,
+    _PS_CLI_REFERENCE,
+    _SITE / "reference" / "roles" / "index.md",
     *system_paths(),
     system_path("azure-deployment"),
     system_path("azure-language-model"),
@@ -136,7 +140,7 @@ def test_no_direct_authentik_or_ps_service_host_mapping_anywhere() -> None:
 
 def test_evaluator_docs_name_no_listener_on_8000() -> None:
     for path in _DOC_FILES:
-        if path in {_EVALUATOR_OPERATIONS, _REPO / "docs" / "artifacts" / "user-guide.md"}:
+        if path in {_EVALUATOR_OPERATIONS, _PS_CLI_REFERENCE}:
             continue
         assert "127.0.0.1:8000" not in path.read_text(), path
     for line in _EVALUATOR_OPERATIONS.read_text().splitlines():

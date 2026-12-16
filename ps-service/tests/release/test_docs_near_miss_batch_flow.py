@@ -8,13 +8,13 @@ who may call them, what is signed once, what each merge writes, and what `unsett
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 from ps_test_support.architecture_pages import all_pages, system_path
 
 _REPO = Path(__file__).resolve().parents[3]
-_USER_GUIDE = _REPO / "docs" / "artifacts" / "user-guide.md"
+_NEAR_MISS_PAGE = _REPO / "docs" / "content" / "use" / "near-misses" / "index.md"
+_AUDIT_PAGE = _REPO / "docs" / "content" / "operate" / "audit-log" / "index.md"
 _TROUBLESHOOTING = _REPO / "docs" / "content" / "operate" / "troubleshooting" / "index.md"
 _README = _REPO / "README.md"
 _SKILLS_README = _REPO / "ps-skills" / "readme.md"
@@ -26,24 +26,15 @@ def _text(path: Path) -> str:
     return " ".join(path.read_text(encoding="utf-8").split())
 
 
-def _section(path: Path, heading: str) -> str:
-    lines = path.read_text(encoding="utf-8").splitlines()
-    start = next(i for i, line in enumerate(lines) if line.strip() == heading)
-    end = next(
-        (i for i in range(start + 1, len(lines)) if re.match(r"#{1,3} ", lines[i])), len(lines)
-    )
-    return " ".join("\n".join(lines[start:end]).split())
-
-
-def test_user_guide_describes_the_batch_flow_and_the_status_tool() -> None:
-    section = _section(_USER_GUIDE, "### Review near-miss merge candidates")
+def test_near_miss_page_describes_the_batch_flow_and_the_status_tool() -> None:
+    section = _text(_NEAR_MISS_PAGE)
 
     for phrase in (
         "`merge-near-misses`",
         "`check-near-miss-merges`",
-        "one passkey approval",
-        "the reviews you choose",
-        "`acknowledged_review_ids`",
+        "One approval can cover any number of reviews",
+        "Claude does not choose them for you",
+        "No approval is created until you have accepted them all",
         "`merged`",
         "`failed`",
         "`unsettled`",
@@ -51,11 +42,10 @@ def test_user_guide_describes_the_batch_flow_and_the_status_tool() -> None:
     ):
         assert phrase in section, phrase
     assert "one at a time" in section
-    assert "acknowledge_governance_change" not in section
 
 
-def test_user_guide_audit_table_describes_one_row_per_batch_merge() -> None:
-    text = _text(_USER_GUIDE).lower()
+def test_audit_page_table_describes_one_row_per_batch_merge() -> None:
+    text = _text(_AUDIT_PAGE).lower()
 
     assert "each merge of a batch writes its own `capability.merge` or `role.merge` row" in text
 

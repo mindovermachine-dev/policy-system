@@ -1,6 +1,6 @@
 """Content lint for `ps-ingest-regulation/SKILL.md` and its docs.
 
-Pins that the skill, the Container Architecture row and the user guide describe
+Pins that the skill, the Container Architecture row and the regulations page describe
 the live-graph identity check (no curated-catalog cross-check) consistently.
 """
 
@@ -14,7 +14,7 @@ from ps_test_support.architecture_pages import all_pages
 
 _REPO = Path(__file__).resolve().parents[3]
 _SKILL = _REPO / "ps-skills" / "ps-plugin" / "skills" / "ps-ingest-regulation" / "SKILL.md"
-_USER_GUIDE = _REPO / "docs" / "artifacts" / "user-guide.md"
+_REGULATIONS_PAGE = _REPO / "docs" / "content" / "use" / "regulations" / "index.md"
 
 
 _SKILL_DIR = _SKILL.parent
@@ -82,8 +82,8 @@ def test_architecture_row_describes_live_graph_identity_check() -> None:
     assert "upper case" in row
 
 
-def test_user_guide_states_normalisation_and_existing_celex_rejection() -> None:
-    text = _flat(_USER_GUIDE)
+def test_regulations_page_states_normalisation_and_existing_celex_rejection() -> None:
+    text = _flat(_REGULATIONS_PAGE)
 
     assert "upper case" in text
     assert "already ingested" in text

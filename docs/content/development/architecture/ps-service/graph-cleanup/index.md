@@ -147,7 +147,7 @@ Write behaviour:
 - **Releasing from an approved Policy:** not offered here; the error points at the Policy Lifecycle. Dropping a single Capability from a fork draft is not built.
 - **Candidate similarity:** name matching and cached-embedding cosine for Capabilities, normalised text and word overlap for Obligations. Only Company Merge's pure cosine function is shared. Its semantic matcher compares incoming with existing nodes, calls the LLM and carries near-miss semantics, which do not fit a read-only pairwise sweep.
 - **Two stores, no shared transaction:** FalkorDB (graph) and Postgres (audit) cannot commit together. Hence the audit row before the edit, the compensating `failed` row, and the later reconciliation of an orphaned `applied` row.
-- **Readers need no merge filter:** an absorbed Capability is deleted, so Company Merge dedup (live and offline), the near-miss merge, Policy Lifecycle claims and every raw `run-cypher` query see only live Capabilities. Query Engine does not rewrite caller Cypher. The `Merged*` markers and the `ResolvedCapability` marker are described in the domain concepts and the user guide.
+- **Readers need no merge filter:** an absorbed Capability is deleted, so Company Merge dedup (live and offline), the near-miss merge, Policy Lifecycle claims and every raw `run-cypher` query see only live Capabilities. Query Engine does not rewrite caller Cypher. The `Merged*` markers and the `ResolvedCapability` marker are described in the domain concepts and on [Clean up duplicates](../../../../use/duplicates/#query-the-graph-directly).
 
 ## Implementation Registration
 

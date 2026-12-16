@@ -3,8 +3,8 @@
 Structural: wording and issue numbers are free. The tests read the real markdown files off
 disk (no fakes) and check shape only: no doc ties the direct connector to a Dynamic Client
 Registration prerequisite, the reach matrix exists with every row tagged verified or
-expected, the user guide links to it, the architecture entries name the `ps-cli` client and
-no MCP bridge, and the identity provider page defines the other-provider case.
+expected, the client setup page names the surfaces that work, the architecture entries name the
+`ps-cli` client and no MCP bridge, and the identity provider page defines the other-provider case.
 """
 
 from __future__ import annotations
@@ -21,7 +21,8 @@ _REPO = Path(__file__).resolve().parents[3]
 _ARTIFACTS = _REPO / "docs" / "artifacts"
 _ARCHITECTURE = system_path()
 _INSTALL = _ARTIFACTS / "installation-guide.md"
-_USER = _ARTIFACTS / "user-guide.md"
+_USE_PAGES = tuple(sorted((_REPO / "docs" / "content" / "use").rglob("*.md")))
+_CLIENT_SETUP = _REPO / "docs" / "content" / "install" / "client" / "index.mdx"
 _OPERATE_PAGES = tuple(sorted((_REPO / "docs" / "content" / "operate").rglob("*.md")))
 _IDP_REFERENCE = _REPO / "docs" / "content" / "reference" / "identity-provider" / "index.md"
 _IDP_SETUP = _REPO / "docs" / "content" / "install" / "identity-provider" / "index.md"
@@ -29,7 +30,7 @@ _SKILLS_README = _REPO / "ps-skills" / "readme.md"
 _PS_CLIENT_DESIGN = system_path("ps-client")
 _NATIVE_EXPLORATION = _REPO / "docs" / "research" / "ps-native-client-exploration.md"
 
-_GUIDES = (_INSTALL, _USER, *_OPERATE_PAGES)
+_GUIDES = (_INSTALL, _CLIENT_SETUP, *_USE_PAGES, *_OPERATE_PAGES)
 _RULE_DOCS = (
     _ARCHITECTURE,
     *_GUIDES,
@@ -137,10 +138,10 @@ def test_installation_guide_has_reach_matrix_with_every_row_tagged() -> None:
     assert "same url" in lowered
 
 
-def test_user_guide_links_to_reach_matrix() -> None:
-    heading = _matrix_heading()
-    assert heading is not None
-    assert f"](./installation-guide.md#{_slug(heading)})" in _text(_USER)
+def test_client_setup_names_the_surfaces_that_work() -> None:
+    text = _flat(_CLIENT_SETUP)
+    assert "Policy System does not work in Claude Chat or Cowork" in text
+    assert "only works in Claude Code and the Code tab in Claude Desktop" in text
 
 
 def test_architecture_entries_require_ps_cli_client_and_name_no_bridge() -> None:
@@ -210,8 +211,6 @@ _BANNED_STRINGS = (
     "no stored credentials",
 )
 _STEP_9 = "## B4. Install the Policy System Plugin"
-_USER_PLUGIN_HEADING = "## Using Claude Desktop - Code"
-_USER_SETTINGS_HEADING = "### Plugin (`ps-mcp`) settings"
 _PS_MCP_URL_ERROR = "Missing environment variables: PS_MCP_URL"
 
 
@@ -251,50 +250,51 @@ def test_installation_guide_step_9_documents_ps_mcp_url_setup() -> None:
         assert needle in step, f"installation guide step 9 lacks {needle!r}"
 
 
-def test_user_guide_documents_ps_mcp_url_and_error() -> None:
-    section = _squash(_section(_USER, _USER_PLUGIN_HEADING))
-    settings = _squash(_section(_USER, _USER_SETTINGS_HEADING))
-    assert "PS_MCP_URL" in section
-    assert "./installation-guide.md#b4-install-the-policy-system-plugin" in section
+def test_client_setup_documents_ps_mcp_url_and_error() -> None:
+    text = _flat(_CLIENT_SETUP)
     for needle in (
         "PS_MCP_URL",
         _PS_MCP_URL_ERROR,
-        "userConfig",
-        "prompt=consent",
-        "same URL",
+        "Include the last slash",
+        "approve the request",
+        "with the same address",
         "2.1.236",
         "2.31226.1",
         "untested",
+        "53682",
     ):
-        assert needle in settings, f"user guide plugin settings lack {needle!r}"
+        assert needle in text, f"client setup lacks {needle!r}"
 
 
-@pytest.mark.parametrize("guide", [_INSTALL, _USER], ids=lambda p: p.name)
+@pytest.mark.parametrize(
+    "guide", [_INSTALL, _CLIENT_SETUP, *_USE_PAGES], ids=lambda p: p.relative_to(_REPO).as_posix()
+)
 def test_guide_has_no_retired_bridge_notes(guide: Path) -> None:
     flat = _flat(guide)
     assert [s for s in _BANNED_STRINGS if s in flat] == []
 
 
-@pytest.mark.parametrize("guide", [_INSTALL, _USER], ids=lambda p: p.name)
+@pytest.mark.parametrize(
+    "guide", [_INSTALL, _CLIENT_SETUP, *_USE_PAGES], ids=lambda p: p.relative_to(_REPO).as_posix()
+)
 def test_guide_does_not_say_the_plugin_uses_the_bridge(guide: Path) -> None:
     assert [s for s in _sentences(guide) if "bridge" in s.lower() and _PLUGIN_WORDS.search(s)] == []
 
 
-@pytest.mark.parametrize("guide", [_INSTALL, _USER], ids=lambda p: p.name)
+@pytest.mark.parametrize(
+    "guide", [_INSTALL, _CLIENT_SETUP, *_USE_PAGES], ids=lambda p: p.relative_to(_REPO).as_posix()
+)
 def test_guide_does_not_tie_the_plugin_to_the_ps_cli_context(guide: Path) -> None:
     assert [
         s for s in _sentences(guide) if _PLUGIN_WORDS.search(s) and _CONTEXT_DEPENDENCY.search(s)
     ] == []
 
 
-@pytest.mark.parametrize("guide", [_INSTALL, _USER], ids=lambda p: p.name)
+@pytest.mark.parametrize(
+    "guide", [_INSTALL, _CLIENT_SETUP, *_USE_PAGES], ids=lambda p: p.relative_to(_REPO).as_posix()
+)
 def test_guide_does_not_claim_only_the_cli_is_verified(guide: Path) -> None:
     assert [s for s in _sentences(guide) if "only the Claude Code CLI is verified" in s] == []
-
-
-def test_user_guide_keeps_the_desktop_code_heading_and_matrix_link() -> None:
-    assert _USER_PLUGIN_HEADING in _text(_USER)
-    assert "](./installation-guide.md#which-claude-surfaces-reach-your-deployment)" in _text(_USER)
 
 
 def test_reach_matrix_rows_carry_the_recorded_evidence() -> None:
