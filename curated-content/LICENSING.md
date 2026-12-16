@@ -54,5 +54,5 @@ repository.
 This confirmation covers the _content_ curated under `curated-content/` (regulation
 text and internally-authored governance text). It says nothing about the export
 artifact _format_ itself (`manifest.json`/`baseline.json`/`native.json` — see
-[`ps-service-container-architecture.md`'s Export section](../docs/architecture/ps-service-container-architecture.md#export)),
+[Export](https://docs.mindovermachine.dev/policy-system/development/architecture/ps-service/export/)),
 which carries no licensing question of its own.

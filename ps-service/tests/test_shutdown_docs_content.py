@@ -8,26 +8,19 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from ps_test_support.architecture_pages import all_pages, component_page
+
 _REPO = Path(__file__).resolve().parents[2]
-_ARCH = _REPO / "docs" / "architecture" / "ps-service-container-architecture.md"
 _VALUES_REFERENCE = _REPO / "docs" / "content" / "reference" / "helm-values" / "index.md"
 _BUDGET_SETTING = "PS_SERVICE_SHUTDOWN_STOP_BUDGET_SECONDS"
 
 
-def _process_harness_section(text: str) -> str:
-    """The text from the `### Process Harness` heading up to the next `###` heading."""
-    _, _, after = text.partition("\n### Process Harness\n")
-    assert after, "the architecture doc has no Process Harness section"
-    section, _, _ = after.partition("\n### ")
-    return section
-
-
 def test_architecture_doc_has_no_fixed_reconciler_stop_timeout() -> None:
-    assert "stop_reconciler(timeout=5.0)" not in _ARCH.read_text(encoding="utf-8")
+    assert "stop_reconciler(timeout=5.0)" not in all_pages()
 
 
 def test_architecture_process_harness_names_the_shutdown_stop_budget() -> None:
-    section = _process_harness_section(_ARCH.read_text(encoding="utf-8"))
+    section = component_page("Process Harness")
 
     assert _BUDGET_SETTING in section
 

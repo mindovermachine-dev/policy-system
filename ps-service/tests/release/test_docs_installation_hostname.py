@@ -15,6 +15,8 @@ from pathlib import Path
 
 import pytest
 
+from ps_test_support.architecture_pages import all_pages
+
 _OLD_LOCAL = "authentik" + ".local"
 
 _REPO = Path(__file__).resolve().parents[3]
@@ -200,9 +202,7 @@ def test_operations_guide_documents_the_allowed_approval_origins() -> None:
 
 
 def test_architecture_doc_states_the_configured_origins_and_host_rejection() -> None:
-    text = _squash(
-        (_REPO / "docs" / "architecture" / "ps-service-container-architecture.md").read_text()
-    )
+    text = _squash(all_pages())
 
     assert "PS_PASSKEYSIGNING_ALLOWED_ORIGINS" in text
     assert "421" in text

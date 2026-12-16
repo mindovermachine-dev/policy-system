@@ -4,7 +4,7 @@ Shared authorization component used by both the MCP interface and the REST API. 
 the operational access roles (`AccessRole`), their persisted assignments, the role-gating
 checks (`check_role`, `enforce_role_gate`), the grant/revoke operations with their attribute
 rules, and the audit-event listing. Its domain path is `ps.service.authz`
-(`docs/architecture/ps-service-container-architecture.md`).
+(`docs/content/development/architecture/ps-service/authorization/index.md`).
 
 Re-exports the service functions, the store seam and its PostgreSQL implementation, the
 rule types, the component's domain-specific errors and `MIGRATIONS_DIR`, following the

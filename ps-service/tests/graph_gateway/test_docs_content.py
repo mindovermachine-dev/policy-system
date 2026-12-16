@@ -16,6 +16,8 @@ from pathlib import Path
 
 import pytest
 
+from ps_test_support.architecture_pages import SERVICE_PAGES, all_pages, component_page
+
 _REPO = Path(__file__).resolve().parents[3]
 _SITE = _REPO / "docs" / "content"
 _UPGRADE = _SITE / "operate" / "upgrade-notes" / "index.md"
@@ -38,7 +40,6 @@ _INSTALL = _REPO / "docs" / "artifacts" / "installation-guide.md"
 _EVAL_SERVER = _REPO / "docs" / "content" / "get-started" / "evaluate" / "server" / "index.mdx"
 _VALREF = _REPO / "docs" / "content" / "reference" / "helm-values" / "index.md"
 _LANGUAGE_MODEL = _REPO / "docs" / "content" / "install" / "language-model" / "index.md"
-_CA = _REPO / "docs" / "architecture" / "ps-service-container-architecture.md"
 _SA = _REPO / "docs" / "architecture" / "ps-solution-architecture.md"
 _PROVISION_COMMAND = "python -m ps_service.graph_gateway.provision"
 _MISSING_MIGRATION = "graph_gateway/0001_graph_mutation_log.sql"
@@ -145,14 +146,13 @@ def test_values_reference_documents_graph_owner_role_and_provisioning_values() -
         assert needle in text, needle
 
 
-def _registered_paths(ca: str) -> list[str]:
-    gateway = _section(ca, "### Graph Write Gateway")
-    registration = _section(gateway, "#### Implementation Registration")
+def _registered_paths(gateway: str) -> list[str]:
+    registration = _section(gateway, "## Implementation Registration")
     return re.findall(r"^\| `([^`]+)` \|", registration, flags=re.MULTILINE)
 
 
 def test_architecture_registration_lists_graph_gateway_store_files() -> None:
-    paths = _registered_paths(_read(_CA))
+    paths = _registered_paths(component_page("Graph Write Gateway"))
 
     assert paths, "the Graph Write Gateway registration table lists no files"
     for path in paths:
@@ -167,7 +167,7 @@ def test_architecture_registration_lists_graph_gateway_store_files() -> None:
 
 
 def test_ca_persistence_actions_list_privileged_migration_actions() -> None:
-    persistence = _section(_read(_CA), "### Persistence")
+    persistence = component_page("Persistence")
 
     assert "| ApplyPrivilegedMigrations |" in persistence
     assert "| VerifyPrivilegedMigrations |" in persistence
@@ -175,7 +175,7 @@ def test_ca_persistence_actions_list_privileged_migration_actions() -> None:
 
 
 def test_ca_container_diagram_lists_startup_verification_edge() -> None:
-    ca = _read(_CA)
+    ca = all_pages()
 
     assert re.search(
         r'ProcessHarness -->\|"verify_privileged_migrations \(graph_gateway, read-only\)"\|'
@@ -186,7 +186,7 @@ def test_ca_container_diagram_lists_startup_verification_edge() -> None:
 
 def test_ca_states_the_command_link_is_optional_at_the_store_and_the_gateway() -> None:
     """The gateway does not require the link either."""
-    gateway = _section(_read(_CA), "### Graph Write Gateway")
+    gateway = component_page("Graph Write Gateway")
 
     assert "optional at both the store and the gateway" in gateway
     assert "required at the gateway" not in gateway
@@ -214,7 +214,7 @@ def test_no_doc_or_source_mentions_the_audit_events_missing_exit() -> None:
         *_OPERATE_PAGES,
         _INSTALL,
         _VALREF,
-        _CA,
+        *sorted(SERVICE_PAGES.rglob("*.md")),
         _SA,
         _REPO / "docs" / "content" / "development" / "setup" / "index.md",
         _REPO / "charts" / "policy-system" / "values.yaml",
@@ -265,7 +265,7 @@ def test_values_reference_documents_connect_timeout_backoff_and_the_render_guard
 
 
 def test_ca_apply_privileged_migrations_precondition_has_no_audit_events_wait() -> None:
-    persistence = _section(_read(_CA), "### Persistence")
+    persistence = component_page("Persistence")
     row = next(
         line
         for line in persistence.splitlines()
@@ -279,7 +279,7 @@ def test_ca_apply_privileged_migrations_precondition_has_no_audit_events_wait() 
 
 
 def test_ca_apply_pending_migrations_is_no_longer_startup_only() -> None:
-    persistence = _section(_read(_CA), "### Persistence")
+    persistence = component_page("Persistence")
     row = next(
         line for line in persistence.splitlines() if line.startswith("| ApplyPendingMigrations |")
     )
@@ -292,7 +292,7 @@ def test_ca_apply_pending_migrations_is_no_longer_startup_only() -> None:
 
 
 def test_ca_fail_closed_invariant_names_the_two_fixed_sanitized_errors() -> None:
-    text = _read(_CA)
+    text = all_pages()
 
     assert "the caller receives the existing sanitized error" not in text
     invariant = next(line for line in text.splitlines() if line.startswith("- **Fail-closed:**"))
@@ -311,11 +311,11 @@ _MECHANISM_WORDS = re.compile(
 
 
 def _gateway_section(heading: str) -> str:
-    return _section(_section(_read(_CA), "### Graph Write Gateway"), heading)
+    return _section(component_page("Graph Write Gateway"), heading)
 
 
 def _registration_rows() -> dict[str, str]:
-    registration = _gateway_section("#### Implementation Registration")
+    registration = _gateway_section("## Implementation Registration")
     return {
         match.group(1): match.group(0)
         for match in re.finditer(r"^\| `([^`]+)` \|.*$", registration, flags=re.MULTILINE)
@@ -343,11 +343,11 @@ def test_architecture_registration_names_exactly_the_error_types_the_package_def
     )
 
     assert named == defined, (sorted(named - defined), sorted(defined - named))
-    assert "GraphLogInvalidGroupError" not in _read(_CA)
+    assert "GraphLogInvalidGroupError" not in all_pages()
 
 
 def test_architecture_registration_lists_the_gateway_entry_points() -> None:
-    registration = _gateway_section("#### Implementation Registration")
+    registration = _gateway_section("## Implementation Registration")
 
     for entry_point in (
         "submit_group",
@@ -362,22 +362,22 @@ def test_architecture_registration_lists_the_gateway_entry_points() -> None:
 
 
 def test_architecture_actions_table_lists_every_gateway_action() -> None:
-    actions = _gateway_section("#### Actions")
+    actions = _gateway_section("## Actions")
 
     for action in ("SubmitGroup", "SubmitGroupInTransaction", "CaughtUp", "IsCaughtUp", "Recover"):
         assert f"| {action} |" in actions, action
 
 
 def test_architecture_gateway_intro_says_what_is_built_and_what_is_not() -> None:
-    gateway = _section(_read(_CA), "### Graph Write Gateway")
-    intro = gateway.split("#### Domain Concepts")[0]
+    gateway = component_page("Graph Write Gateway")
+    intro = gateway.split("## Domain Concepts")[0]
     assert "no writer" not in intro.lower()
     assert "ingestion is its first writer" in intro.lower()
     assert "the contracts below describe the intended behavior" not in intro
 
 
 def test_architecture_states_the_outcome_of_a_submitted_group() -> None:
-    outcomes = _gateway_section("#### Outcomes").lower()
+    outcomes = _gateway_section("## Outcomes").lower()
 
     for needle in (
         "applied",
@@ -395,7 +395,7 @@ def test_architecture_states_the_outcome_of_a_submitted_group() -> None:
 
 
 def test_architecture_exceptions_state_the_refused_entry_and_restart_recovery() -> None:
-    exceptions = _gateway_section("#### C-0 exceptions")
+    exceptions = _gateway_section("## C-0 exceptions")
 
     assert "Apply refused" in exceptions
     assert "blocked" in exceptions
@@ -406,20 +406,20 @@ def test_architecture_exceptions_state_the_refused_entry_and_restart_recovery() 
 
 
 def test_architecture_invariants_state_serialisation_and_the_gate_on_unapplied_entries() -> None:
-    invariants = _gateway_section("#### Invariants")
+    invariants = _gateway_section("## Invariants")
 
     for name in ("Serialised per graph", "Nothing accepted while behind", "Caller-supplied values"):
         assert f"**{name}:**" in invariants, name
 
 
 def test_architecture_contract_sections_use_no_mechanism_words() -> None:
-    gateway = _section(_read(_CA), "### Graph Write Gateway")
-    actions = _section(gateway, "#### Actions")
+    gateway = component_page("Graph Write Gateway")
+    actions = _section(gateway, "## Actions")
     contract = "\n".join(
         [
-            _section(gateway, "#### Invariants"),
-            _section(gateway, "#### C-0 exceptions"),
-            _section(gateway, "#### Outcomes"),
+            _section(gateway, "## Invariants"),
+            _section(gateway, "## C-0 exceptions"),
+            _section(gateway, "## Outcomes"),
             "\n".join(line for line in actions.splitlines() if line.startswith("| ")),
         ]
     )
@@ -428,7 +428,7 @@ def test_architecture_contract_sections_use_no_mechanism_words() -> None:
 
 
 def test_architecture_guidance_states_lock_order_and_the_single_replica_precondition() -> None:
-    guidance = _gateway_section("#### Kind")
+    guidance = _gateway_section("## Kind")
 
     order = next(line for line in guidance.splitlines() if line.startswith("- Lock order:"))
     assert order.index("in-process") < order.index("advisory lock")
@@ -446,7 +446,7 @@ def test_architecture_guidance_states_lock_order_and_the_single_replica_precondi
 def test_architecture_guidance_lists_exactly_the_permitted_log_fields() -> None:
     from ps_service.graph_gateway.gateway_log import ALLOWED_LOG_FIELDS
 
-    guidance = _gateway_section("#### Kind")
+    guidance = _gateway_section("## Kind")
     line = next(row for row in guidance.splitlines() if "Gateway log entries carry" in row)
 
     named = set(re.findall(r"`(\w+)`", line.split(";")[0]))
@@ -454,16 +454,13 @@ def test_architecture_guidance_lists_exactly_the_permitted_log_fields() -> None:
 
 
 def test_architecture_container_diagram_shows_startup_recovery_of_the_gateway() -> None:
-    ca = _read(_CA)
+    ca = all_pages()
 
     assert re.search(r'ProcessHarness -->\|"[^"]*replay[^"]*"\| GraphWriteGateway', ca)
 
 
 def test_architecture_component_row_and_sequence_state_the_implemented_behaviour() -> None:
-    ca = _read(_CA)
-    sequence = _section(
-        ca, "### Graph Write Gateway: SubmitGroup, commit-then-apply, apply pending (C-0)"
-    )
+    sequence = _gateway_section("## Sequence: SubmitGroup")
     for needle in ("stale", "blocked"):
         assert needle in sequence, needle
 
@@ -473,22 +470,21 @@ def test_architecture_component_row_and_sequence_state_the_implemented_behaviour
 _DOMAIN_CONCEPTS = (
     _REPO / "ps-service" / "src" / "ps_service" / "mcp_interface" / "ps-domain-concepts.md"
 )
-_PROCESS_HARNESS_HEADING = "### Process Harness"
 
 
 def _ca_row(prefix: str) -> str:
-    return next(line for line in _read(_CA).splitlines() if line.startswith(prefix))
+    return next(line for line in all_pages().splitlines() if line.startswith(prefix))
 
 
 def test_architecture_registers_replay_and_digest_as_implemented() -> None:
-    ca = _read(_CA)
-    gateway = _section(ca, "### Graph Write Gateway")
-    intro = gateway.split("#### Domain Concepts")[0]
-    registration = _gateway_section("#### Implementation Registration")
-    actions = _gateway_section("#### Actions")
+    ca = all_pages()
+    gateway = component_page("Graph Write Gateway")
+    intro = gateway.split("## Domain Concepts")[0]
+    registration = _gateway_section("## Implementation Registration")
+    actions = _gateway_section("## Actions")
 
     for row in (
-        _ca_row("| Graph Write Gateway | `ps."),
+        _ca_row("| [Graph Write Gateway](./graph-write-gateway/) | `ps."),
         _ca_row("| Digest checkpoint |"),
         _ca_row("| Canonical digest |"),
     ):
@@ -515,10 +511,9 @@ def test_architecture_registers_replay_and_digest_as_implemented() -> None:
 
 
 def test_architecture_describes_the_replay_gate_the_503_read_gate_and_ready() -> None:
-    ca = _read(_CA)
-    gateway = _section(ca, "### Graph Write Gateway")
-    harness = _section(ca, _PROCESS_HARNESS_HEADING)
-    kind = _gateway_section("#### Kind")
+    gateway = component_page("Graph Write Gateway")
+    harness = component_page("Process Harness")
+    kind = _gateway_section("## Kind")
 
     for needle in (
         "graph_replay",
@@ -537,9 +532,9 @@ def test_architecture_describes_the_replay_gate_the_503_read_gate_and_ready() ->
 def test_architecture_describes_deterministic_replay_verification_and_the_equivalence_harness() -> (
     None
 ):
-    gateway = _section(_read(_CA), "### Graph Write Gateway")
-    kind = _gateway_section("#### Kind")
-    invariants = _gateway_section("#### Invariants")
+    gateway = component_page("Graph Write Gateway")
+    kind = _gateway_section("## Kind")
+    invariants = _gateway_section("## Invariants")
 
     for needle in (
         "verified_position",
@@ -580,12 +575,12 @@ def test_operations_guide_documents_startup_replay_and_the_gated_graph_remedy() 
 
 
 def _ingestion_section() -> str:
-    return _section(_read(_CA), "### Ingestion")
+    return component_page("Ingestion")
 
 
 def test_architecture_ingestion_section_says_its_writes_go_through_the_gateway() -> None:
     ingestion = _ingestion_section()
-    guidance = ingestion.split("#### Implementation Registration")[0]
+    guidance = ingestion.split("## Implementation Registration")[0]
 
     assert "Target design (not yet implemented" not in guidance
     for needle in (
@@ -603,7 +598,7 @@ def test_architecture_ingestion_section_says_its_writes_go_through_the_gateway()
 
 
 def test_architecture_diagram_and_rows_show_ingestion_as_a_gateway_writer() -> None:
-    ca = _read(_CA)
+    ca = all_pages()
 
     assert "edges of Ingestion, the Domain Mapper" in ca
     assert "Ingestion->>Gateway: SubmitGroup" in ca
@@ -615,7 +610,7 @@ def test_architecture_diagram_and_rows_show_ingestion_as_a_gateway_writer() -> N
 def test_architecture_gateway_section_documents_the_stamp_primitive_and_the_system_audit_row() -> (
     None
 ):
-    gateway = _section(_read(_CA), "### Graph Write Gateway")
+    gateway = component_page("Graph Write Gateway")
 
     for needle in (
         "StampEdgeIdentity",
@@ -652,12 +647,12 @@ def test_operations_guide_documents_the_503_when_the_gateway_is_not_running() ->
 
 
 def _company_merge_guidance() -> str:
-    section = _section(_read(_CA), "### Company Merge")
-    return section.split("#### Implementation Registration")[0]
+    section = component_page("Company Merge")
+    return section.split("## Implementation Registration")[0]
 
 
 def test_architecture_company_merge_section_says_its_writes_go_through_the_gateway() -> None:
-    ca = _read(_CA)
+    ca = all_pages()
     guidance = _company_merge_guidance()
 
     assert "Target design (not yet implemented" not in guidance
@@ -701,8 +696,8 @@ def test_architecture_company_merge_lists_the_observable_differences() -> None:
 
 
 def test_architecture_restore_registration_lists_no_deleted_interim_module() -> None:
-    restore = _section(_read(_CA), "### Restore")
-    registration = restore.split("#### Implementation Registration")[1].split("#### Actions")[0]
+    restore = component_page("Restore")
+    registration = restore.split("## Implementation Registration")[1].split("## Actions")[0]
 
     for module in ("populate", "staging", "snapshot_merge_writer"):
         assert f"restore/{module}.py" not in registration, module
@@ -714,7 +709,7 @@ def test_architecture_restore_registration_lists_no_deleted_interim_module() -> 
 
 
 def test_no_target_design_marker_of_issue_214_is_left_in_the_architecture_documents() -> None:
-    ca = _read(_CA)
+    ca = all_pages()
     sa = _read(_SA)
 
     assert "(target design, #214)" not in ca
@@ -728,8 +723,8 @@ def test_no_target_design_marker_of_issue_214_is_left_in_the_architecture_docume
 
 
 def test_company_merge_registration_lists_the_gateway_modules_and_a_read_only_client() -> None:
-    section = _section(_read(_CA), "### Company Merge")
-    registration = section.split("#### Implementation Registration")[1].split("#### Actions")[0]
+    section = component_page("Company Merge")
+    registration = section.split("## Implementation Registration")[1].split("## Actions")[0]
     paths = re.findall(r"^\| `([^`]+)` \|", registration, flags=re.MULTILINE)
 
     assert paths
@@ -756,11 +751,11 @@ def test_domain_concepts_and_operations_guide_name_company_merge_as_a_gateway_wr
 
 
 def _policy_lifecycle_section() -> str:
-    return _section(_read(_CA), "### Policy Lifecycle")
+    return component_page("Policy Lifecycle")
 
 
 def _policy_lifecycle_guidance() -> str:
-    return _policy_lifecycle_section().split("#### Implementation Registration")[0]
+    return _policy_lifecycle_section().split("## Implementation Registration")[0]
 
 
 def test_architecture_policy_lifecycle_says_its_writes_go_through_the_gateway() -> None:
@@ -781,7 +776,7 @@ def test_architecture_policy_lifecycle_cascade_is_one_gateway_group_not_one_cyph
 ):
     section = _policy_lifecycle_section()
 
-    assert "one gateway group" in section.split("###### Constraints")[1].split("#### ")[0]
+    assert "one gateway group" in section.split("#### Constraints")[1].split("#### ")[0]
     assert "in one Cypher statement" not in section
 
 
@@ -816,7 +811,7 @@ def test_architecture_policy_lifecycle_lists_the_observable_differences() -> Non
 
 def test_architecture_policy_lifecycle_actions_submit_groups_and_adds_are_idempotent() -> None:
     section = _policy_lifecycle_section()
-    actions = section.split("#### Actions")[1].split("\n---")[0]
+    actions = section.split("## Actions")[1].split("\n---")[0]
     rows = {
         line.split("|")[1].strip(): line for line in actions.splitlines() if line.startswith("| ")
     }
@@ -833,7 +828,7 @@ def test_architecture_policy_lifecycle_actions_submit_groups_and_adds_are_idempo
 
 def test_architecture_policy_lifecycle_registry_lists_the_submission_module() -> None:
     section = _policy_lifecycle_section()
-    registration = section.split("#### Implementation Registration")[1].split("#### Actions")[0]
+    registration = section.split("## Implementation Registration")[1].split("## Actions")[0]
     paths = re.findall(r"^\| `([^`]+)` \|", registration, flags=re.MULTILINE)
 
     for path in paths:
@@ -845,7 +840,7 @@ def test_architecture_policy_lifecycle_registry_lists_the_submission_module() ->
 
 
 def test_architecture_audit_event_id_is_optional_on_a_mutation_group() -> None:
-    ca = _read(_CA)
+    ca = all_pages()
 
     assert "`audit_event_id` is mandatory on a `MutationGroup`" not in ca
     assert "`audit_event_id` is optional on a `MutationGroup`" in ca
@@ -891,15 +886,15 @@ _CLEANUP_TOOL_FUNCTIONS = (
 
 
 def _graph_cleanup_section() -> str:
-    return _section(_read(_CA), "### Graph Cleanup")
+    return component_page("Graph Cleanup")
 
 
 def _graph_cleanup_guidance() -> str:
-    return _graph_cleanup_section().split("#### Implementation Registration")[0]
+    return _graph_cleanup_section().split("## Implementation Registration")[0]
 
 
 def test_architecture_graph_cleanup_says_its_writes_go_through_the_gateway() -> None:
-    ca = _read(_CA)
+    ca = all_pages()
     guidance = _graph_cleanup_guidance()
 
     assert "Target design (not yet implemented" not in guidance
@@ -938,7 +933,7 @@ def test_architecture_graph_cleanup_lists_the_observable_differences() -> None:
 
 def test_architecture_graph_cleanup_constraints_describe_a_gateway_group() -> None:
     section = _graph_cleanup_section()
-    constraints = section.split("###### Constraints")[1].split("#### Kind")[0]
+    constraints = section.split("#### Constraints")[1].split("## Kind")[0]
 
     assert "one gateway group guarded by the graph's log position" in constraints
     assert "one all-or-nothing statement" not in section
@@ -947,7 +942,7 @@ def test_architecture_graph_cleanup_constraints_describe_a_gateway_group() -> No
 
 def test_architecture_graph_cleanup_registry_lists_the_gateway_modules_not_the_writer() -> None:
     section = _graph_cleanup_section()
-    registration = section.split("#### Implementation Registration")[1].split("#### Actions")[0]
+    registration = section.split("## Implementation Registration")[1].split("## Actions")[0]
     paths = re.findall(r"^\| `([^`]+)`", registration, flags=re.MULTILINE)
     joined = " ".join(paths)
 
@@ -962,7 +957,7 @@ def test_architecture_graph_cleanup_registry_lists_the_gateway_modules_not_the_w
 
 
 def test_architecture_graph_cleanup_actions_submit_one_gateway_group() -> None:
-    actions = _graph_cleanup_section().split("#### Actions")[1].split("\n---")[0]
+    actions = _graph_cleanup_section().split("## Actions")[1].split("\n---")[0]
     rows = {
         line.split("|")[1].strip(): line for line in actions.splitlines() if line.startswith("| ")
     }
@@ -1035,17 +1030,17 @@ _CURATED_README = _REPO / "curated-content" / "README.md"
 
 
 def _export_guidance() -> str:
-    return _section(_read(_CA), "### Export").split("#### Implementation Registration")[0]
+    return component_page("Export").split("## Implementation Registration")[0]
 
 
 def _change_monitor_guidance() -> str:
-    section = _section(_read(_CA), "### Regulatory Change Monitor")
-    return section.split("#### Implementation Registration")[0]
+    section = component_page("Regulatory Change Monitor")
+    return section.split("## Implementation Registration")[0]
 
 
 def _registry_paths(heading: str) -> list[str]:
-    section = _section(_read(_CA), heading)
-    registration = section.split("#### Implementation Registration")[1].split("#### Actions")[0]
+    section = component_page(heading)
+    registration = section.split("## Implementation Registration")[1].split("## Actions")[0]
     return re.findall(r"^\| `([^`]+)`", registration, flags=re.MULTILINE)
 
 
@@ -1106,7 +1101,7 @@ def test_architecture_change_monitor_lists_the_observable_differences() -> None:
     assert "audit_event_id=None" not in differences
 
 
-@pytest.mark.parametrize("heading", ["### Export", "### Regulatory Change Monitor"])
+@pytest.mark.parametrize("heading", ["Export", "Regulatory Change Monitor"])
 def test_architecture_registry_paths_exist_and_name_no_removed_writer(heading: str) -> None:
     paths = _registry_paths(heading)
 
@@ -1117,8 +1112,8 @@ def test_architecture_registry_paths_exist_and_name_no_removed_writer(heading: s
 
 
 def test_architecture_change_monitor_registry_lists_the_gateway_seam() -> None:
-    section = _section(_read(_CA), "### Regulatory Change Monitor")
-    registration = section.split("#### Implementation Registration")[1].split("#### Actions")[0]
+    section = component_page("Regulatory Change Monitor")
+    registration = section.split("## Implementation Registration")[1].split("## Actions")[0]
     succession = next(line for line in registration.splitlines() if "succession.py" in line)
 
     assert "change_monitor/graph_submission.py" in registration
@@ -1128,8 +1123,8 @@ def test_architecture_change_monitor_registry_lists_the_gateway_seam() -> None:
 
 
 def test_architecture_export_registry_lists_the_audit_module_and_gateway_backfill() -> None:
-    section = _section(_read(_CA), "### Export")
-    registration = section.split("#### Implementation Registration")[1].split("#### Actions")[0]
+    section = component_page("Export")
+    registration = section.split("## Implementation Registration")[1].split("## Actions")[0]
     embeddings = next(line for line in registration.splitlines() if "export/embeddings.py" in line)
 
     assert "gateway group" in embeddings
@@ -1139,9 +1134,9 @@ def test_architecture_export_registry_lists_the_audit_module_and_gateway_backfil
 
 
 def test_architecture_actions_describe_gateway_groups_not_cypher_statements() -> None:
-    cm = _section(_read(_CA), "### Regulatory Change Monitor").split("#### Actions")[1]
+    cm = component_page("Regulatory Change Monitor").split("## Actions")[1]
     trigger = next(line for line in cm.splitlines() if line.startswith("| TriggerReingestion"))
-    export = _section(_read(_CA), "### Export").split("#### Actions")[1]
+    export = component_page("Export").split("## Actions")[1]
     export_row = next(line for line in export.splitlines() if line.startswith("| ExportInstrument"))
 
     assert "gateway group" in trigger
@@ -1153,7 +1148,7 @@ def test_architecture_actions_describe_gateway_groups_not_cypher_statements() ->
 
 def test_architecture_check_regulations_row_says_link_only_runs_write_the_audit_pair() -> None:
     row = next(
-        line for line in _read(_CA).splitlines() if line.startswith("| CheckRegulations | Accept")
+        line for line in all_pages().splitlines() if line.startswith("| CheckRegulations | Accept")
     )
 
     assert "a link-only completion that runs no stage, writes nothing" not in row
@@ -1163,8 +1158,7 @@ def test_architecture_check_regulations_row_says_link_only_runs_write_the_audit_
 
 
 def test_architecture_names_change_monitor_and_export_as_gateway_writers() -> None:
-    ca = _read(_CA)
-    gateway = _section(ca, "### Graph Write Gateway")
+    gateway = component_page("Graph Write Gateway")
     sa = _read(_SA)
 
     assert "Regulatory Change Monitor (re-ingest succession) is its sixth" in gateway
@@ -1174,9 +1168,7 @@ def test_architecture_names_change_monitor_and_export_as_gateway_writers() -> No
     writer_edge = sa.split("Cypher: read knowledge graph")[1].split("\n")[0]
     assert "Regulatory Change Monitor" in writer_edge
     assert "Export" in writer_edge
-    assert "(#213-#214)" not in _section(
-        ca, "### Graph Write Gateway: SubmitGroup, commit-then-apply, apply pending (C-0)"
-    )
+    assert "(#213-#214)" not in _gateway_section("## Sequence: SubmitGroup")
 
 
 def test_domain_concepts_name_restore_as_a_gateway_writer_since_214() -> None:
@@ -1218,12 +1210,12 @@ def test_curated_content_readme_says_the_export_cli_needs_the_ps_state_database(
 
 # --- Restore commits each restore as one gateway group (design record) -------------------
 
-_RESTORE_DECISIONS = "#### Guarantees"
-_RESTORE_C0 = "#### Observable behaviour"
+_RESTORE_DECISIONS = "## Guarantees"
+_RESTORE_C0 = "## Observable behaviour"
 
 
 def _restore_decisions() -> str:
-    return _section(_section(_read(_CA), "### Restore"), _RESTORE_DECISIONS)
+    return _section(component_page("Restore"), _RESTORE_DECISIONS)
 
 
 def test_architecture_restore_states_the_gateway_group_guarantees() -> None:
@@ -1266,7 +1258,7 @@ def test_architecture_restore_decisions_state_contracts_without_mechanism_words(
 
 
 def test_architecture_restore_states_the_seven_observable_behaviours() -> None:
-    restore = _section(_read(_CA), "### Restore")
+    restore = component_page("Restore")
     exceptions = _section(restore, _RESTORE_C0)
 
     assert len(re.findall(r"^\d+\. \*\*", exceptions, flags=re.MULTILINE)) == 7
@@ -1284,12 +1276,12 @@ def test_architecture_restore_states_the_seven_observable_behaviours() -> None:
 
 
 def test_architecture_gateway_records_the_multi_graph_group_swap_and_replace_guarantees() -> None:
-    gateway = _section(_read(_CA), "### Graph Write Gateway")
-    concepts = _section(gateway, "#### Domain Concepts")
-    invariants = _gateway_section("#### Invariants")
-    outcomes = _gateway_section("#### Outcomes")
-    exceptions = _gateway_section("#### C-0 exceptions")
-    actions = _gateway_section("#### Actions")
+    gateway = component_page("Graph Write Gateway")
+    concepts = _section(gateway, "## Domain Concepts")
+    invariants = _gateway_section("## Invariants")
+    outcomes = _gateway_section("## Outcomes")
+    exceptions = _gateway_section("## C-0 exceptions")
+    actions = _gateway_section("## Actions")
 
     assert "more than one graph" in concepts
     for name in ("Set atomicity", "Swap none-or-all", "Replace exactness"):
@@ -1302,7 +1294,7 @@ def test_architecture_gateway_records_the_multi_graph_group_swap_and_replace_gua
 
 
 def test_architecture_gateway_guidance_holds_the_multi_graph_mechanics() -> None:
-    guidance = _gateway_section("#### Kind")
+    guidance = _gateway_section("## Kind")
     line = next(
         row for row in guidance.splitlines() if row.startswith("- Multi-graph group mechanics")
     )
@@ -1315,8 +1307,8 @@ def test_architecture_gateway_guidance_holds_the_multi_graph_mechanics() -> None
 
 
 def test_architecture_sequence_diagrams_the_multi_graph_path() -> None:
-    text = _read(_CA)
-    heading = "### Graph Write Gateway: SubmitMultiGraphGroup, one transaction, swap apply"
+    text = all_pages()
+    heading = "## Sequence: SubmitMultiGraphGroup"
     section = _section(text, heading)
 
     assert "```mermaid" in section
@@ -1330,8 +1322,8 @@ def test_domain_concepts_say_a_transaction_group_may_span_graphs() -> None:
 
 
 def test_architecture_restore_registration_lists_the_primitive_builders_and_they_exist() -> None:
-    restore = _section(_read(_CA), "### Restore")
-    registration = restore.split("#### Implementation Registration")[1].split("#### Actions")[0]
+    restore = component_page("Restore")
+    registration = restore.split("## Implementation Registration")[1].split("## Actions")[0]
 
     for module in ("baseline_reader", "leg_primitives", "merge_primitives", "graph_submission"):
         path = f"ps-service/src/ps_service/restore/{module}.py"
@@ -1357,7 +1349,7 @@ def test_operations_guide_503_row_names_restore_and_a_blocked_swap_has_its_own_r
 
 
 def test_architecture_registers_the_gateway_owned_connection_modules() -> None:
-    text = _read(_CA)
+    text = all_pages()
 
     for module in ("connection.py", "key_port.py"):
         row = next(
@@ -1376,8 +1368,8 @@ def test_architecture_registers_the_gateway_owned_connection_modules() -> None:
 
 
 def test_architecture_describes_the_server_side_read_only_query_path() -> None:
-    text = _read(_CA)
-    engine_section = _section(text, "### Query Engine")
+    text = all_pages()
+    engine_section = component_page("Query Engine")
 
     assert "GRAPH.RO_QUERY" in engine_section
     assert "the boundary available today" in engine_section
@@ -1396,7 +1388,7 @@ def test_architecture_describes_the_server_side_read_only_query_path() -> None:
 
 
 def test_architecture_says_every_reader_client_is_driver_free() -> None:
-    text = _read(_CA)
+    text = all_pages()
 
     for package in ("ingestion", "domain_mapper", "company_merge", "change_monitor"):
         row = next(
@@ -1447,8 +1439,8 @@ def test_values_reference_lists_the_drift_check_interval() -> None:
 
 
 def test_architecture_describes_requested_checkpoints_and_the_drift_check() -> None:
-    text = _read(_CA)
-    gateway = _section(text, "### Graph Write Gateway")
+    text = all_pages()
+    gateway = component_page("Graph Write Gateway")
 
     assert "**Drift is detected, never repaired:**" in gateway
     assert "GraphDriftDetected" in gateway
@@ -1470,7 +1462,7 @@ def test_architecture_describes_requested_checkpoints_and_the_drift_check() -> N
 
 
 def test_architecture_states_gateway_only_graph_access_and_read_only_reads() -> None:
-    gateway = _section(_read(_CA), "### Graph Write Gateway")
+    gateway = component_page("Graph Write Gateway")
 
     assert "**Gateway-only graph access:**" in gateway
     assert "**Read-only reads:**" in gateway
@@ -1482,7 +1474,7 @@ def test_architecture_states_gateway_only_graph_access_and_read_only_reads() -> 
 
 
 def test_architecture_restore_describes_no_deleted_interim_module() -> None:
-    restore = _section(_read(_CA), "### Restore")
+    restore = component_page("Restore")
 
     assert "unreferenced by Restore" not in restore
     assert "allows them by name" not in restore
@@ -1490,7 +1482,7 @@ def test_architecture_restore_describes_no_deleted_interim_module() -> None:
 
 
 def test_architecture_diagram_comment_names_the_gateway_only_rule() -> None:
-    text = _read(_CA)
+    text = all_pages()
 
     assert "outside the gateway package reaches FalkorDB only through" in text
 
@@ -1766,7 +1758,7 @@ def test_operations_guide_restore_says_the_gated_check_needs_a_ready_token() -> 
 
 
 def test_architecture_documents_state_the_probe_and_anonymous_status_carry_no_names() -> None:
-    ca = _collapsed(_read(_CA))
+    ca = _collapsed(all_pages())
     sa = _collapsed(_read(_SA))
 
     assert 'the `/readyz` body is `{"status": "ready" | "not_ready"}` for every caller' in ca

@@ -14,12 +14,12 @@ import pytest
 
 from ps_service import change_monitor
 from ps_service.change_monitor import trigger
+from ps_test_support.architecture_pages import all_pages
 
 _REPO = Path(__file__).resolve().parents[3]
 _SRC = _REPO / "ps-service" / "src" / "ps_service"
 _DOCS = {
     "uc4": _REPO / "docs" / "architecture" / "ps-primary-use-cases.md",
-    "container": _REPO / "docs" / "architecture" / "ps-service-container-architecture.md",
     "solution": _REPO / "docs" / "architecture" / "ps-solution-architecture.md",
     "user_guide": _REPO / "docs" / "artifacts" / "user-guide.md",
     "skill": _REPO / "ps-skills" / "ps-plugin" / "skills" / "ps-check-regulations" / "SKILL.md",
@@ -42,12 +42,23 @@ def _text(path: Path) -> str:
     return " ".join(path.read_text(encoding="utf-8").split())
 
 
+def _container_text() -> str:
+    return " ".join(all_pages().split())
+
+
 @pytest.mark.parametrize("name", sorted(_DOCS))
 def test_no_document_describes_the_reingest_as_ingestion_only(name: str) -> None:
     text = _text(_DOCS[name])
 
     for phrase in _BANNED:
         assert phrase not in text, f"{name}: stale wording {phrase!r}"
+
+
+def test_no_ps_service_page_describes_the_reingest_as_ingestion_only() -> None:
+    text = _container_text()
+
+    for phrase in _BANNED:
+        assert phrase not in text, f"stale wording {phrase!r}"
 
 
 def test_uc4_states_the_order_succession_last_resume_and_repair() -> None:
@@ -61,7 +72,7 @@ def test_uc4_states_the_order_succession_last_resume_and_repair() -> None:
 
 
 def test_container_architecture_documents_the_runner_markers_and_known_limits() -> None:
-    text = _text(_DOCS["container"])
+    text = _container_text()
 
     assert "injected `PipelineRunner`" in text
     assert "`ReingestProgress`" in text
@@ -110,7 +121,7 @@ def test_no_source_file_cites_the_issue_number() -> None:
 
 def test_container_architecture_states_the_merge_only_resume_needs_the_gateway() -> None:
     """The audit anchor, fail-closed and difference entries name merge-only resume."""
-    text = _text(_DOCS["container"])
+    text = _container_text()
 
     assert "extraction, derivation and merge, including a resume or repair run" in text
     assert "Company Merge: a merge-only resume or repair needs the gateway" in text

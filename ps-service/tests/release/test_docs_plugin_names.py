@@ -14,6 +14,8 @@ from pathlib import Path
 
 import pytest
 
+from ps_test_support.architecture_pages import all_pages
+
 _OLD_GRAPH = "policy-system" + "-graph"
 _OLD_MARKETPLACE = "policy-system" + "-marketplace"
 _OLD_SKILLS_DIR = "ps-skills/" + "policy-system"
@@ -95,6 +97,6 @@ def test_every_markdown_fragment_link_resolves(doc: Path) -> None:
 
 
 def test_architecture_doc_has_no_old_connector_names() -> None:
-    text = _text(_REPO / "docs" / "architecture" / "ps-service-container-architecture.md")
+    text = all_pages()
     assert [p for p in OLD_PATTERNS if p in text] == []
     assert "`policy-system` plugin" not in text

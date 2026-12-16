@@ -32,11 +32,16 @@ has its own Container Architecture document.
 ## Outputs
 
 - Container Architecture document (`${SystemName}-${ContainerName}-container-architecture.md`)
+- In this repository, PS Service is a set of pages on the documentation site instead of one document:
+  `docs/content/development/architecture/ps-service/index.md` (components, diagram, domain concepts,
+  use cases) and one `<component>/index.md` per component beside it
 
 ## Validation
 
 - **INV-005:** All Components in CA exist in SA Container Breakdown
 - **INV-011:** Every CA entity exists in DC
+
+For PS Service, `ps-service/tests/release/test_ps_service_architecture_pages.py` checks both.
 
 ## Template
 
@@ -48,7 +53,8 @@ has its own Container Architecture document.
 ### Reading Container Architecture
 
 1. Load `system-config.md` to resolve artifact paths
-2. Read the Container Architecture document from the services registry
+2. Read the Container Architecture document from the services registry. For PS Service, read the index
+   page, then only the pages of the components that you need
 3. Extract components, info model, actions, and constraints
 
 ### Creating Container Architecture

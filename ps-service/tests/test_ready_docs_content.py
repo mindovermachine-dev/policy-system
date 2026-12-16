@@ -14,8 +14,9 @@ import ast
 import re
 from pathlib import Path
 
+from ps_test_support.architecture_pages import all_pages, component_path
+
 _REPO = Path(__file__).resolve().parents[2]
-_ARCH = _REPO / "docs" / "architecture" / "ps-service-container-architecture.md"
 _SOLUTION = _REPO / "docs" / "architecture" / "ps-solution-architecture.md"
 _CLI_ARCH = _REPO / "docs" / "architecture" / "ps-cli-container-architecture.md"
 _SITE = _REPO / "docs" / "content"
@@ -67,9 +68,7 @@ def _bullet_starting(text: str, start: str) -> str:
 
 
 def test_architecture_checkreadiness_states_the_reprobe_and_both_settings() -> None:
-    bullet = _bullet_starting(
-        _ARCH.read_text(encoding="utf-8"), "- `CheckReadiness` (`/readyz`) answers ready"
-    )
+    bullet = _bullet_starting(all_pages(), "- `CheckReadiness` (`/readyz`) answers ready")
 
     assert "recovers on its own" in bullet
     assert "no restart" in bullet
@@ -98,7 +97,7 @@ def test_operations_guide_states_ready_recovers_on_its_own_and_lists_both_settin
 
 
 def test_superseded_wording_is_gone_from_main_and_both_docs() -> None:
-    for path in (_MAIN, _ARCH, _LIMITS, _TROUBLESHOOTING, _UPGRADE):
+    for path in (_MAIN, component_path("Process Harness"), _LIMITS, _TROUBLESHOOTING, _UPGRADE):
         text = path.read_text(encoding="utf-8")
         for pattern in _SUPERSEDED:
             assert pattern.search(text) is None, f"{path.name}: {pattern.pattern}"
@@ -142,7 +141,7 @@ def test_the_mid_run_recovery_test_never_marks_the_dependency_healthy_itself() -
 
 
 def test_architecture_docs_name_status_as_the_only_client_status_surface() -> None:
-    for path in (_ARCH, _SOLUTION, _CLI_ARCH):
+    for path in (component_path("Process Harness"), _SOLUTION, _CLI_ARCH):
         text = _collapsed(path.read_text(encoding="utf-8"))
         assert "`/status` is the only client-facing status surface" in text, path.name
         assert "`/livez` and `/readyz` are orchestrator-only and in-cluster" in text, path.name

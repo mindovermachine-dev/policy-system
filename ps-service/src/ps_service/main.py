@@ -125,8 +125,8 @@ if TYPE_CHECKING:
     from ps_service.metrics import MetricsHandle
 
 # Matches `_DEFAULT_LOG_FILENAME` in `ps_service/logging/facade.py` and the sink filename documented
-# in `docs/architecture/ps-service-container-architecture.md`. Kept as a local literal (not
-# imported) so this module does not depend on the Logging component's private API surface.
+# in `docs/content/development/architecture/ps-service/logging/index.md`. Kept as a local literal
+# (not imported) so this module does not depend on the Logging component's private API surface.
 _LOG_FILENAME = "ps-service.jsonl"
 
 _REQUEST_BODY_TOO_LARGE_HANDLER = _make_verbatim_handler(

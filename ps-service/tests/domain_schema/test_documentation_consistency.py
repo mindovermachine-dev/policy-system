@@ -12,9 +12,9 @@ from pathlib import Path
 
 from ps_service.domain_schema.freshness import GENERATED_DOCS
 from ps_service.mcp_interface import mcp_server
+from ps_test_support.architecture_pages import all_pages
 
 _REPO = Path(__file__).resolve().parents[3]
-_ARCH = _REPO / "docs" / "architecture" / "ps-service-container-architecture.md"
 _SOLUTION_ARCH = _REPO / "docs" / "architecture" / "ps-solution-architecture.md"
 _SKILL = _REPO / "ps-skills" / "ps-plugin" / "skills" / "ps-qna" / "SKILL.md"
 _SEARCH_ROOTS = ("ps-service/src", "ps-service/tests", "docs", "ps-skills")
@@ -65,7 +65,7 @@ def _instructions(directory: Path = _MCP_INTERFACE) -> str:
 
 
 def test_architecture_no_longer_says_tool_returns_the_doc_verbatim() -> None:
-    text = _read(_ARCH)
+    text = all_pages()
 
     assert "verbatim, deliberately with no derived" not in text
     assert "slim schema" in text

@@ -3,7 +3,7 @@
 The shapes that cross the adapter to ingestion-core boundary (`RegulatoryInstrumentMetadata`,
 `FetchedRegulatoryInstrumentStructure`) plus the pipeline's own structural and result types. The
 field-level contract they encode is the RegulatoryInstrument node and Native Structural Graph
-attribute tables in `docs/architecture/ps-service-container-architecture.md`.
+attribute tables in `docs/content/development/architecture/ps-service/ingestion/index.md`.
 """
 
 from __future__ import annotations

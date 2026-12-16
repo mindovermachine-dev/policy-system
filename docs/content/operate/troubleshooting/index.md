@@ -211,8 +211,10 @@ graphs in different states until you are done. Writes are possible again when ev
 
 ### Approvals fail
 
-Approving a graph cleanup edit (a near-miss merge batch included) fails or never completes, and
-`passkey_signing_postgres` is in `unhealthy_dependencies`. At startup there was only a warning.
+Approving a graph cleanup edit (a near-miss merge batch included) fails or never completes. If the
+database did not answer at startup, `passkey_signing_postgres` is also in `unhealthy_dependencies`,
+with a warning in the log. PS Service checks this only at startup, so the list does not show a later
+outage or recovery.
 
 Passkey signing has its own database, `ps_signing`. The database did not answer within
 `PS_PASSKEYSIGNING_POSTGRES_CONNECT_TIMEOUT_SECONDS` (5 s by default), or a statement took longer than

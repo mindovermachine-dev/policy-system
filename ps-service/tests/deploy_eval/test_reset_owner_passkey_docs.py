@@ -16,6 +16,8 @@ from pathlib import Path
 
 import pytest
 
+from ps_test_support.architecture_pages import SERVICE_PAGES, component_page
+
 _REPO = Path(__file__).resolve().parents[3]
 _ARTIFACTS = _REPO / "docs" / "artifacts"
 _INSTALL = _ARTIFACTS / "installation-guide.md"
@@ -29,7 +31,6 @@ _EVAL_CLIENT = _SITE / "get-started" / "evaluate" / "client" / "index.mdx"
 _EVAL_SECURITY = _SITE / "reference" / "evaluator-security" / "index.md"
 _EVAL_SCRIPT = _SITE / "reference" / "evaluator-script" / "index.md"
 _EVAL_PAGES = (_EVAL_OVERVIEW, _EVAL_SERVER, _EVAL_CLIENT, _EVAL_SECURITY, _EVAL_SCRIPT)
-_CONTAINER = _REPO / "docs" / "architecture" / "ps-service-container-architecture.md"
 _AZURE = _REPO / "docs" / "architecture" / "customer-azure-deployment.md"
 
 _FLAG = "--reset-owner-passkey"
@@ -96,7 +97,7 @@ def test_no_doc_tells_the_owner_to_remove_a_device_in_the_admin_ui() -> None:
         *sorted(_ARTIFACTS.glob("*.md")),
         *sorted((_SITE / "operate").rglob("*.md")),
         *_EVAL_PAGES,
-        _CONTAINER,
+        *sorted(SERVICE_PAGES.rglob("*.md")),
         _AZURE,
     ]
     offenders = [
@@ -147,7 +148,7 @@ def test_reset_section_gives_both_commands_and_the_voided_approvals() -> None:
 
 def test_container_architecture_documents_the_revoke_operation_and_audit_action() -> None:
     """The Passkey Signing section documents the revoke operation and the Audit section its row."""
-    signing = _collapsed(_section(_CONTAINER, "### Passkey Signing"))
+    signing = _collapsed(component_page("Passkey Signing"))
     for fact in (
         "python -m ps_service.passkey_signing.revoke",
         "`passkey.revoke`",
@@ -158,7 +159,7 @@ def test_container_architecture_documents_the_revoke_operation_and_audit_action(
         "stays valid until it expires",
     ):
         assert fact in signing, fact
-    audit = _collapsed(_section(_CONTAINER, "### Audit"))
+    audit = _collapsed(component_page("Audit"))
     assert "`passkey.revoke`" in audit
     assert "`system:owner-passkey-reset`" in audit
 

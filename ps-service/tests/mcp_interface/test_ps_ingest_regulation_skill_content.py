@@ -10,9 +10,10 @@ from pathlib import Path
 
 import pytest
 
+from ps_test_support.architecture_pages import all_pages
+
 _REPO = Path(__file__).resolve().parents[3]
 _SKILL = _REPO / "ps-skills" / "ps-plugin" / "skills" / "ps-ingest-regulation" / "SKILL.md"
-_ARCH = _REPO / "docs" / "architecture" / "ps-service-container-architecture.md"
 _USER_GUIDE = _REPO / "docs" / "artifacts" / "user-guide.md"
 
 
@@ -32,7 +33,7 @@ def _flat_skill_with_references() -> str:
 
 
 def _arch_ingest_regulation_row() -> str:
-    for line in _ARCH.read_text(encoding="utf-8").splitlines():
+    for line in all_pages().splitlines():
         if line.startswith("| IngestRegulation |"):
             return " ".join(line.split())
     pytest.fail("IngestRegulation row not found in the Container Architecture")

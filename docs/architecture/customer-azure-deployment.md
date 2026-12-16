@@ -523,7 +523,7 @@ The logic is shared with `deploy-ps-eval.sh` through `scripts/lib/authentik-owne
   through `kubectl exec`, which deletes the owner's signing credentials, voids the owner's pending
   approvals and writes one `passkey.revoke` audit row (actor `system:owner-passkey-reset`); see
   [PS Service Container Architecture: Passkey
-  Signing](./ps-service-container-architecture.md#passkey-signing). The signing passkey is
+  Signing](../content/development/architecture/ps-service/passkey-signing/index.md). The signing passkey is
   re-enrolled at the next approval.
 - **Output**: one UTC-timestamped record line with the owner, the kube context and every count,
   then one single-use link on the public hostname, last. Authentik's own event log does not record

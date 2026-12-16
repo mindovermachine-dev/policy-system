@@ -11,12 +11,13 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from ps_test_support.architecture_pages import all_pages
+
 _REPO = Path(__file__).resolve().parents[3]
 _USER_GUIDE = _REPO / "docs" / "artifacts" / "user-guide.md"
 _TROUBLESHOOTING = _REPO / "docs" / "content" / "operate" / "troubleshooting" / "index.md"
 _README = _REPO / "README.md"
 _SKILLS_README = _REPO / "ps-skills" / "readme.md"
-_ARCHITECTURE = _REPO / "docs" / "architecture" / "ps-service-container-architecture.md"
 _CUC_06 = _REPO / "docs" / "architecture" / "ps-client-use-cases" / "cuc-06-resolve-a-near-miss.md"
 _EMIT = _REPO / "ps-service" / "src" / "ps_service" / "audit" / "emit.py"
 
@@ -81,7 +82,7 @@ def test_emit_conventions_describe_one_row_per_batch_merge() -> None:
 
 
 def test_architecture_lists_the_new_tools_in_the_authorization_table_and_the_action_rows() -> None:
-    text = _text(_ARCHITECTURE)
+    text = all_pages()
 
     assert "| `merge-near-misses` | `ComplianceOfficer`, explicit grant | Refused |" in text
     assert "| `check-near-miss-merges` | Real authenticated session;" in text
@@ -94,7 +95,7 @@ def test_architecture_lists_the_new_tools_in_the_authorization_table_and_the_act
 
 
 def test_architecture_no_longer_describes_the_single_merge_entry_point() -> None:
-    text = _text(_ARCHITECTURE)
+    text = all_pages()
 
     assert "`resolve-near-miss` (`merge`)" not in text
     assert "resolve-near-miss(merge)" not in text

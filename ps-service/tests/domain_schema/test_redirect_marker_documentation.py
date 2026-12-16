@@ -19,8 +19,14 @@ from pathlib import Path
 
 import pytest
 
+from ps_test_support.architecture_pages import component_path
+
 _REPO = Path(__file__).resolve().parents[3]
-_CA = _REPO / "docs" / "architecture" / "ps-service-container-architecture.md"
+_COMPANY_MERGE = component_path("Company Merge")
+_EXPORT = component_path("Export")
+_RESTORE = component_path("Restore")
+_GRAPH_CLEANUP = component_path("Graph Cleanup")
+_GRAPH_WRITE_GATEWAY = component_path("Graph Write Gateway")
 _SA = _REPO / "docs" / "architecture" / "ps-solution-architecture.md"
 _DUPLICATES = _REPO / "docs" / "content" / "concepts" / "duplicates" / "index.md"
 _DC_PACKAGED = (
@@ -38,27 +44,39 @@ _CAPABILITY_LIFECYCLE = "**Lifecycle:** Either pre-populated as part of a canoni
 _PASSAGE_START = re.compile(r"^\s*(?:[-*]\s|\d+\.\s|\||#)")
 
 _PASSAGES = [
-    pytest.param(_CA, "- Groups: the merge stage submits one group per write step", id="ca-groups"),
     pytest.param(
-        _CA,
+        _COMPANY_MERGE,
+        "- Groups: the merge stage submits one group per write step",
+        id="ca-groups",
+    ),
+    pytest.param(
+        _COMPANY_MERGE,
         "- A Capability id that matches a `MergedCapability` marker",
         id="ca-capability-redirect",
     ),
     pytest.param(
-        _CA,
+        _EXPORT,
         "- Serializes per-instrument `{short}_baseline`/`{short}_native` graphs only",
         id="ca-export",
     ),
-    pytest.param(_CA, "- A restored baseline never carries a cleanup marker", id="ca-restore"),
-    pytest.param(_CA, "| Capability merge markers |", id="ca-cleanup-capability-markers"),
     pytest.param(
-        _CA,
+        _RESTORE,
+        "- A restored baseline never carries a cleanup marker",
+        id="ca-restore",
+    ),
+    pytest.param(
+        _GRAPH_CLEANUP,
+        "| Capability merge markers |",
+        id="ca-cleanup-capability-markers",
+    ),
+    pytest.param(
+        _GRAPH_CLEANUP,
         "- Company Merge keeps its add/merge-only contract",
         id="ca-company-merge-contract",
     ),
-    pytest.param(_CA, "**Curated content and restore:**", id="ca-curated-content"),
-    pytest.param(_CA, "**Readers need no merge filter:**", id="ca-readers"),
-    pytest.param(_CA, "**operational labels:**", id="ca-operational-labels"),
+    pytest.param(_GRAPH_CLEANUP, "**Curated content and restore:**", id="ca-curated-content"),
+    pytest.param(_GRAPH_CLEANUP, "**Readers need no merge filter:**", id="ca-readers"),
+    pytest.param(_GRAPH_WRITE_GATEWAY, "**operational labels:**", id="ca-operational-labels"),
     pytest.param(_SA, "| Company Merge | Dedupes and merges", id="sa-company-merge"),
     pytest.param(_DC_PACKAGED, _CAPABILITY_LIFECYCLE, id="domain-concepts-packaged"),
     pytest.param(_DUPLICATES, "Markers can form a chain", id="site-duplicates"),

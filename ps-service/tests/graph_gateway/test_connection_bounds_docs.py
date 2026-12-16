@@ -10,10 +10,11 @@ from pathlib import Path
 
 import pytest
 
+from ps_test_support.architecture_pages import all_pages
+
 _REPO = Path(__file__).resolve().parents[3]
 _LIMITS = _REPO / "docs" / "content" / "reference" / "service-limits" / "index.md"
 _TROUBLESHOOTING = _REPO / "docs" / "content" / "operate" / "troubleshooting" / "index.md"
-_CA = _REPO / "docs" / "architecture" / "ps-service-container-architecture.md"
 _OPS_SECTION = "## Dependency timeouts"
 
 _DEFAULTS = {
@@ -49,14 +50,14 @@ def _rows(text: str, variable: str) -> list[str]:
 def test_the_architecture_doc_row_of_each_variable_names_its_default(
     variable: str, default: str
 ) -> None:
-    rows = _rows(_read(_CA), variable)
+    rows = _rows(all_pages(), variable)
 
     assert rows, f"no table row names {variable}"
     assert any(f"| {default} |" in row for row in rows)
 
 
 def test_the_architecture_doc_states_the_socket_versus_query_timeout_constraint() -> None:
-    rows = " ".join(_rows(_read(_CA), "PS_FALKORDB_SOCKET_TIMEOUT_SECONDS"))
+    rows = " ".join(_rows(all_pages(), "PS_FALKORDB_SOCKET_TIMEOUT_SECONDS"))
 
     assert "PS_QUERY_TIMEOUT_MS" in rows
     assert "refused at load" in rows
@@ -65,7 +66,7 @@ def test_the_architecture_doc_states_the_socket_versus_query_timeout_constraint(
 
 
 def test_the_architecture_doc_gives_each_failure_symptom() -> None:
-    text = _read(_CA)
+    text = all_pages()
 
     assert "QueryCanceled" in text
     assert "state_postgres" in text
@@ -75,7 +76,7 @@ def test_the_architecture_doc_gives_each_failure_symptom() -> None:
 
 def test_the_query_engine_paragraph_points_at_the_socket_timeout() -> None:
     line = next(
-        line for line in _read(_CA).splitlines() if line.startswith("- Both a query timeout")
+        line for line in all_pages().splitlines() if line.startswith("- Both a query timeout")
     )
 
     assert "PS_FALKORDB_SOCKET_TIMEOUT_SECONDS" in line

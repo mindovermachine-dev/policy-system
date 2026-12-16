@@ -29,7 +29,7 @@ size of CRA, with about 160,000 log entries, took 45 seconds on a laptop.
 | `/livez` | `200` |
 | `/readyz` | `503` with `not_ready`, so the pod gets no traffic |
 | `/status` | `200` with `"status": "not_ready"`. With a valid access token, `unhealthy_dependencies` contains `graph_replay`. |
-| `/metrics` and `/.well-known/` | As usual |
+| `/metrics`, `/enrolled` and `/.well-known/` | As usual |
 | Every other path | `503` with `{"status": "not_ready"}` and `Retry-After: 5`, so nobody reads an incomplete graph |
 
 The log entries have the action `startup_replay`. The outcome is `replayed`, `resumed`, `caught_up`, `untouched`,

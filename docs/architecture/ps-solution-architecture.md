@@ -206,15 +206,15 @@ graph TB
 
 ### Units without a Container Architecture
 
-Container Architecture documents exist for PS Service ([`ps-service-container-architecture.md`](ps-service-container-architecture.md)) and PS-Cli ([`ps-cli-container-architecture.md`](ps-cli-container-architecture.md)). The other deployable or shipped units have no components of their own to decompose, and each states its contract elsewhere:
+Container Architecture documents exist for PS Service ([PS Service](../content/development/architecture/ps-service/index.md)) and PS-Cli ([`ps-cli-container-architecture.md`](ps-cli-container-architecture.md)). The other deployable or shipped units have no components of their own to decompose, and each states its contract elsewhere:
 
 | Unit | Kind | Why it has no Container Architecture | Where its contract is specified |
 | :--- | :--- | :--- | :--- |
 | FalkorDB | Third-party datastore, deployed as its own workload | No code of its own; the contract is Cypher over the Redis protocol plus a persistent volume | Container Breakdown above; [Helm chart values](https://docs.mindovermachine.dev/policy-system/reference/helm-values/) |
-| PS Postgres | Third-party datastore with chart-owned initialisation SQL | The schema and migrations belong to PS Service's Persistence component | [PS Service Persistence](ps-service-container-architecture.md#persistence) |
+| PS Postgres | Third-party datastore with chart-owned initialisation SQL | The schema and migrations belong to PS Service's Persistence component | [PS Service Persistence](../content/development/architecture/ps-service/persistence/index.md) |
 | Authentik and its Postgres | Third-party identity provider with a chart-owned blueprint | Configuration of a third-party product | [Identity provider](https://docs.mindovermachine.dev/policy-system/reference/identity-provider/) |
-| Policy System Plugin (`ps-skills/ps-plugin`) and the root `.claude-plugin/marketplace.json` | Declarative package of 14 skills, rubrics and one MCP connector declaration; no executable code | Its contract is the MCP tool surface of PS Service; each `SKILL.md` specifies its own skill | [PS Service MCP Interface](ps-service-container-architecture.md#mcp-interface); [`ps-skills/readme.md`](../../ps-skills/readme.md) |
-| `curated-content/` | Data artefact fetched by PS Service at runtime | A versioned data format, not a unit with components | [PS Service Curated Source](ps-service-container-architecture.md#curated-source) and [`curated-content/README.md`](../../curated-content/README.md) |
+| Policy System Plugin (`ps-skills/ps-plugin`) and the root `.claude-plugin/marketplace.json` | Declarative package of 14 skills, rubrics and one MCP connector declaration; no executable code | Its contract is the MCP tool surface of PS Service; each `SKILL.md` specifies its own skill | [PS Service MCP Interface](../content/development/architecture/ps-service/mcp-interface/index.md); [`ps-skills/readme.md`](../../ps-skills/readme.md) |
+| `curated-content/` | Data artefact fetched by PS Service at runtime | A versioned data format, not a unit with components | [PS Service Curated Source](../content/development/architecture/ps-service/curated-source/index.md) and [`curated-content/README.md`](../../curated-content/README.md) |
 | Helm chart `policy-system` | Packaging unit | Deploys the units above; adds no components | [Helm chart values](https://docs.mindovermachine.dev/policy-system/reference/helm-values/) |
 | `tools/*`, `scripts/*`, `.github/` actions and scripts, `.claude/skills`, `.agents/skills` | Maintainer, operator and CI tooling | Not deployed | The installation and operations guides for operator-facing scripts |
 | `ps-test-support`, `ps-test-plugin` | Test-only packages | Not shipped | None |
