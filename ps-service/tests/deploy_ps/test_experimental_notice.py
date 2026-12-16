@@ -1,7 +1,7 @@
 """The experimental notice `scripts/deploy-ps-prod.sh` prints before creating any Azure resource.
 
 The production path is verified on `kind` only, so the script says so up front and points at
-the guide's Verification status section. The notice is checked with the fixture's fake `az` and
+the Verification status section of the site. The notice is checked with the fixture's fake `az` and
 `kubectl`: declining at the prompt must leave both call logs free of any provisioning.
 """
 
@@ -14,7 +14,9 @@ if TYPE_CHECKING:
 
 SUBSCRIPTION_ID = "11111111-2222-3333-4444-555555555555"
 NOTICE_HEADLINE = "EXPERIMENTAL: this production path is not verified on AKS."
-VERIFICATION_STATUS_LINK = "docs/artifacts/installation-guide.md#verification-status"
+VERIFICATION_STATUS_LINK = (
+    "https://docs.mindovermachine.dev/policy-system/install/#verification-status"
+)
 MUTATING_AZ_PREFIXES = ("group create", "cognitiveservices account create", "aks create")
 
 

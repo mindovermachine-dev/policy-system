@@ -1,7 +1,43 @@
 ---
 title: Manage access
-description: Replace the owner's passkeys, open the Authentik admin UI, grant roles and invite users.
+description: Access the cluster, replace the owner's passkeys, open the Authentik admin UI, grant roles and invite users.
 ---
+
+## Access the cluster
+
+This section is for a cluster that [the Azure script](../../install/azure/) created. The cluster has no local accounts, so `kubectl`
+and `helm` need your Azure sign-in. Do this on each computer that you use.
+
+The script gives access only to the person who runs it. Any other operator needs the role
+`Azure Kubernetes Service RBAC Cluster Admin` on the cluster.
+
+1. Install the [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli), [kubectl](https://kubernetes.io/docs/tasks/tools/)
+   and [kubelogin](https://azure.github.io/kubelogin/install.html).
+2. Sign in to Azure:
+
+   ```bash
+   az login
+   az account set --subscription <subscription-id>
+   ```
+
+3. If you did not run the script on this computer, find the name of the cluster and get its settings:
+
+   ```bash
+   az aks list --resource-group rg-policy-system --query "[].name" -o tsv
+   az aks get-credentials --resource-group rg-policy-system --name <cluster-name>
+   ```
+
+4. Let `kubectl` use your Azure sign-in:
+
+   ```bash
+   kubelogin convert-kubeconfig -l azurecli
+   ```
+
+5. Check the connection. The `ps-service` and `falkordb` pods must show `Running`.
+
+   ```bash
+   kubectl get pods
+   ```
 
 ## Replace the owner's passkeys
 
@@ -114,7 +150,7 @@ You do not need the admin UI to recover the owner. If a device is lost or stolen
 [replace the owner's passkeys](#replace-the-owners-passkeys).
 
 1. Use a computer with `kubectl` access to the cluster. For an evaluator, this is the server. For production,
-   see [Access the cluster](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/installation-guide.md#4-access-the-cluster-with-kubelogin).
+   see [Access the cluster](#access-the-cluster).
 2. Start the port-forward, and leave the terminal open:
 
    ```bash
@@ -143,7 +179,7 @@ You do not need the admin UI to recover the owner. If a device is lost or stolen
 
 For what the Ingress does route, see
 [Evaluator security](../../reference/evaluator-security/#what-is-exposed) or
-[What is exposed in production](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/installation-guide.md#what-is-exposed-production).
+[Production security](../../reference/production-security/#what-is-exposed).
 
 ## Grant or revoke a role
 

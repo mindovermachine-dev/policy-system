@@ -19,7 +19,7 @@ Do not write in any page that one of these works until its evidence is recorded.
 | Client on Linux, on the same machine as the server | Pending |
 | Client on Linux, on a separate machine | Pending |
 
-For Linux, test the [prerequisites of `ps-cli`](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/installation-guide.md#linux-prerequisites). A user had the failures
+For Linux, test the [prerequisites of `ps-cli`](../../install/client/#linux-prerequisites). A user had the failures
 on a headless Ubuntu machine, and the commands have not been run again from start to end. The parts most likely to need a correction are
 the package names for a recent Ubuntu release (`libgirepository-2.0-dev`) and the step `gnome-keyring-daemon --unlock`.
 
@@ -60,8 +60,8 @@ A person must do these checks on a machine with Claude Code, Claude Desktop and 
    ```
 
 9. Update the table in
-   [Which Claude surfaces reach your deployment](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/installation-guide.md#which-claude-surfaces-reach-your-deployment). In
-   the CLI row and the Desktop row, replace the pending sentence with the result and the versions. The CLI row needs the version of Claude
+   [Which Claude surfaces reach your deployment](../../install/client/#which-claude-surfaces-reach-your-deployment). In
+   the CLI row and the Desktop row, write the result for `ps.test` and the versions. The CLI row needs the version of Claude
    Code. The Desktop row needs the versions of Claude Desktop and of its bundled Claude Code. Change the non-public status of Desktop from
    "Expected" to "Verified" only with recorded evidence.
 

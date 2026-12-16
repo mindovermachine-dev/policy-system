@@ -9,8 +9,8 @@ Policy System itself, a login service (Authentik) and a public HTTPS address. Yo
 If you already have a Kubernetes cluster, [install with Helm](../server/) instead.
 
 :::caution[Experimental]
-This installation has not been tested on Azure. Do not rely on it for a real deployment yet. See
-[what has been verified](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/installation-guide.md#verification-status).
+This installation is not verified on AKS, the Kubernetes service of Azure. It was verified on a local `kind` cluster only. Do not rely on
+it for a real deployment yet. See [what has been verified](../#verification-status).
 :::
 
 ## Before you start
@@ -40,7 +40,10 @@ curl -fsSL https://github.com/mindovermachine-dev/policy-system/releases/latest/
 cd policy-system-deploy
 ```
 
-Run all the following commands from this folder.
+Run all the following commands from this folder. The script and the chart in it belong to the same release.
+
+You can also use a clone of the repository. A clone installs the newest published chart. To install the chart in the clone instead, set
+`PS_CHART_REF=./charts/policy-system`.
 
 ## 2. Sign in to Azure
 
@@ -85,14 +88,19 @@ Open this single-use link in a browser to register your passkey (valid 30 minute
 https://<label>.<region>.cloudapp.azure.com/auth/if/flow/ps-passkey-recovery/...
 ```
 
-Save the address. Everyone who uses Policy System needs it.
+Save the address. Everyone who uses Policy System needs it. If you lose it, run the script again: it prints the address and changes
+nothing that is already correct.
 
 ## 5. Register the owner's passkey
 
 The owner opens the link and registers a passkey. There is no password. Treat the link like a
 password: anyone who has it can register as the owner.
 
-If the link has expired, run the script again with the same owner email to get a new one.
+The last page is `https://<label>.<region>.cloudapp.azure.com/enrolled`. It says that the passkey is registered and that the owner is
+signed in.
+
+The link works once and expires after 30 minutes. To change that, set `PS_OWNER_LINK_TTL` to a number of minutes before you run the
+script. If the link has expired, run the script again with the same owner email to get a new one.
 
 ## 6. Check that the server is running
 
@@ -102,6 +110,8 @@ Let `kubectl` use your Azure sign-in, then list what is running:
 kubelogin convert-kubeconfig -l azurecli
 kubectl get pods
 ```
+
+Every operator does this on their own computer. See [Access the cluster](../../operate/access/#access-the-cluster).
 
 The `ps-service` and `falkordb` pods must show `Running` and be ready. If `falkordb` is ready but
 `ps-service` is not, restart `ps-service`:
@@ -126,6 +136,6 @@ This first request gives the owner the `SystemOwner` role. Nobody else can claim
   and send each of them the server address and the [setup page](../client/).
 - [Load regulations](../../use/regulations/).
   A new server is empty and cannot answer questions until you do.
-- [See what is reachable from the internet](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/installation-guide.md#what-is-exposed-production).
+- [See what is reachable from the internet](../../reference/production-security/#what-is-exposed).
 - [Plan upgrades, backups and recovery](../../operate/production/).
 - [Read how the installation is built](../../development/architecture/azure-deployment/).

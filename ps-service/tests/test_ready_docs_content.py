@@ -109,7 +109,6 @@ def test_removed_retry_symbols_are_gone_from_the_service_and_docs() -> None:
     roots = (
         _REPO / "ps-service",
         _REPO / "docs" / "research",
-        _REPO / "docs" / "artifacts",
         _SITE,
     )
     for root in roots:

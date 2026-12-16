@@ -83,6 +83,7 @@ export default {
         "reference/domain-model",
         "reference/status-and-metrics",
         "reference/service-limits",
+        "reference/production-security",
         "reference/evaluator-security",
         "reference/evaluator-script",
       ],

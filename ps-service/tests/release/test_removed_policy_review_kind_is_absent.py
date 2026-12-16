@@ -19,7 +19,6 @@ _TESTS = _SERVICE / "tests"
 _DOC_ROOTS = (
     _REPO / "docs" / "content",
     _REPO / "docs" / "research",
-    _REPO / "docs" / "artifacts",
     _REPO / "ps-skills",
 )
 _IGNORED_PARTS = frozenset({"__pycache__", "spikes"})

@@ -32,13 +32,11 @@ OLD_PATTERNS = (
 )
 
 _REPO = Path(__file__).resolve().parents[3]
-_ARTIFACTS = _REPO / "docs" / "artifacts"
-_INSTALL = _ARTIFACTS / "installation-guide.md"
 _USE_PAGES = tuple(sorted((_REPO / "docs" / "content" / "use").rglob("*.md")))
-_CLIENT_SETUP = _REPO / "docs" / "content" / "install" / "client" / "index.mdx"
+_INSTALL_PAGES = tuple(sorted((_REPO / "docs" / "content" / "install").rglob("*.md*")))
 _OPERATE_PAGES = tuple(sorted((_REPO / "docs" / "content" / "operate").rglob("*.md")))
 _SKILLS_README = _REPO / "ps-skills" / "readme.md"
-_GUIDES = (_INSTALL, _CLIENT_SETUP, *_USE_PAGES, *_OPERATE_PAGES)
+_GUIDES = (*_INSTALL_PAGES, *_USE_PAGES, *_OPERATE_PAGES)
 _LINKED_FILES = (*_GUIDES, _SKILLS_README)
 
 

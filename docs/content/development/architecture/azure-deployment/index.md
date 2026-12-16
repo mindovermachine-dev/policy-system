@@ -283,8 +283,8 @@ complex for a rare task. An operator
 
 The script trusts the operator's computer and subscription. The result is different from an evaluator in one way that matters: it is on the internet.
 
-- PS Service is open to everyone who knows the hostname. Every call except `/status`, `/enrolled` and the login metadata needs a token
-  from Authentik. The script adds no other protection.
+- PS Service is open to everyone who knows the hostname. Every call except `/status`, `/enrolled`, the login metadata and the approval pages needs a token
+  from Authentik. An approval page needs the code in its link and a passkey. The script adds no other protection.
 - Network policies let only PS Service reach FalkorDB, only Authentik reach its Postgres, and only PS Service and its provisioning Job reach PS Postgres.
 - The operator can read, list and write the secrets of this vault only. The vault uses access policies, not Azure roles.
 - Nothing is rotated on a schedule.

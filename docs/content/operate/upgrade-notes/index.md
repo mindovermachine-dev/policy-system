@@ -11,6 +11,9 @@ These notes apply to the evaluator and to production. For the upgrade steps, see
 | --- | --- |
 | [Postgres 16 data](#postgres-16-data) | Instances whose data was created before version 12.1.13 |
 | [Pending unmerge approvals](#pending-unmerge-approvals) | Upgrades from a release that registered the unmerge tool under a shorter name |
+| [Public address](#public-address) | Instances whose release has no `psService.publicUrl` |
+| [Owner links from before the upgrade](#owner-links-from-before-the-upgrade) | Upgrades to a release whose registration ends on `/enrolled` |
+| [Authentik API token](#authentik-api-token) | Instances that were installed when the chart still had a fixed API token |
 | [Client status endpoint](#client-status-endpoint) | Upgrades from a release whose PS Service served `/health` and `/ready` |
 | [Graph mutation log](#graph-mutation-log) | Every upgrade, and new installations |
 
@@ -40,6 +43,40 @@ release does not know the shorter name, so:
   `check-cleanup-approval` does not find it.
 - Audit rows from before the upgrade keep the earlier tool name, because the audit log is insert-only and
   hash-chained. [`verify-audit-log`](../audit-log/) still passes.
+
+## Public address
+
+PS Service requires its public address, in the Helm value `psService.publicUrl` (`PS_PUBLIC_URL`). Without it, the chart does not render,
+unless `psService.localTestBypass.enabled` is `true`. Set it before you upgrade:
+
+| Installed with | What to do |
+| --- | --- |
+| `scripts/deploy-ps-prod.sh` or `scripts/deploy-ps-eval.sh` | Run that script again before `scripts/ps-upgrade.sh`. It sets the value. In production, `scripts/ps-upgrade.sh` stops and names the value if it is missing. |
+| Helm | Add `--set psService.publicUrl=https://<hostname>` to `helm upgrade`, or set it in your values file |
+
+For an evaluator, the address is `https://<hostname>:30443`. For the format, see
+[Public address](../../reference/helm-values/#public-address) in the values reference.
+
+## Owner links from before the upgrade
+
+A link for the owner's passkey that was issued before the upgrade still registers the passkey. It can end on an Authentik error page instead
+of `/enrolled`.
+
+1. Check the login with `ps-cli auth login`.
+2. If it fails, run the deploy script with `--reset-owner-passkey` to get a new link. See
+   [Replace the owner's passkeys](../access/#replace-the-owners-passkeys).
+
+## Authentik API token
+
+Earlier charts sent a fixed placeholder to Authentik as the API token (`ps-service-authentik-dev-token`), and no token in Authentik matched
+it. The chart now generates a random token of 64 characters, and gives the same one to PS Service and Authentik.
+
+- The value `psService.authentik.apiToken` is gone. If your values file still sets it, it has no effect.
+- A Secret that still holds the placeholder gets a generated token at the upgrade.
+- If Authentik had no API token from the chart yet, it creates one from the new value at its first start. Run the deploy script again. You do
+  not have to do anything else.
+- If the deploy script says that Authentik rejected the token, see
+  [Authentik rejected the shared API token](../troubleshooting/#authentik-rejected-the-shared-api-token).
 
 <!-- upgrade-note:probe-rename:start -->
 
