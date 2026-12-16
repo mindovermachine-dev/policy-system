@@ -67,7 +67,8 @@ graphs of an instrument.
      -c "create database ps_signing owner ps_signing"
    ```
 
-4. Run the suites:
+4. Run the suites. Do not add `-n`, because parallel live tests are not supported. If you run more than one test file, do not add
+   `-o addopts=""`. It removes `--import-mode=importlib`, and test files with the same name in different packages then collide.
 
    ```bash
    uv run pytest -m "falkordb_live or postgres_live"
@@ -75,10 +76,7 @@ graphs of an instrument.
 
 Each suite creates and removes its own graphs, so none needs existing data.
 
-Live tests share services, so they run in one process. Do not add `-n` to a live run: parallel live tests are not supported.
+Live tests share services, so they run in one process.
 
 A test that needs several services has all of their markers. To run such tests, join the markers with `and`, for example
 `-m "integration and falkordb_live"`.
-
-Do not add `-o addopts=""` when you run more than one test file. It removes `--import-mode=importlib`, and test files with the same
-name in different packages then collide.

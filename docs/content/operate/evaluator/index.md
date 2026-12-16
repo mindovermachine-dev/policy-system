@@ -17,8 +17,10 @@ cluster was created with an earlier version, do not update it before you read
 If an unmerge approval is pending, read
 [Pending unmerge approvals](../upgrade-notes/#pending-unmerge-approvals) first.
 
-1. Go to the folder where you want the new deploy bundle.
-2. Download the bundle and go to its folder. The scripts in a bundle install the chart of their own
+1. [Take a backup](../backup/). You cannot go back to an image from before the
+   [audit log move](../upgrade-notes/#rollback) without one.
+2. Go to the folder where you want the new deploy bundle.
+3. Download the bundle and go to its folder. The scripts in a bundle install the chart of their own
    release, so an old bundle installs the old version again.
 
    ```bash
@@ -26,13 +28,13 @@ If an unmerge approval is pending, read
    cd policy-system-deploy
    ```
 
-3. Upgrade the release:
+4. Upgrade the release:
 
    ```bash
    scripts/ps-upgrade.sh
    ```
 
-4. Check the PS Service pod:
+5. Check the PS Service pod:
 
    ```bash
    kubectl get pods -l app.kubernetes.io/component=ps-service \

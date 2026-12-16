@@ -156,7 +156,8 @@ reach its database.
 
    ```bash
    helm upgrade policy-system oci://ghcr.io/mindovermachine-dev/charts/policy-system \
-     --version <version> --reset-then-reuse-values -f charts/policy-system/values-prod.yaml
+     --version <version> --reset-then-reuse-values -f charts/policy-system/values-prod.yaml \
+     --wait --wait-for-jobs
    ```
 
 4. Read the new password into a variable. Do not print it.

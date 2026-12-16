@@ -173,7 +173,7 @@ You do not need the admin UI to recover the owner. If a device is lost or stolen
 
 5. Open the printed path on `http://localhost:9000`. It signs you in as the superuser `akadmin`, with no
    passkey.
-6. Open `http://localhost:9000/auth/if/admin/`. Do not open this page before you are signed in. Authentik then
+6. When you are signed in, open `http://localhost:9000/auth/if/admin/`. If you open it earlier, Authentik
    redirects to an address without the `/auth` prefix, and the browser shows a 404.
 7. When you are done, stop the port-forward and `ssh` with Ctrl+C.
 

@@ -9,6 +9,8 @@ Always use an exact tag, never `latest`. Tags of the 4.x line start with `v` (`v
 
 ## Move to a new version
 
+Before you upgrade a deployed cluster to the new version, take a [backup](../../operate/backup/).
+
 1. Start a throwaway container of the **old** version on a spare port, and run the FalkorDB tests against it:
 
    ```bash
@@ -54,8 +56,6 @@ Without a cluster, do the same by hand:
 5. Start the old version again on the same directory and compare the results.
 
 ## Roll back
-
-Take a [backup](../../operate/backup/) before every upgrade of a deployed cluster.
 
 1. Set `falkordb.image.tag` to the previous version.
 2. Run `helm upgrade`. The old version opens the volume that the new version wrote.

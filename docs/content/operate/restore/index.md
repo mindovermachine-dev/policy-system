@@ -95,6 +95,8 @@ The last line logs the number of rows of every table in `ps_state` and `ps_signi
 
 ## Restore PS Postgres by hand
 
+Steps 5, 6 and 8 use `scripts/verify-backup-restore.sh`, which needs a clone of the repository.
+
 1. Stop PS Service, FalkorDB and PS Postgres, and wait until their pods are gone:
 
    ```bash
@@ -185,7 +187,7 @@ The last line logs the number of rows of every table in `ps_state` and `ps_signi
    authenticated call also shows `graph_replay` in `unhealthy_dependencies`.
 7. Check that `/status` reports `"status": "ready"`, and that an authenticated call shows an empty `gated_graphs`.
    If a graph is listed there, [repair it](../graphs/#repair-a-gated-graph).
-8. Compare the number of rows with the counts from the backup. Every entry must be equal.
+8. Compare the number of rows with the [counts from the backup](../backup/#back-up-ps-postgres). Every entry must be equal.
 
    ```bash
    scripts/verify-backup-restore.sh counts
@@ -241,7 +243,7 @@ revision, and `--reset-then-reuse-values` uses the values of that revision.
 ## Restore Authentik
 
 This overwrites every user, passkey and login flow in Authentik. Users and passkeys that were added after the backup
-are lost. Users that were deleted after the backup come back with working passkeys, so delete them again.
+are lost. Users that were deleted after the backup come back with working passkeys.
 
 1. Stop the Authentik server and worker:
 
@@ -269,8 +271,10 @@ are lost. Users that were deleted after the backup come back with working passke
    kubectl rollout status deploy/policy-system-authentik-worker --timeout=300s
    ```
 
-4. Check that a user who was created after the backup is gone.
-5. Log in with a passkey that was enrolled before the backup.
+4. Delete again every user that was deleted after the backup, in the
+   [Authentik admin UI](../access/#open-the-authentik-admin-ui).
+5. Check that a user who was created after the backup is gone.
+6. Log in with a passkey that was enrolled before the backup.
 
 Role grants still apply to the restored users. PS Service identifies a user by the `sub` of the ID token, which for
 the `ps-cli` application is the Authentik username (`sub_mode: user_username`). The `principal_subject` is therefore

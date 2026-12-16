@@ -532,7 +532,7 @@ _EDGES = (
         "Policy",
         "0..* : 0..1",
         note=(
-            "See [Policy → GOVERNED_BY](#policy). A Capability has exactly one "
+            "See [Policy → GOVERNED_BY](#policy). A Capability has at most one "
             "governing Policy at any time, including while its Policy is being "
             "superseded."
         ),

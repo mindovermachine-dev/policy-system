@@ -224,8 +224,12 @@ def test_the_container_architecture_specifies_the_audited_signer_refusal() -> No
 def test_the_cleanup_page_explains_an_approval_signed_by_someone_else() -> None:
     text = _CLEANUP_PAGE.read_text(encoding="utf-8")
 
+    warning = text.index("Sign the approval yourself.")
+    assert warning < text.index("1. Open the approval link")
     [paragraph] = [
-        _flat(block) for block in text.split("\n\n") if block.startswith("Sign it yourself.")
+        _flat(block)
+        for block in text.split("\n\n")
+        if block.startswith("If another person signed,")
     ]
     for fragment in ("`failed`", "`signer_not_bound_actor`", "new approval", "leaves no row"):
         assert fragment in paragraph

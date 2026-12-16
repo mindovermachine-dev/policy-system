@@ -43,9 +43,9 @@ Do these steps on the server.
 6. [Trust the new `ca.pem`](../../get-started/evaluate/client/#2-trust-the-certificate-authority) for TLS server
    authentication. The new CA permits only `ps.test`.
 7. Wait until the script finishes. PS Service then uses the new issuer.
-8. Clear the role assignments that were recorded under the old issuer. Do this **before the owner signs
-   in**, and do not open the enrolment link before it. Never run this command against a production
-   installation. It also deletes the grants of invited users, because their issuer changed too.
+8. Clear the role assignments that were recorded under the old issuer, **before the owner signs in** and
+   before anyone opens the enrolment link. Never run this command against a production installation. It
+   deletes every grant, also those of invited users, because their issuer changed too.
 
    ```bash
    POD=$(kubectl get pod -l app.kubernetes.io/component=ps-postgres -o jsonpath='{.items[0].metadata.name}')

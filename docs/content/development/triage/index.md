@@ -8,9 +8,10 @@ The rules are written so that two people, or an agent, who classify the same iss
 In short:
 
 1. Give every new issue one Group, one Priority and one Severity label. If you cannot, label it `needs-triage`.
-2. Work on Group 1 first, then Group 2, then Group 3.
-3. Within a group, take the issues that are both severe and widespread first. Then go by Severity, then by Priority.
-4. Never start on an issue with `needs-triage`.
+2. Before you choose an issue to work on, triage all issues with `needs-triage`.
+3. Work on Group 1 first, then Group 2, then Group 3.
+4. Within a group, take the issues that are both severe and widespread first. Then go by Severity, then by Priority.
+5. Never start on an issue with `needs-triage`.
 
 ## 1. Classification
 
@@ -79,10 +80,11 @@ Group 2b (customer operations) uses the customer-based scales in 1.2 and 1.3: P 
 
 ## 2. Ordering
 
-1. Work on Group 1 issues first, and continue until no Group 1 issues remain, or every remaining one is pending or blocked for a good reason.
-2. Then work on Group 2 issues, under the same rule. Subgroups 2a and 2b form **one combined list**, ordered by the rules in step 4; when a 2a and a 2b issue rank equal, the 2b (customer operations) issue goes first.
-3. Only when Groups 1 and 2 are exhausted (or all remaining items are legitimately pending/blocked) is Group 3 work taken on.
-4. Within each group, Priority and Severity define the order in which issues are processed:
+1. Triage all `needs-triage` issues, so that untriaged work cannot hide a Group 1 problem.
+2. Work on Group 1 issues first, and continue until no Group 1 issues remain, or every remaining one is pending or blocked for a good reason.
+3. Then work on Group 2 issues, under the same rule. Subgroups 2a and 2b form **one combined list**, ordered by the rules in step 5; when a 2a and a 2b issue rank equal, the 2b (customer operations) issue goes first.
+4. Only when Groups 1 and 2 are exhausted (or all remaining items are legitimately pending/blocked) is Group 3 work taken on.
+5. Within each group, Priority and Severity define the order in which issues are processed:
    - Issues that are **both** S0/S1 **and** P0/P1 (severe and widespread) always come first.
    - Inside that top band, and among all remaining issues, order by Severity first (S0 before S1 …), then by Priority (P0 before P1 …).
    - Example order: P1/S0 → P0/S1 (top band), then P3/S0 → P2/S1 → P0/S2.
@@ -106,7 +108,7 @@ Feature work may start ahead of open Group 1/2 work only through a recorded over
 ## 5. Triage process
 
 1. **At creation:** whoever creates an issue sets its Group, P and S. The primary maintainer may correct them at any time.
-2. **Untriaged issues:** an issue missing any of the three values carries `needs-triage` and must not be picked up. Before choosing the next issue to work on, triage all `needs-triage` issues first, so untriaged work cannot hide a Group 1 problem.
+2. **Untriaged issues:** an issue missing any of the three values carries `needs-triage` and must not be picked up. It is triaged before the next issue is chosen ([section 2](#2-ordering)).
 3. **Re-triage** when:
    - new information changes breadth or severity (more customers report it, a workaround is found or lost);
    - an issue it enables or depends on changes (see feature promotion);

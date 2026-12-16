@@ -13,7 +13,7 @@ None. The source override is operational configuration, and the bytes of a fetch
 
 | Kind | Framework | Language | Project Pattern | Namespace Pattern |
 |---|---|---|---|---|
-| Internal component (Python package) | None (`urllib.request` HTTP GET, plain parameterized Cypher) | Python 3.14 | `ps-service/src/ps_service/curated_source/` | `ps_service.curated_source` |
+| Internal component (Python package) | None (`urllib.request` HTTP GET) | Python 3.14 | `ps-service/src/ps_service/curated_source/` | `ps_service.curated_source` |
 
 **Implementation Guidance:**
 

@@ -167,7 +167,10 @@ def test_evaluator_guide_recreate_path_points_back_to_the_exposure_check() -> No
 
     assert separator
     assert "destroys the graph and both Postgres databases" in delete
-    assert "exposure check in step 3 again" in after.split(_KIND_CREATE, 1)[0]
+    assert (
+        "[exposure check](#3-check-that-the-machine-is-safe-to-expose) again"
+        in after.split(_KIND_CREATE, 1)[0]
+    )
 
 
 def test_operations_guide_recreate_path_runs_the_exposure_check_first() -> None:

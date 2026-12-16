@@ -49,7 +49,7 @@ customer's subscription.
 | 7. Credentials | Writes three secrets to the vault, each only if its value changed |
 
 Each resource is created only if it is missing, under a [name computed from the subscription](../azure-deployment/#names). A second run
-therefore finds everything and changes nothing.
+therefore finds everything and changes nothing, except after a [key rotation](#key-rotation).
 
 If an earlier run was interrupted while Azure was creating the account, the script waits for it, for up to 30 minutes.
 

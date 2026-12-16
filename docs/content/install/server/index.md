@@ -127,6 +127,9 @@ To use another namespace, replace `policy-system` in every `--namespace` option 
 kubectl create secret tls policy-system-tls --namespace policy-system --cert=tls.crt --key=tls.key
 ```
 
+If a private certificate authority issued the certificate, also
+[add the certificate of the authority](#use-a-private-certificate-authority).
+
 ## 3. Add the AI model key
 
 Enter the key when the terminal waits for it. It is not shown.
@@ -189,6 +192,9 @@ authentik:
       - name: AUTHENTIK_WEB__PATH
         value: /auth/
 ```
+
+If you use a private certificate authority, add its
+[`localCa` setting](#use-a-private-certificate-authority).
 
 Change these if they differ on your side:
 
@@ -254,14 +260,14 @@ This first request gives the owner the `SystemOwner` role. Nobody else can claim
 
 ## Use a private certificate authority
 
-Policy System must trust the authority that issued your certificate. Before you install, add its
+Policy System must trust the authority that issued your certificate. In step 2, add its
 certificate to the cluster:
 
 ```bash
 kubectl create secret generic policy-system-ca --namespace policy-system --from-file=ca.crt
 ```
 
-Then add this under `psService` in `values.yaml`:
+In step 4, add this under `psService` in `values.yaml`:
 
 ```yaml
 localCa:

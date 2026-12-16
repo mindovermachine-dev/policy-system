@@ -1353,7 +1353,7 @@ def approve_policy(
     to `"deprecated"`) and moves that prior's governed Capabilities to the successor.
 
     Business Rules:
-        - The caller must hold `PolicyManager` or above. This check runs after the Policy is read
+        - The caller must hold `PolicyManager`. This check runs after the Policy is read
           (so an unknown id is reported first); the injected enforcer audits a denial.
         - A caller may never approve a Policy they own; the owner comparison uses the full
           `(subject, issuer)` pair, so the same subject under another issuer is a different person.
@@ -1384,7 +1384,7 @@ def approve_policy(
 
     Raises:
         PolicyNotFoundError: no Policy has `policy_id`.
-        AccessDeniedError: `actor` does not hold `PolicyManager` or above
+        AccessDeniedError: `actor` does not hold `PolicyManager`
             (`ps_service.api.errors.AccessDeniedError`).
         AuthorizationStoreUnavailableError: the enforcer could not read the access-role store
             (propagated).
@@ -1514,7 +1514,7 @@ def reject_policy(
     Uses the same gates as `approve_policy` but never auto-deprecates a prior Policy.
 
     Business Rules:
-        - The caller must hold `PolicyManager` or above. This check runs after the Policy is read
+        - The caller must hold `PolicyManager`. This check runs after the Policy is read
           (so an unknown id is reported first); the injected enforcer audits a denial.
         - A caller may never reject a Policy they own; the owner comparison uses the full
           `(subject, issuer)` pair.
@@ -1539,7 +1539,7 @@ def reject_policy(
 
     Raises:
         PolicyNotFoundError: no Policy has `policy_id`.
-        AccessDeniedError: `actor` does not hold `PolicyManager` or above
+        AccessDeniedError: `actor` does not hold `PolicyManager`
             (`ps_service.api.errors.AccessDeniedError`).
         AuthorizationStoreUnavailableError: the enforcer could not read the access-role store
             (propagated).

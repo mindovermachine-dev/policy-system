@@ -121,26 +121,13 @@ If you already have an evaluator, do not create a new cluster.
 [Upgrade the existing evaluator](../../../operate/evaluator/#update-to-the-latest-version)
 instead.
 
-Tell kind to use Podman. Skip this if you use Docker.
+If you must replace a cluster, first [delete the older one](#replace-an-older-cluster).
+
+If you use Podman, tell kind to use it:
 
 ```bash
 export KIND_EXPERIMENTAL_PROVIDER=podman
 ```
-
-:::danger[Deleting an older cluster destroys its data]
-Delete an existing `policy-system` cluster only if it was created without port `30443`, or if you do not
-need its data. This destroys the graph and both Postgres databases in that cluster. To keep the data,
-first [take a backup](../../../operate/backup/#back-up-ps-postgres)
-and [keep its three credential Secrets](../../../operate/restore/#keep-the-ps-postgres-passwords).
-
-```bash
-kind delete cluster --name policy-system
-```
-
-Then do the exposure check in step 3 again, and continue from there. Afterwards,
-[restore the PS Postgres backup](../../../operate/restore/)
-or [load the content again](../../../use/regulations/#restore-from-the-catalog).
-:::
 
 Create the cluster:
 
@@ -161,6 +148,27 @@ Check that the cluster runs:
 ```bash
 kubectl cluster-info --context kind-policy-system
 ```
+
+### Replace an older cluster
+
+Delete an existing `policy-system` cluster only if it was created without port `30443`, or if you do not
+need its data.
+
+:::danger[Deleting an older cluster destroys its data]
+This destroys the graph and both Postgres databases in that cluster.
+:::
+
+1. To keep the data, [take a backup](../../../operate/backup/#back-up-ps-postgres)
+   and [keep its three credential Secrets](../../../operate/restore/#keep-the-ps-postgres-passwords).
+2. Delete the cluster:
+
+   ```bash
+   kind delete cluster --name policy-system
+   ```
+
+3. Do the [exposure check](#3-check-that-the-machine-is-safe-to-expose) again, and continue from there.
+4. After the installation, [restore the PS Postgres backup](../../../operate/restore/)
+   or [load the content again](../../../use/regulations/#restore-from-the-catalog).
 
 ## 5. Create the AI models in Azure
 

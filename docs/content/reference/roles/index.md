@@ -23,7 +23,8 @@ Only `SystemOwner` includes another role. `SystemOwner` and `SystemAdmin` do not
 | --- | --- | --- |
 | `ComplianceOfficer` | `ingest-regulation`, `start-ingestion`, `get-ingestion-status`, `check-regulations`, `restore-instrument`, `merge-near-misses`, `find-capability-merge-candidates`, `find-duplicate-obligations`, `list-capability-resolutions`, `merge-capabilities`, `merge-obligations`, `merge-roles`, `split-capability`, `release-capability-governance`, `unmerge-entities`, `check-cleanup-approval` | `POST /ingestions`, `POST /restorations`, `POST /restorations/from-catalog`, `POST /exports`, `POST /change-checks` |
 | `PolicyManager` | `approve-policy`, `reject-policy` | none |
-| `SystemAdmin` | `list-access-roles`, `invite-user`, `list-audit-events`, `verify-audit-log`, `set-catalog-source`, `reset-catalog-source`, `get-catalog-source` | none |
+| `SystemAdmin` | `list-access-roles`, `grant-access-role`, `revoke-access-role`, `invite-user`, `list-audit-events`, `verify-audit-log`, `set-catalog-source`, `reset-catalog-source`, `get-catalog-source` | none |
+| `SystemOwner` | The same as `SystemAdmin` | none |
 
 ## Who can grant and revoke a role
 

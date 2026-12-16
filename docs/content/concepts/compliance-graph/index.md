@@ -110,5 +110,8 @@ none.
 
 ## New versions
 
-An instrument is not edited when the law changes. The new version is ingested as a new instrument, and the old one is
-marked `superseded` and linked to it with `SUPERSEDED_BY`. The history stays in the graph.
+An external instrument is not edited when the law changes. The new version is ingested as a new instrument, and the old one
+is marked `superseded` and linked to it with `SUPERSEDED_BY`. The history stays in the graph.
+
+A new version of an internal document replaces the old one, and the nodes and relationships of the old version are deleted.
+See [Import a new version](../../use/internal-documents/#import-a-new-version).
