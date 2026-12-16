@@ -3,7 +3,7 @@
 The Container Architecture lists every MCP tool of the Graph Cleanup group in three places (the
 MCP Interface tool list, the tool-group registration row and the gate table), and specifies each
 tool once as a Graph Cleanup action, with the split's constraint, audit action and modules. The
-user guide explains what each list entry shows and what a split does, and the packaged domain
+cleanup page explains what each list entry shows and what a split does, and the packaged domain
 concepts describe the split in the Capability lifecycle. The Compliance Officer's cleanup use case
 walks the review and the split as a beat, names its contracts and keeps the open point on where a
 correction of a pipeline decision belongs.
@@ -17,7 +17,8 @@ from pathlib import Path
 from ps_test_support.architecture_pages import all_pages, system_path
 
 _REPO = Path(__file__).resolve().parents[3]
-_USER_GUIDE = _REPO / "docs" / "artifacts" / "user-guide.md"
+_CLEANUP_PAGE = _REPO / "docs" / "content" / "use" / "duplicates" / "index.md"
+_AUDIT_PAGE = _REPO / "docs" / "content" / "operate" / "audit-log" / "index.md"
 _DOMAIN_CONCEPTS = (
     _REPO / "ps-service" / "src" / "ps_service" / "mcp_interface" / "ps-domain-concepts.md"
 )
@@ -64,21 +65,18 @@ def test_the_container_architecture_specifies_the_resolution_list_action() -> No
     assert _lines_naming(text, "`ps-service/src/ps_service/graph_cleanup/baseline_reader.py`")
 
 
-def test_the_user_guide_explains_what_each_automatic_resolution_entry_shows() -> None:
-    text = _USER_GUIDE.read_text(encoding="utf-8")
+def test_the_cleanup_page_explains_what_each_automatic_resolution_entry_shows() -> None:
+    text = _CLEANUP_PAGE.read_text(encoding="utf-8")
 
+    assert "`list-capability-resolutions`" in text
     [paragraph] = [
-        block
-        for block in text.split("\n\n")
-        if block.startswith("**Automatic resolutions (read-only).**")
+        _flat(block) for block in text.split("\n\n") if block.startswith("Each entry shows")
     ]
     for fragment in (
-        "`list-capability-resolutions`",
-        "`ResolvedCapability`",
         "similarity",
         "instruments",
         "Obligations rely on it",
-        "changes nothing",
+        "its Policy",
     ):
         assert fragment in paragraph
 
@@ -157,24 +155,18 @@ def test_the_domain_concepts_describe_the_split_in_the_capability_lifecycle() ->
         assert fragment in lifecycle
 
 
-def test_the_user_guide_explains_the_split_and_lists_its_audit_action() -> None:
-    text = _USER_GUIDE.read_text(encoding="utf-8")
+def test_the_cleanup_page_explains_the_split_and_lists_its_audit_action() -> None:
+    text = _CLEANUP_PAGE.read_text(encoding="utf-8")
 
-    [paragraph] = [
-        _flat(block)
-        for block in text.split("\n\n")
-        if block.startswith("**Splitting an automatic resolution.**")
-    ]
+    section = _flat(text.split("## Check automatic replacements", 1)[1].split("\n## ", 1)[0])
     for fragment in (
         "`split-capability`",
-        "acknowledge",
-        "no governing policy",
-        "`capability.split`",
-        "`merge-capabilities`",
+        "accept that the split Capability starts without one",
+        "show as a gap",
+        "[merge the two](#merge-two-nodes)",
     ):
-        assert fragment in paragraph
-    [filters] = [_flat(block) for block in text.split("\n\n") if "Filter by the actions" in block]
-    assert "`capability.split`" in filters
+        assert fragment in section
+    assert "`capability.split`" in _AUDIT_PAGE.read_text(encoding="utf-8")
 
 
 def _table_rows(text: str, first_cell: str) -> list[str]:
@@ -229,15 +221,13 @@ def test_the_container_architecture_specifies_the_audited_signer_refusal() -> No
     assert "`merge-near-misses`" in recorder_row
 
 
-def test_the_user_guide_explains_an_approval_signed_by_someone_else() -> None:
-    text = _USER_GUIDE.read_text(encoding="utf-8")
+def test_the_cleanup_page_explains_an_approval_signed_by_someone_else() -> None:
+    text = _CLEANUP_PAGE.read_text(encoding="utf-8")
 
     [paragraph] = [
-        _flat(block)
-        for block in text.split("\n\n")
-        if block.startswith("**An approval signed by someone else.**")
+        _flat(block) for block in text.split("\n\n") if block.startswith("Sign it yourself.")
     ]
-    for fragment in ("`failed`", "`signer_not_bound_actor`", "new approval", "records nothing"):
+    for fragment in ("`failed`", "`signer_not_bound_actor`", "new approval", "leaves no row"):
         assert fragment in paragraph
 
 

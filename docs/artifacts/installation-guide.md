@@ -50,7 +50,7 @@ Other documents:
 
 - For an overview of the project, see [README.md](../../README.md).
 - To build, test, or release the project, see [CONTRIBUTING.md](../../CONTRIBUTING.md).
-- To ask questions and use `ps-cli` after deployment, see the [User Guide](./user-guide.md).
+- To ask questions and use `ps-cli` after deployment, see the [Use](https://docs.mindovermachine.dev/policy-system/use/) pages.
 - To rotate credentials, upgrade, back up, or tear down an instance, see the
   [Operate](https://docs.mindovermachine.dev/policy-system/operate/) pages.
 
@@ -268,8 +268,8 @@ The steps above provision the shared backend once. A user who is not the owner n
 invitation before they can sign in:
 
 1. The owner (or a `SystemAdmin`) runs the `ps-invite-user` skill.
-2. The owner delivers the invite link. See [User Guide: Invite a new
-   user](./user-guide.md#invite-a-new-user).
+2. The owner delivers the invite link. See [Invite a
+   user](https://docs.mindovermachine.dev/policy-system/operate/access/#invite-a-user).
 3. The invitee registers a passkey from that link. The invitee never sets a password. The
    account has no password set. Registration ends on the same PS Service page at
    `https://<host>/enrolled` that names `ps-cli auth login`.
@@ -368,8 +368,8 @@ Things to know:
 ---
 
 For the `ps-cli` configuration reference (context and credential storage, environment
-variables, config files), see [User Guide: Appendix — ps-cli
-reference](./user-guide.md#appendix-ps-cli-reference). For PS Service and chart configuration,
+variables, config files), see [ps-cli
+reference](https://docs.mindovermachine.dev/policy-system/reference/ps-cli/). For PS Service and chart configuration,
 see the [Helm Chart Values Reference](https://docs.mindovermachine.dev/policy-system/reference/helm-values/).
 
 ---
@@ -549,8 +549,8 @@ the CA. See [Trust the certificate authority](https://docs.mindovermachine.dev/p
 > operating system trust store. Trusting the local CA adds it to that store. On Linux, `SSL_CERT_FILE` or
 > `SSL_CERT_DIR` also work. On macOS and Windows, `ps-cli` ignores them.
 
-For what each command does, see [User Guide: Set up ps-cli](./user-guide.md#set-up-ps-cli). For
-credential storage, see the [Appendix](./user-guide.md#appendix-ps-cli-reference).
+For what each command does, see [ps-cli](https://docs.mindovermachine.dev/policy-system/reference/ps-cli/). For
+credential storage, see [Stored login](https://docs.mindovermachine.dev/policy-system/reference/ps-cli/#stored-login).
 
 ## B4. Install the Policy System Plugin
 
@@ -643,7 +643,7 @@ Add the marketplace first. Then install the plugin from it.
 Lowest verified versions: Claude Code CLI 2.1.236, and the Claude Desktop app 2.31226.1 (it
 bundles Claude Code 2.1.295). Lower versions are untested.
 
-To ask a question, see the [User Guide](./user-guide.md#using-claude-desktop---code).
+To ask a question, see [Ask a question](https://docs.mindovermachine.dev/policy-system/use/questions/).
 
 ## Which Claude surfaces reach your deployment
 
@@ -719,7 +719,7 @@ To become `SystemOwner`:
    See [B4](#b4-install-the-policy-system-plugin).
 3. **Make the first role-gated call** as the owner. For example, list the access roles with the
    `ps-manage-access-roles` skill. That call wins the bootstrap and makes you `SystemOwner`.
-   For what to do next, see the [User Guide's Role System](./user-guide.md#role-system).
+   For what to do next, see [Access roles](https://docs.mindovermachine.dev/policy-system/reference/roles/).
 
 `SystemOwner` counts as `SystemAdmin` or above. So the owner can invite users directly
 with the `ps-invite-user` skill. The owner does not need `SystemAdmin` first.

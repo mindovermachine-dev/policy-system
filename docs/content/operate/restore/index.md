@@ -191,7 +191,7 @@ The last line logs the number of rows of every table in `ps_state` and `ps_signi
    scripts/verify-backup-restore.sh counts
    ```
 
-9. [Check the audit log](../audit-log/).
+9. [Check the audit log](../audit-log/#run-the-check).
 
 ### What `wait-ready` checks
 

@@ -62,5 +62,4 @@ relationship that the regulations support for both Capabilities stays on both.
 After a split, the new Capability has no Policy. This is on purpose: the old Policy was never written for it, and the
 graph must show the gap. If the split was a mistake, merge the two Capabilities.
 
-For the steps, see [Clean up duplicate graph nodes](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/user-guide.md#clean-up-duplicate-graph-nodes)
-in the user guide.
+For the steps, see [Clean up duplicates](../../use/duplicates/) and [Review near misses](../../use/near-misses/).

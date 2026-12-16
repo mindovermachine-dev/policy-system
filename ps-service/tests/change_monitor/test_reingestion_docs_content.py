@@ -2,8 +2,9 @@
 
 `check-regulations` re-runs the full pipeline, not only the Ingestion stage. These
 tests pin that on every place that describes the behaviour (UC-4, the container
-architecture, the solution architecture, the user guide, the `ps-check-regulations` skill and the
-`trigger_reingestion` / package docstrings), and that no source file still cites the issue number.
+architecture, the solution architecture, the audit trail page, the
+`ps-check-regulations` skill and the `trigger_reingestion` / package
+docstrings), and that no source file still cites the issue number.
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ _REPO = Path(__file__).resolve().parents[3]
 _SRC = _REPO / "ps-service" / "src" / "ps_service"
 _DOCS = {
     **{path.parent.name: path for path in system_paths()},
-    "user_guide": _REPO / "docs" / "artifacts" / "user-guide.md",
+    "audit_page": _REPO / "docs" / "content" / "operate" / "audit-log" / "index.md",
     "skill": _REPO / "ps-skills" / "ps-plugin" / "skills" / "ps-check-regulations" / "SKILL.md",
 }
 
@@ -81,11 +82,11 @@ def test_container_architecture_documents_the_runner_markers_and_known_limits() 
     assert "**Covered.**" in text
 
 
-def test_user_guide_and_skill_say_the_counts_are_real_and_failures_carry_a_reason_code() -> None:
-    guide = _text(_DOCS["user_guide"])
+def test_audit_page_and_skill_say_the_counts_are_real_and_failures_carry_a_reason_code() -> None:
+    page = _text(_DOCS["audit_page"])
     skill = _text(_DOCS["skill"])
 
-    assert "runs the full pipeline (Ingestion, Domain Mapper, Company Merge)" in guide
+    assert "runs the full pipeline (Ingestion, Domain Mapper, Company Merge)" in page
     assert "real" in skill
     assert "Company Merge" in skill
     assert "reason_code" in skill

@@ -430,7 +430,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     # `ingest` (bring new content into PS Service): an internal-document fixture by
     # path. (A curated EU regulation by CELEX is ingested via the `ps-ingest-regulation`
-    # MCP skill instead -- see docs/artifacts/user-guide.md.)
+    # MCP skill instead -- see docs/content/use/regulations/index.md.)
     ingest_parser = top_level_subparsers.add_parser(
         "ingest",
         parents=[verbose_parent_parser],

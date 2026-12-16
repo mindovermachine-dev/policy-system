@@ -3,8 +3,7 @@
 Reads the real manifest files off disk; no fakes. The marketplace manifest has no display-name
 field, so "Policy System Marketplace" lives only in its `description` and in the docs.
 
-The homepage test depends on `docs/artifacts/user-guide.md` keeping its `## Using Claude Desktop`
-heading unchanged.
+The homepage must be a page of the documentation site.
 """
 
 from __future__ import annotations
@@ -23,7 +22,8 @@ if TYPE_CHECKING:
 _REPO = Path(__file__).resolve().parents[3]
 _MARKETPLACE = _REPO / ".claude-plugin" / "marketplace.json"
 _PLUGIN_DIR = _REPO / "ps-skills" / "ps-plugin"
-_USER_GUIDE = _REPO / "docs" / "artifacts" / "user-guide.md"
+_SITE = "https://docs.mindovermachine.dev/policy-system/"
+_SITE_CONTENT = _REPO / "docs" / "content"
 _MCP_JSON = _PLUGIN_DIR / ".mcp.json"
 _PS_SKILLS = _REPO / "ps-skills"
 _RETIRED_BRIDGE_NAME = "ps-cli-" + "mcp-bridge"
@@ -51,25 +51,6 @@ def _ps_mcp_violations(mcp_json: dict[str, object]) -> list[str]:
     if set(server) != _PS_MCP_KEYS:
         violations.append(f"ps-mcp keys must be {sorted(_PS_MCP_KEYS)}, got {sorted(server)}")
     return violations
-
-
-def _slug(heading: str) -> str:
-    h = heading.strip().replace("`", "").lower()
-    h = re.sub(r"[^\w\- ]", "", h)
-    return h.replace(" ", "-")
-
-
-def _heading_slugs(path: Path) -> set[str]:
-    slugs: set[str] = set()
-    in_fence = False
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if line.startswith("```"):
-            in_fence = not in_fence
-            continue
-        match = None if in_fence else re.match(r"^#{1,6} (.+)$", line)
-        if match:
-            slugs.add(_slug(match.group(1)))
-    return slugs
 
 
 def _plugin_entries() -> list[dict[str, object]]:
@@ -115,13 +96,12 @@ def test_mcp_json_declares_only_the_ps_mcp_server() -> None:
     assert set(servers) == {"ps-mcp"}
 
 
-def test_plugin_homepage_fragment_resolves_in_user_guide() -> None:
+def test_plugin_homepage_is_a_page_of_the_site() -> None:
     plugin = _load(_PLUGIN_DIR / ".claude-plugin" / "plugin.json")
     homepage = str(plugin["homepage"])
 
-    assert "/docs/artifacts/user-guide.md#" in homepage
-    fragment = homepage.partition("#")[2]
-    assert fragment in _heading_slugs(_USER_GUIDE)
+    assert homepage.startswith(_SITE)
+    assert (_SITE_CONTENT / homepage.removeprefix(_SITE) / "index.md").is_file()
 
 
 def test_mcp_json_declares_ps_mcp_as_remote_http_with_env_url() -> None:

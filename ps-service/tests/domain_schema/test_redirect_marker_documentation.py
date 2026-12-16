@@ -32,7 +32,7 @@ _DUPLICATES = _REPO / "docs" / "content" / "concepts" / "duplicates" / "index.md
 _DC_PACKAGED = (
     _REPO / "ps-service" / "src" / "ps_service" / "mcp_interface" / "ps-domain-concepts.md"
 )
-_USER_GUIDE = _REPO / "docs" / "artifacts" / "user-guide.md"
+_CLEANUP_PAGE = _REPO / "docs" / "content" / "use" / "duplicates" / "index.md"
 _SKILLS = _REPO / "ps-skills" / "ps-plugin" / "skills"
 _QNA = _SKILLS / "ps-qna" / "SKILL.md"
 _UNMERGE = _SKILLS / "ps-graph-cleanup" / "references" / "unmerge.md"
@@ -80,7 +80,9 @@ _PASSAGES = [
     pytest.param(_COMPONENTS, "| [Company Merge](", id="components-company-merge"),
     pytest.param(_DC_PACKAGED, _CAPABILITY_LIFECYCLE, id="domain-concepts-packaged"),
     pytest.param(_DUPLICATES, "Markers can form a chain", id="site-duplicates"),
-    pytest.param(_USER_GUIDE, "**Merged duplicates and raw Cypher.**", id="user-guide"),
+    pytest.param(
+        _CLEANUP_PAGE, "| `ResolvedCapability` | `id` of the replaced", id="use-duplicates"
+    ),
     pytest.param(_QNA, "A `MergedCapability` node", id="ps-qna-skill"),
     pytest.param(_UNMERGE, "It takes only `merged_id`", id="ps-graph-cleanup-unmerge"),
 ]

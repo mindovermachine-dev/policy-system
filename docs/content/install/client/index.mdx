@@ -61,8 +61,9 @@ claude --version
 Then run `claude` and sign in to your Claude account. If the installation fails, see the
 [Claude Code setup guide](https://code.claude.com/docs/en/setup).
 
-You can also use the Code tab in [Claude Desktop](https://claude.com/download), but you still need
-Claude Code in the terminal to connect the first time.
+You can also use the Code tab in [Claude Desktop](https://claude.com/download), version 2.31226.1 or
+later, but you still need Claude Code in the terminal to connect the first time. Lower versions of
+both are untested.
 
 ## 3. Add the Policy System plugin
 
@@ -135,7 +136,7 @@ List the policy system tools you have available
 ```
 
 Claude lists the Policy System tools. You are ready to
-[ask your first question](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/user-guide.md#ask-a-question).
+[ask your first question](../../use/questions/).
 
 ## If something goes wrong
 
@@ -210,3 +211,29 @@ Sign in and check the connection:
 ps-cli auth login
 ps-cli get health
 ```
+
+For all commands and settings, see [ps-cli](../../reference/ps-cli/).
+
+### Remove ps-cli
+
+1. Log out of each context. `ps-cli config get-contexts` lists them.
+
+   ```bash
+   ps-cli --context prod auth logout
+   ```
+
+2. Remove the program:
+
+   ```bash
+   uv tool uninstall ps-cli
+   ```
+
+3. Remove the contexts. If you set `PS_CLI_CONFIG_DIR`, remove that folder instead.
+
+   ```bash
+   rm -rf ~/.config/ps-cli
+   ```
+
+4. If you created a `ps-cli.toml` file for a project, delete it.
+
+To install `ps-cli` again later and keep your contexts and logins, do only step 2.

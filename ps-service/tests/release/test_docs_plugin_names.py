@@ -34,10 +34,11 @@ OLD_PATTERNS = (
 _REPO = Path(__file__).resolve().parents[3]
 _ARTIFACTS = _REPO / "docs" / "artifacts"
 _INSTALL = _ARTIFACTS / "installation-guide.md"
-_USER = _ARTIFACTS / "user-guide.md"
+_USE_PAGES = tuple(sorted((_REPO / "docs" / "content" / "use").rglob("*.md")))
+_CLIENT_SETUP = _REPO / "docs" / "content" / "install" / "client" / "index.mdx"
 _OPERATE_PAGES = tuple(sorted((_REPO / "docs" / "content" / "operate").rglob("*.md")))
 _SKILLS_README = _REPO / "ps-skills" / "readme.md"
-_GUIDES = (_INSTALL, _USER, *_OPERATE_PAGES)
+_GUIDES = (_INSTALL, _CLIENT_SETUP, *_USE_PAGES, *_OPERATE_PAGES)
 _LINKED_FILES = (*_GUIDES, _SKILLS_README)
 
 
@@ -47,7 +48,7 @@ def _doc_id(path: Path) -> str:
 
 _LINK = re.compile(r"\]\((?:\./([\w.-]+\.md))?#([^)\s]+)\)")
 
-# Fragments that cannot be retargeted; empty means every link in the four files resolves.
+# Fragments that cannot be retargeted; empty means every link in these files resolves.
 _KNOWN_BROKEN: frozenset[tuple[str, str]] = frozenset()
 
 

@@ -1,8 +1,8 @@
 """Documentation lint for the role gate and the audit rows it added.
 
 A whole-tree docs lint, a deliberate exception to the one-to-one `tests/` to `src/` mirror: it
-reads source, tests, the container architecture, the user guide and the skill files. It pins that
-superseded statements are gone and that the new actions and the gate are documented.
+reads source, tests, the container architecture, the audit trail page and the skill files. It
+pins that superseded statements are gone and that the new actions and the gate are documented.
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ if TYPE_CHECKING:
 _REPO = Path(__file__).resolve().parents[3]
 _SRC = _REPO / "ps-service" / "src" / "ps_service"
 _TESTS = _REPO / "ps-service" / "tests"
-_USER_GUIDE = _REPO / "docs" / "artifacts" / "user-guide.md"
+_AUDIT_PAGE = _REPO / "docs" / "content" / "operate" / "audit-log" / "index.md"
 _NEW_ACTIONS = ("access.gate", "passkey.enroll", "query.cypher")
 
 # The removed function's name, assembled so this file does not match its own scan.
@@ -159,9 +159,9 @@ def test_architecture_authorization_names_the_pure_check_and_the_request_gate() 
     assert "`enforce_role_gate`" in section
 
 
-def test_user_guide_lists_the_new_audit_rows_and_what_is_not_recorded() -> None:
+def test_audit_page_lists_the_new_audit_rows_and_what_is_not_recorded() -> None:
     section = _section(
-        _text(_USER_GUIDE), "### Review the audit trail", "If the audit trail cannot record"
+        _text(_AUDIT_PAGE), "## What is recorded", "### If the audit trail is unavailable"
     )
 
     for action in _NEW_ACTIONS:

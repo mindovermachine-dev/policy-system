@@ -145,6 +145,30 @@ For what the Ingress does route, see
 [Evaluator security](../../reference/evaluator-security/#what-is-exposed) or
 [What is exposed in production](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/installation-guide.md#what-is-exposed-production).
 
+## Grant or revoke a role
+
+You need the role `SystemOwner` or `SystemAdmin`. For what each role allows and who can grant it, see
+[Access roles](../../reference/roles/).
+
+1. Ask Claude for the current roles. The list gives the subject of each user who has a role.
+
+   ```text
+   List everyone's access roles.
+   ```
+
+2. Ask Claude to grant or revoke a role, and confirm the user and the role:
+
+   ```text
+   Use the grant-access-role tool to grant ComplianceOfficer to <subject>.
+   ```
+
+   To revoke a role, use the `revoke-access-role` tool in the same way.
+
+The subject is the user name in Authentik. For the owner, it is the email address that was given to the deploy script.
+
+The skill is `ps-manage-access-roles`. It covers `SystemOwner`, `SystemAdmin` and `PolicyManager`. For `ComplianceOfficer`, name the
+tool as above, or use the command line.
+
 ## Grant a role from the command line
 
 1. Run `ps-cli auth login`. The script uses the stored token and the current `ps-cli` context.
@@ -154,19 +178,33 @@ For what the Ingress does route, see
    scripts/grant-access-role.sh --principal <subject> --role ComplianceOfficer
    ```
 
-| Role to grant | Who can grant it |
-| --- | --- |
-| `SystemOwner`, `SystemAdmin` | `SystemOwner` |
-| `PolicyManager`, `ComplianceOfficer` | `SystemOwner`, `SystemAdmin` |
-
 `--role` is required. The script calls the `grant-access-role` tool, which is never available under the
 local-test bypass.
 
-To grant and revoke roles from Claude, use the `ps-manage-access-roles` skill.
+## Invite a user
+
+You need the role `SystemAdmin` or `SystemOwner`.
+
+1. Ask Claude, and confirm the address:
+
+   ```text
+   Invite jane.doe@example.com to Policy System.
+   ```
+
+2. Copy the `invite_url` from the answer. If it starts with `http://policy-system-authentik-server/auth`, the public address is not
+   set. Replace that part with `https://<hostname>/auth`.
+3. Send the link to the user. Policy System does not send an email. Do not open the link yourself, because the first request uses
+   it. It expires after 30 minutes.
+4. Send the server address and the setup page: [Set up your computer](../../install/client/), or
+   [Connect a computer to the evaluator](../../get-started/evaluate/client/).
+
+The user chooses a user name, enters a name and an email address, and registers a passkey. There is no password.
+
+The skill is `ps-invite-user`.
 
 ## Invite a user without Claude
 
-Normally you invite a user with the `ps-invite-user` skill. Use these steps to invite someone when PS Service cannot, or to find out
+Normally you [invite a user with Claude](#invite-a-user). Use these steps to invite someone when PS Service cannot, or to find out
 whether a problem is in PS Service or in Authentik. An invitation that you create in this way is not in the audit trail of PS Service.
 
 You need `kubectl` access to the cluster.

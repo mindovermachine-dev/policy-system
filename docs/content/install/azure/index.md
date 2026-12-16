@@ -122,9 +122,9 @@ This first request gives the owner the `SystemOwner` role. Nobody else can claim
 
 ## Next steps
 
-- [Invite your users](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/user-guide.md#invite-a-new-user)
+- [Invite your users](../../operate/access/#invite-a-user)
   and send each of them the server address and the [setup page](../client/).
-- [Load regulations](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/user-guide.md#load-curated-content).
+- [Load regulations](../../use/regulations/).
   A new server is empty and cannot answer questions until you do.
 - [See what is reachable from the internet](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/installation-guide.md#what-is-exposed-production).
 - [Plan upgrades, backups and recovery](../../operate/production/).

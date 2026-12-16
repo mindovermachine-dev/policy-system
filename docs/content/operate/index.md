@@ -12,11 +12,11 @@ These pages are for administrators of an instance that is already installed. To 
 | Give an older evaluator the name `ps.test` | [Move an evaluator to ps.test](./evaluator-hostname/) |
 | Update, stop or remove a production instance | [Operate production](./production/) |
 | Check what an update changes before you install it | [Upgrade notes](./upgrade-notes/) |
-| Replace the owner's passkeys, grant a role or open the Authentik admin UI | [Manage access](./access/) |
+| Invite a user, grant a role, replace the owner's passkeys or open the Authentik admin UI | [Manage access](./access/) |
 | Save the data | [Back up](./backup/) |
 | Put saved data back | [Restore](./restore/) |
 | Repair a graph, or act on a drift alert | [Keep the graphs correct](./graphs/) |
-| Check that nobody changed the audit trail | [Check the audit log](./audit-log/) |
+| See who did what, and check that nobody changed the record | [Audit trail](./audit-log/) |
 | Find the cause of an error | [Troubleshooting](./troubleshooting/) |
 
 For endpoints, metrics and limits, see [Status and metrics](../reference/status-and-metrics/) and
