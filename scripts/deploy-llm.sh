@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Provisions the customer-managed Azure LLM backend used by ps-service (issue #105):
 # resource group, AIServices account, two model deployments, and a Key Vault holding the
-# resulting credentials. See docs/architecture/customer-azure-llm-bootstrap.md for the full
+# resulting credentials. See docs/content/development/architecture/azure-language-model/index.md for the full
 # design; docs/content/development/coding-standards/index.md for the conventions below.
 #
 # Usage:

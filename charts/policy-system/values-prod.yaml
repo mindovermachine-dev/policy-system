@@ -69,8 +69,8 @@ authentik:
   # Explicitly re-pin to ClusterIP. Without this override, prod would
   # inherit values.yaml's local-test NodePort default (Helm merges -f values-prod.yaml
   # ON TOP of values.yaml; it does not replace it) -- prod's own Ingress-based exposure
-  # (the chart's ingress.* templates, docs/architecture/customer-azure-deployment.md's
-  # "Dual-purpose, single-hostname Ingress" section) is the only exposure mechanism in
+  # (the chart's ingress.* templates, see "One hostname, two Ingresses" in
+  # docs/content/development/architecture/azure-deployment/index.md) is the only exposure mechanism in
   # production, and must remain so.
   server:
     service:

@@ -16,7 +16,12 @@ _REPO = Path(__file__).resolve().parents[3]
 _SERVICE = _REPO / "ps-service"
 _SRC = _SERVICE / "src"
 _TESTS = _SERVICE / "tests"
-_DOC_ROOTS = (_REPO / "docs" / "architecture", _REPO / "docs" / "artifacts", _REPO / "ps-skills")
+_DOC_ROOTS = (
+    _REPO / "docs" / "content",
+    _REPO / "docs" / "research",
+    _REPO / "docs" / "artifacts",
+    _REPO / "ps-skills",
+)
 _IGNORED_PARTS = frozenset({"__pycache__", "spikes"})
 
 _KIND_POLICY = re.compile(

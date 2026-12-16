@@ -12,10 +12,9 @@ from pathlib import Path
 
 from ps_service.domain_schema.freshness import GENERATED_DOCS
 from ps_service.mcp_interface import mcp_server
-from ps_test_support.architecture_pages import all_pages
+from ps_test_support.architecture_pages import all_pages, system_page
 
 _REPO = Path(__file__).resolve().parents[3]
-_SOLUTION_ARCH = _REPO / "docs" / "architecture" / "ps-solution-architecture.md"
 _SKILL = _REPO / "ps-skills" / "ps-plugin" / "skills" / "ps-qna" / "SKILL.md"
 _SEARCH_ROOTS = ("ps-service/src", "ps-service/tests", "docs", "ps-skills")
 _SUFFIXES = {".py", ".md"}
@@ -74,7 +73,9 @@ def test_architecture_no_longer_says_tool_returns_the_doc_verbatim() -> None:
 
 def test_architecture_has_a_domain_schema_component_row() -> None:
     rows = [
-        line for line in _read(_SOLUTION_ARCH).splitlines() if line.startswith("| Domain Schema |")
+        line
+        for line in system_page("components").splitlines()
+        if line.startswith("| [Domain Schema](")
     ]
 
     assert len(rows) == 1

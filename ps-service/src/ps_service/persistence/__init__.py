@@ -1,7 +1,7 @@
 """PS state Postgres connection helper, connectivity probe and migration runner.
 
 Domain path: `ps.service.persistence`
-(`docs/architecture/ps-solution-architecture.md`). Owns the shared PS state
+(`docs/content/development/architecture/components/index.md`). Owns the shared PS state
 Postgres connection helper, its connectivity probe, and the migration runner;
 components (`ps_service.audit`, `ps_service.authz`) own their own tables and
 migration directories and are wired to the runner by the composition root

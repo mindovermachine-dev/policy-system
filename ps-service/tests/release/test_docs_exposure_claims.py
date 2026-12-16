@@ -10,6 +10,8 @@ from pathlib import Path
 
 import yaml
 
+from ps_test_support.architecture_pages import system_path, system_paths
+
 _REPO = Path(__file__).resolve().parents[3]
 _SITE = _REPO / "docs" / "content"
 _EVAL_OVERVIEW = _SITE / "get-started" / "evaluate" / "index.md"
@@ -54,8 +56,9 @@ _DOC_FILES = (
     _SITE / "install" / "identity-provider" / "index.md",
     _REPO / "docs" / "content" / "reference" / "helm-values" / "index.md",
     _REPO / "docs" / "artifacts" / "user-guide.md",
-    _REPO / "docs" / "architecture" / "customer-azure-deployment.md",
-    _REPO / "docs" / "architecture" / "ps-solution-architecture.md",
+    *system_paths(),
+    system_path("azure-deployment"),
+    system_path("azure-language-model"),
     _REPO / ".agents" / "skills" / "ps-pentest" / "threat-coverage-map.md",
 )
 _CLUSTER_YAML = _REPO / "deploy" / "kind" / "cluster.yaml"

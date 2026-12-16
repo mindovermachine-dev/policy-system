@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Reads the three Azure LLM credentials scripts/deploy-llm.sh wrote into Key Vault and writes
 # them into the active local kind cluster as a Kubernetes Secret, ready for charts/policy-system
-# to consume (issue #105). See docs/architecture/customer-azure-llm-bootstrap.md for the full
+# to consume (issue #105). See docs/content/development/architecture/azure-language-model/index.md for the full
 # design; docs/content/development/coding-standards/index.md for the conventions below.
 #
 # Usage:

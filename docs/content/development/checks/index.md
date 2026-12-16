@@ -146,7 +146,7 @@ No tool checks these rules:
 - **Database:** the registered migration tests pass against a live Postgres (`uv run pytest -m postgres_live`). CI does not run them.
 - **Deployment:** probe timings and resource sizes fit the workload, images are pinned, and shell scripts pass shellcheck.
 - **Dependencies:** direct imports are declared, licences are allowed, and advisories are triaged.
-- **Documentation:** component documents match the solution architecture, and removed symbols appear nowhere. To prove a removal, search the
+- **Documentation:** component pages match the [component list](../architecture/components/), and removed symbols appear nowhere. To prove a removal, search the
   whole repository: `git grep -n <symbol>`.
 - **Provenance:** no issue or plan references in the comments of YAML and TOML files.
 - **Tests:** no duplicated test bodies.

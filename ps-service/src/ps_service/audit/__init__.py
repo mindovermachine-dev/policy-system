@@ -1,7 +1,7 @@
 """ps_service.audit -- the shared, insert-only audit trail.
 
 Records who did what to what, and when, for every PS Service component that needs it. Domain
-path: `ps.service.audit` (`docs/architecture/ps-solution-architecture.md`).
+path: `ps.service.audit` (`docs/content/development/architecture/components/index.md`).
 
 The component is deliberately standalone, not nested under any one consumer, even though
 `audit_events` lives in the PS state Postgres instance that several components share: audit is

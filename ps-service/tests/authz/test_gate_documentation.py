@@ -79,7 +79,8 @@ def test_no_stale_require_role_reference_remains() -> None:
     scanned = (
         _files(_SRC, (".py",))
         + _files(_TESTS, (".py",))
-        + _files(_REPO / "docs" / "architecture", (".md",))
+        + _files(_REPO / "docs" / "content", (".md", ".mdx"))
+        + _files(_REPO / "docs" / "research", (".md",))
         + _files(_REPO / "ps-skills", (".md",))
     )
     offenders = [

@@ -1,8 +1,8 @@
 """Runtime-mutable configuration store for the PS Service.
 
 Domain path: `ps.service.runtimeconfig`
-(`docs/architecture/ps-solution-architecture.md`). Persists runtime-mutable config values
-(the first is the curated-content source override, registered by `ps_service.curated_source`)
+(`docs/content/development/architecture/components/index.md`). Persists runtime-mutable config
+values (the first is the curated-content source override, registered by `ps_service.curated_source`)
 in the `runtime_config` table of the PS state Postgres. Each key is declared in a typed
 registry (name, value type, validator); the store rejects unregistered keys and invalid values
 before any write, and writes one `audit_events` row per `set`/`reset` in the same transaction

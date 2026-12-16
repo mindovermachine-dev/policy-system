@@ -11,7 +11,6 @@ Every week, Dependabot opens pull requests for uv, npm, Docker, Helm and GitHub 
 2. If it updates the Authentik chart, also update these files in the same pull request:
    - `charts/policy-system/values-prod.yaml`
    - `charts/policy-system/templates/_helpers.tpl`
-   - `docs/architecture/customer-azure-deployment.md`
 3. Approve the pull request.
 
 The approval starts `pr-to-ready.yml`, which checks the title and squashes the pull request onto a `ready/*` branch. All checks then

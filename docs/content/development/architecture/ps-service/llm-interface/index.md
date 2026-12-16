@@ -25,7 +25,7 @@ Consuming components pass a model name and never see a provider's credentials or
 | Embedding | Company Merge, to match Capabilities by meaning; Export, to backfill embeddings |
 | Structured completion | No component yet |
 
-Query Engine and Regulatory Change Monitor may use it later, per the Solution Architecture.
+Query Engine and Regulatory Change Monitor may use it later.
 
 ### Models and credentials
 

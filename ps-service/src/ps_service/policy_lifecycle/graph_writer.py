@@ -9,10 +9,10 @@ The main operations:
 
 - `backfill_governance_status` fills a Policy's missing `version` and its tree's missing `status`;
   it runs at the top of every lifecycle read or gate call because no schema or data-migration
-  mechanism exists in this codebase (`docs/architecture/ps-solution-architecture.md`, risk
-  register). It reads which properties are NULL and submits one group for exactly the nodes that
-  need a fill; a tree with nothing to fill submits nothing, not even the legacy-edge stamp, so a
-  re-run is a no-op.
+  mechanism exists in this codebase (see
+  `docs/content/development/architecture/risks/index.md`). It reads which
+  properties are NULL and submits one group for exactly the nodes that need a fill; a tree with
+  nothing to fill submits nothing, not even the legacy-edge stamp, so a re-run is a no-op.
 - `create_policy_draft`, `create_claimed_policy_draft`, `add_standard_to_policy`,
   `add_control_to_standard` mint draft nodes; `update_policy_fields`, `update_standard_fields`,
   `update_control_fields` patch them; `cascade_status` and `approve_fork_repoint` apply a

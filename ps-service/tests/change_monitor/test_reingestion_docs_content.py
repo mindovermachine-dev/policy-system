@@ -14,13 +14,12 @@ import pytest
 
 from ps_service import change_monitor
 from ps_service.change_monitor import trigger
-from ps_test_support.architecture_pages import all_pages
+from ps_test_support.architecture_pages import all_pages, system_path, system_paths
 
 _REPO = Path(__file__).resolve().parents[3]
 _SRC = _REPO / "ps-service" / "src" / "ps_service"
 _DOCS = {
-    "uc4": _REPO / "docs" / "architecture" / "ps-primary-use-cases.md",
-    "solution": _REPO / "docs" / "architecture" / "ps-solution-architecture.md",
+    **{path.parent.name: path for path in system_paths()},
     "user_guide": _REPO / "docs" / "artifacts" / "user-guide.md",
     "skill": _REPO / "ps-skills" / "ps-plugin" / "skills" / "ps-check-regulations" / "SKILL.md",
 }
@@ -62,7 +61,7 @@ def test_no_ps_service_page_describes_the_reingest_as_ingestion_only() -> None:
 
 
 def test_uc4_states_the_order_succession_last_resume_and_repair() -> None:
-    text = _text(_DOCS["uc4"])
+    text = _text(system_path("use-cases"))
 
     assert "Ingestion → Domain Mapper → Company Merge" in text
     assert "as the last write" in text

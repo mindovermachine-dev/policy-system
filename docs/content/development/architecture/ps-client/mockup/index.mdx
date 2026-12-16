@@ -1,0 +1,28 @@
+---
+title: Mockup
+description: A clickable mockup of ps-client, from a question about a gap to a proposed policy.
+tableOfContents: false
+---
+
+import mockupUrl from './mockup.html?url';
+
+This mockup plays one session: the user [asks about a gap](../use-cases/ask-gap-question/), [writes a policy](../use-cases/author-policy-tree/) that closes it and
+[proposes it](../use-cases/propose-policy/). Everything in it is invented. There is no model, no PS Service, no scoring and no passkey behind it.
+
+<a href={mockupUrl}>Open the mockup on a page of its own</a>, because it needs a wide window.
+
+<iframe src={mockupUrl} title="Mockup of ps-client" style="width: 100%; height: 44rem; border: 1px solid var(--sl-color-gray-5);"></iframe>
+
+## Play the session
+
+1. Select **Send** to send the message that is already in the chat field. Repeat this for each step.
+2. Select the score badge of a section to see its criteria and the reasons.
+3. At the Scope section, type in the section itself and then click elsewhere. The AI sees the change, scores it again, comments, and returns to where it was.
+4. When the whole tree passes, select **Propose** on the document. A summary shows the tree, the scores and a digest, and a simulated passkey signs it. The status changes from draft to proposed.
+
+## What it shows
+
+- The chat is on the left. The gap report, the Policy draft and the Standard draft are tabs on the right.
+- The report is read-only and has citations. The draft can be edited and is scored.
+- The whole document appears at once, then fills from top to bottom as the conversation goes on.
+- One Standard that is already scored stands for all Standards and Controls. The mockup does not show how they are written.

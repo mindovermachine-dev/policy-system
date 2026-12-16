@@ -17,18 +17,24 @@ The settings are in the [values reference](../../reference/helm-values/#language
 A script creates the models in your Azure subscription, for a kind cluster. It creates a resource group, an `AIServices` account,
 the two models and a Key Vault for the credentials.
 
-1. Run `scripts/deploy-llm.sh`.
-2. Copy the credentials from the Key Vault to your kind cluster:
+You need the role `Owner` or `Contributor` on the subscription, and the tools `az`, `jq` and `kubectl`.
+
+1. Sign in with `az login`, and select the subscription with `az account set --subscription <subscription-id>`.
+2. Check the region and the capacity of the models in `scripts/llm-defaults.conf`. If you change the name of a model, also set
+   `llm.model` or `llm.embedModel` to that name in your values.
+3. Run `scripts/deploy-llm.sh`. It shows what it will create and waits for you to confirm. If the region does not work, it lists
+   the regions that do. Set `LLM_REGION` to one of them and run it again.
+4. Copy the credentials from the Key Vault to your kind cluster:
 
    ```bash
    scripts/sync-llm-secrets-to-kind.sh
    ```
 
    This creates the Secret `policy-system-llm-credentials`.
-3. Set `llm.existingSecret` to `policy-system-llm-credentials`. `scripts/deploy-ps-eval.sh` does this for you.
+5. Set `llm.existingSecret` to `policy-system-llm-credentials`. `scripts/deploy-ps-eval.sh` does this for you.
 
-For the design, see
-[Customer-managed Azure LLM bootstrap](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/architecture/customer-azure-llm-bootstrap.md).
+To replace the key later, see [Replace the Azure API key](../../operate/evaluator/#replace-the-azure-api-key). For the design, see
+[Language model setup on Azure](../../development/architecture/azure-language-model/).
 
 ## Use Azure with your own credentials
 

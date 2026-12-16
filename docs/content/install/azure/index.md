@@ -51,8 +51,18 @@ az account set --subscription <subscription-id>
 
 ## 3. Check the settings
 
-Open `scripts/ps-defaults.conf`. It sets the Azure regions to try, in order, and the AI models and
-their capacity. The defaults are meant to fit a new subscription, so you can usually leave them.
+Open `scripts/ps-defaults.conf`. The defaults are meant to fit a new subscription, so you can usually leave them.
+
+| Setting | Default | What it sets |
+| --- | --- | --- |
+| `LLM_REGION_CANDIDATES` | `swedencentral`, `francecentral`, `westeurope`, `germanywestcentral` | The regions to try, in this order. Other regions are refused. |
+| `LLM_CHAT_MODEL_SKU` and `LLM_EMBED_MODEL_SKU` | `DataZoneStandard` and `Standard` | How Azure provides the two models. See [Find an Azure model SKU](../../operate/production/#find-an-azure-model-sku). |
+| `LLM_CHAT_MODEL_CAPACITY` and `LLM_EMBED_MODEL_CAPACITY` | `200` and `350` | The capacity of the two models |
+| `TLS_CONTACT_EMAIL` | Empty | Where Let's Encrypt sends notices. The script asks if it is empty. |
+| `AUTHZ_OWNER_EMAIL` | Empty | The owner. The script asks if it is empty and you do not use `--owner-email`. |
+
+Do not change `LLM_CHAT_MODEL_NAME` and `LLM_EMBED_MODEL_NAME`. The script does not pass them on to PS Service, which would
+still call the default models.
 
 ## 4. Run the script
 
@@ -64,6 +74,8 @@ The script asks for the two email addresses, lists what it will create and waits
 confirm.
 
 If it stops with an error, fix the cause and run it again. It continues from what already exists.
+
+To run it without questions, fill in `TLS_CONTACT_EMAIL` and use `scripts/deploy-ps-prod.sh --yes --owner-email <address>`.
 
 When it finishes, it prints the address of your server and a link:
 
@@ -116,3 +128,4 @@ This first request gives the owner the `SystemOwner` role. Nobody else can claim
   A new server is empty and cannot answer questions until you do.
 - [See what is reachable from the internet](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/installation-guide.md#what-is-exposed-production).
 - [Plan upgrades, backups and recovery](../../operate/production/).
+- [Read how the installation is built](../../development/architecture/azure-deployment/).

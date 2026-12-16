@@ -15,18 +15,19 @@ from pathlib import Path
 
 import pytest
 
+from ps_test_support.architecture_pages import system_path
+
 _REPO = Path(__file__).resolve().parents[3]
 _ARTIFACTS = _REPO / "docs" / "artifacts"
-_ARCHITECTURE_DIR = _REPO / "docs" / "architecture"
-_ARCHITECTURE = _ARCHITECTURE_DIR / "ps-solution-architecture.md"
+_ARCHITECTURE = system_path()
 _INSTALL = _ARTIFACTS / "installation-guide.md"
 _USER = _ARTIFACTS / "user-guide.md"
 _OPERATE_PAGES = tuple(sorted((_REPO / "docs" / "content" / "operate").rglob("*.md")))
 _IDP_REFERENCE = _REPO / "docs" / "content" / "reference" / "identity-provider" / "index.md"
 _IDP_SETUP = _REPO / "docs" / "content" / "install" / "identity-provider" / "index.md"
 _SKILLS_README = _REPO / "ps-skills" / "readme.md"
-_UX_DESIGN = _ARCHITECTURE_DIR / "ps-client-ux-design.md"
-_NATIVE_EXPLORATION = _ARCHITECTURE_DIR / "ps-native-client-exploration.md"
+_PS_CLIENT_DESIGN = system_path("ps-client")
+_NATIVE_EXPLORATION = _REPO / "docs" / "research" / "ps-native-client-exploration.md"
 
 _GUIDES = (_INSTALL, _USER, *_OPERATE_PAGES)
 _RULE_DOCS = (
@@ -35,7 +36,7 @@ _RULE_DOCS = (
     _IDP_REFERENCE,
     _IDP_SETUP,
     _SKILLS_README,
-    _UX_DESIGN,
+    _PS_CLIENT_DESIGN,
     _NATIVE_EXPLORATION,
 )
 _FRAGMENT_DOCS = (_ARCHITECTURE,)

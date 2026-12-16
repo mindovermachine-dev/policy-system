@@ -1,7 +1,7 @@
 """ps_service.ingestion_runs -- status/result of asynchronously submitted ingestion runs.
 
 Domain path: `ps.service.ingestionruns`
-(`docs/architecture/ps-solution-architecture.md`). Persists one `ingestion_runs` row per
+(`docs/content/development/architecture/components/index.md`). Persists one `ingestion_runs` row per
 `start-ingestion` MCP submission in the PS state Postgres, so a caller can poll a long
 catalog-ingestion run (`get-ingestion-status`) instead of blocking on it. The `dispatch` module
 holds the process-local registry of in-flight runs and launches each run's background thread.

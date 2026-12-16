@@ -76,6 +76,9 @@ The version checks run after the script gets the Azure credentials and before it
   `psService.auth.scopes`
 - `psService.authzBootstrapOwner.subject` and `psService.authzBootstrapOwner.issuer`
 - `psService.authentik.baseUrl` and `psService.authentik.publicUrl`
+- `psService.publicUrl`
+- `ingress.enabled`, `ingress.className`, `ingress.tls.secretName` and the annotation
+  `cert-manager.io/cluster-issuer` in `ingress.annotations`
 
 ## Give the owner a new link
 
@@ -91,12 +94,90 @@ The signing passkey is re-enrolled at the next approval. See
 
 ## Replace the Azure API key
 
-```bash
-scripts/deploy-ps-prod.sh --rotate-key
-```
+The Azure account has two keys, and Policy System uses one of them. Replace both, so that no old key stays valid and a later run
+of the deploy script cannot bring one back.
 
-This creates a new value for the Azure Cognitive Services API key that is not active in Key Vault, and
-writes it to Key Vault. It fails if there has been no successful deployment.
+PS Service cannot call the models from the second run in step 1 until you finish step 4.
+
+1. Run this command twice. Each run creates a new value for the key that is not in Key Vault, and writes it to Key Vault.
+
+   ```bash
+   scripts/deploy-ps-prod.sh --rotate-key
+   ```
+
+   It fails if there has been no successful deployment.
+2. Find the name of the vault:
+
+   ```bash
+   az keyvault list --resource-group rg-policy-system --query "[].name" -o tsv
+   ```
+
+3. Copy the new key from Key Vault to the cluster. The command does not print the key.
+
+   ```bash
+   kubectl patch secret policy-system-llm-credentials --patch-file <(
+     az keyvault secret show --vault-name <vault-name> --name AZURE-API-KEY -o json |
+       jq '{stringData: {AZURE_API_KEY: .value}}'
+   )
+   ```
+
+4. Restart PS Service, which reads the key only when it starts:
+
+   ```bash
+   kubectl rollout restart deployment/policy-system-ps-service
+   ```
+
+5. [Check the connection](../../install/language-model/#check-the-connection).
+
+## Replace the secrets of Authentik
+
+The secret key and the database password of Authentik are in one Secret, so you replace both. Everyone is logged out of
+Authentik. Run all steps in the same terminal.
+
+:::caution[Finish all steps]
+After step 3, the password in the Secret is not the password of the database. If Authentik restarts before step 5, it cannot
+reach its database.
+:::
+
+1. Find the version of the installed chart. It is the number at the end of the column `CHART`.
+
+   ```bash
+   helm list --filter '^policy-system$'
+   ```
+
+2. Delete the Secret:
+
+   ```bash
+   kubectl delete secret policy-system-authentik-credentials
+   ```
+
+3. Upgrade the release to the same version. The chart then generates new values.
+
+   ```bash
+   helm upgrade policy-system oci://ghcr.io/mindovermachine-dev/charts/policy-system \
+     --version <version> --reset-then-reuse-values -f charts/policy-system/values-prod.yaml
+   ```
+
+4. Read the new password into a variable. Do not print it.
+
+   ```bash
+   NEW_PW=$(kubectl get secret policy-system-authentik-credentials \
+     -o jsonpath='{.data.AUTHENTIK_POSTGRESQL__PASSWORD}' | base64 -d)
+   ```
+
+5. Set the same password in the database. Postgres reads the Secret only when its data folder is empty.
+
+   ```bash
+   kubectl exec deploy/policy-system-authentik-postgres -- \
+     psql -U authentik -c "ALTER USER authentik WITH PASSWORD '$NEW_PW';"
+   ```
+
+6. Restart Authentik, which reads the Secret only when it starts:
+
+   ```bash
+   kubectl rollout restart deployment/policy-system-authentik-server \
+     deployment/policy-system-authentik-worker
+   ```
 
 ## Stop and start the AKS cluster
 
@@ -158,11 +239,27 @@ This works around a race at the start of FalkorDB, which the script does not fix
 ## Remove the instance
 
 Make sure that you have every [backup](../backup/) that you need, outside the resource group. This
-command deletes the AKS cluster, the AIServices account, Key Vault and the network.
+procedure deletes the AKS cluster, the AIServices account, Key Vault and the network. Nothing is removed
+automatically.
 
-```bash
-az group delete --name rg-policy-system --yes
-```
+1. Delete the resource group:
 
-Nothing is removed automatically. The deploy script creates nothing outside the resource group, so there is
-nothing else to remove.
+   ```bash
+   az group delete --name rg-policy-system --yes
+   ```
+
+2. If you want to install again in the same subscription, find the deleted account and vault. Azure keeps both for a time, and
+   a new installation needs their names.
+
+   ```bash
+   az cognitiveservices account list-deleted --query "[].{name:name, location:location}" -o table
+   az keyvault list-deleted --query "[].name" -o tsv
+   ```
+
+3. Purge both. This is permanent.
+
+   ```bash
+   az cognitiveservices account purge --resource-group rg-policy-system \
+     --name <account-name> --location <region>
+   az keyvault purge --name <vault-name>
+   ```

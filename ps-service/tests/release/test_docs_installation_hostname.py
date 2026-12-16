@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from ps_test_support.architecture_pages import all_pages
+from ps_test_support.architecture_pages import all_pages, system_page
 
 _OLD_LOCAL = "authentik" + ".local"
 
@@ -225,9 +225,9 @@ def test_install_guide_describes_the_constrained_short_lived_ca() -> None:
 
 
 def test_architecture_doc_says_the_evaluator_ca_is_name_constrained_and_tls_only() -> None:
-    text = _squash((_REPO / "docs" / "architecture" / "customer-azure-deployment.md").read_text())
-    counterpart = text.split("**The evaluator counterpart.**", 1)[1].split(
-        "**Secret provisioning", 1
+    text = _squash(system_page("azure-deployment"))
+    counterpart = text.split("### The evaluator uses the same Ingresses", 1)[1].split(
+        "## Authentik", 1
     )[0]
 
     assert "name-constrained" in counterpart
