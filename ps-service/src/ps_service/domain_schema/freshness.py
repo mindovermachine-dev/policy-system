@@ -1,9 +1,10 @@
 """Keep the generated artifacts in step with `DOMAIN_SCHEMA`.
 
 `check_artifacts` regenerates every artifact in memory and reports each one that differs from
-the committed bytes. `write_docs` regenerates the marked regions of the canonical
-domain-concepts document and writes the packaged copy with the same bytes. Nothing here writes
-the intake JSON Schema files: they are only compared, never written.
+the committed bytes. `write_docs` regenerates the marked regions of the two documents that hold
+generated tables: the packaged domain-concepts document, which PS Service serves, and the domain
+model page of the documentation site. Their prose is independent. Nothing here writes the intake
+JSON Schema files: they are only compared, never written.
 """
 
 from __future__ import annotations
@@ -20,8 +21,9 @@ from ps_service.domain_schema.render_doc import find_region_ids, render_regions,
 if TYPE_CHECKING:
     from pathlib import Path
 
-CANONICAL_DOC = "docs/artifacts/ps-domain-concepts.md"
 PACKAGED_DOC = "ps-service/src/ps_service/mcp_interface/ps-domain-concepts.md"
+SITE_DOC = "docs/content/reference/domain-model/index.md"
+GENERATED_DOCS = (PACKAGED_DOC, SITE_DOC)
 INTAKE_COPIES = (
     "docs/artifacts/schemas/internal-regulation-intake.v1.schema.json",
     "ps-service/src/ps_service/api/schemas/internal_regulation_intake_v1.schema.json",
@@ -43,38 +45,39 @@ class Drift:
     diff: str
 
 
-def render_canonical_doc(canonical_text: str) -> str:
-    """Return `canonical_text` with every generated region regenerated from the schema.
+def render_document(text: str) -> str:
+    """Return `text` with every generated region regenerated from the schema.
 
     Args:
-        canonical_text: The domain-concepts document text, containing the generated-region
-            marker pairs for every region the schema renders.
+        text: A document holding generated-region marker pairs.
 
     Returns:
         The text with each region body replaced; everything outside the markers is unchanged.
 
     Raises:
-        DomainSchemaError: The markers are malformed, or a region id is unknown or missing.
+        DomainSchemaError: The markers are malformed, or a region id is unknown.
     """
-    return replace_regions(canonical_text, render_regions(DOMAIN_SCHEMA))
+    return replace_regions(text, render_regions(DOMAIN_SCHEMA))
 
 
 def write_docs(repo_root: Path) -> None:
-    """Regenerate the canonical document, then write the packaged copy with the same bytes.
+    """Regenerate the marked regions of every document in `GENERATED_DOCS`.
+
+    Every document is rendered before the first is written, so a malformed one changes nothing.
 
     Args:
-        repo_root: The repository root containing `docs/artifacts/ps-domain-concepts.md`.
+        repo_root: The repository root the document paths are relative to.
 
     Side Effects:
-        Overwrites the canonical document and the packaged copy (as UTF-8 bytes).
+        Overwrites the documents (as UTF-8 bytes).
 
     Raises:
-        FileNotFoundError: The canonical document does not exist under `repo_root`.
-        DomainSchemaError: The canonical document's region markers are malformed.
+        FileNotFoundError: A document does not exist under `repo_root`.
+        DomainSchemaError: A document's region markers are malformed.
     """
-    canonical = repo_root / CANONICAL_DOC
-    text = render_canonical_doc(canonical.read_bytes().decode("utf-8"))
-    for path in (canonical, repo_root / PACKAGED_DOC):
+    paths = [repo_root / document for document in GENERATED_DOCS]
+    rendered = [render_document(path.read_bytes().decode("utf-8")) for path in paths]
+    for path, text in zip(paths, rendered, strict=True):
         path.write_bytes(text.encode("utf-8"))
 
 
@@ -99,22 +102,22 @@ def _diff(artifact: str, committed: str, expected: str) -> Drift | None:
     return Drift(artifact, "".join(lines))
 
 
-def _canonical_doc_drift(committed: str) -> Drift | None:
-    """Compare the canonical document with its regeneration; malformed markers count as drift."""
+def _document_drift(artifact: str, committed: str) -> Drift | None:
+    """Compare a document with its regeneration; malformed markers count as drift."""
     expected_regions = tuple(render_regions(DOMAIN_SCHEMA))
     try:
         if set(find_region_ids(committed)) != set(expected_regions):
-            return Drift(CANONICAL_DOC, "generated regions differ from the schema's regions\n")
-        return _diff(CANONICAL_DOC, committed, render_canonical_doc(committed))
+            return Drift(artifact, "generated regions differ from the schema's regions\n")
+        return _diff(artifact, committed, render_document(committed))
     except DomainSchemaError as error:
-        return Drift(CANONICAL_DOC, f"{error}\n")
+        return Drift(artifact, f"{error}\n")
 
 
 def check_artifacts(repo_root: Path) -> tuple[Drift, ...]:
     """Return one `Drift` per artifact that differs from its regeneration (empty when fresh).
 
-    Compares the canonical document with its regeneration, the packaged copy with the canonical
-    document, and each intake JSON Schema copy with the generated intake schema.
+    Compares each document in `GENERATED_DOCS` with its regeneration, and each intake JSON Schema
+    copy with the generated intake schema.
 
     Args:
         repo_root: The repository root the artifact paths are relative to.
@@ -128,12 +131,9 @@ def check_artifacts(repo_root: Path) -> tuple[Drift, ...]:
     Raises:
         MissingArtifactError: when any compared artifact is absent under `repo_root`.
     """
-    canonical = _read(repo_root, CANONICAL_DOC)
-    packaged = _read(repo_root, PACKAGED_DOC)
     intake = generate_intake_schema(DOMAIN_SCHEMA)
     drifts = [
-        _canonical_doc_drift(canonical),
-        _diff(PACKAGED_DOC, packaged, canonical),
+        *(_document_drift(doc, _read(repo_root, doc)) for doc in GENERATED_DOCS),
         *(_diff(copy, _read(repo_root, copy), intake) for copy in INTAKE_COPIES),
     ]
     return tuple(drift for drift in drifts if drift is not None)

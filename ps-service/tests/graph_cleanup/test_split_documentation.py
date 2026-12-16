@@ -3,7 +3,7 @@
 The Container Architecture lists every MCP tool of the Graph Cleanup group in three places (the
 MCP Interface tool list, the tool-group registration row and the gate table), and specifies each
 tool once as a Graph Cleanup action, with the split's constraint, audit action and modules. The
-user guide explains what each list entry shows and what a split does, and both copies of the domain
+user guide explains what each list entry shows and what a split does, and the packaged domain
 concepts describe the split in the Capability lifecycle. The Compliance Officer's cleanup use case
 walks the review and the split as a beat, names its contracts and keeps the open point on where a
 correction of a pipeline decision belongs.
@@ -17,8 +17,7 @@ from pathlib import Path
 _REPO = Path(__file__).resolve().parents[3]
 _CONTAINER_ARCHITECTURE = _REPO / "docs" / "architecture" / "ps-service-container-architecture.md"
 _USER_GUIDE = _REPO / "docs" / "artifacts" / "user-guide.md"
-_DOMAIN_CONCEPTS = _REPO / "docs" / "artifacts" / "ps-domain-concepts.md"
-_PACKAGED_DOMAIN_CONCEPTS = (
+_DOMAIN_CONCEPTS = (
     _REPO / "ps-service" / "src" / "ps_service" / "mcp_interface" / "ps-domain-concepts.md"
 )
 _CLEANUP_USE_CASE = (
@@ -145,14 +144,12 @@ def test_the_container_architecture_specifies_the_split_execution() -> None:
     assert "`capability.split`" in action_row
 
 
-def test_both_domain_concept_copies_describe_the_split_in_the_capability_lifecycle() -> None:
-    docs = _DOMAIN_CONCEPTS.read_text(encoding="utf-8")
-    packaged = _PACKAGED_DOMAIN_CONCEPTS.read_text(encoding="utf-8")
+def test_the_domain_concepts_describe_the_split_in_the_capability_lifecycle() -> None:
+    text = _DOMAIN_CONCEPTS.read_text(encoding="utf-8")
 
-    assert docs == packaged
     [lifecycle] = [
         _flat(block)
-        for block in docs.split("\n\n")
+        for block in text.split("\n\n")
         if block.startswith("**Lifecycle:**") and "`ResolvedCapability`" in block
     ]
     for fragment in (

@@ -83,10 +83,6 @@ inventory:
     name: Run prettier
     command: npx --no-install prettier --check .
 
-  - id: verify-domain-concepts-doc
-    name: Verify packaged MCP domain-concepts doc matches canonical
-    command: ./scripts/release/verify-domain-concepts-doc.sh
-
   - id: verify-domain-schema-freshness
     name: Verify generated domain docs and intake schema match the code-defined schema
     command: uv run python -m ps_service.domain_schema check
@@ -303,7 +299,6 @@ waves:
       - cspell
       - markdownlint
       - prettier
-      - verify-domain-concepts-doc
       - verify-domain-schema-freshness
       - actionlint
       - ruff-check

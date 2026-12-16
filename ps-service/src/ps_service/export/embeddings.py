@@ -39,7 +39,7 @@ _COMPONENT = "export"
 _ACTION = "backfill_embeddings"
 
 # The property each label's embedding text is computed from: Role and Capability have no `title`
-# and Policy has no `name` (see docs/artifacts/ps-domain-concepts.md), so the mapping is a fixed
+# and Policy has no `name` (see ps_service.domain_schema), so the mapping is a fixed
 # per-label literal, never adapter-sourced.
 _TEXT_PROPERTY_BY_LABEL: dict[str, str] = {"Role": "name", "Capability": "name", "Policy": "title"}
 

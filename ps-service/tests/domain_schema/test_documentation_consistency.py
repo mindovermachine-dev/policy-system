@@ -10,13 +10,13 @@ import ast
 import re
 from pathlib import Path
 
+from ps_service.domain_schema.freshness import GENERATED_DOCS
 from ps_service.mcp_interface import mcp_server
 
 _REPO = Path(__file__).resolve().parents[3]
 _ARCH = _REPO / "docs" / "architecture" / "ps-service-container-architecture.md"
 _SOLUTION_ARCH = _REPO / "docs" / "architecture" / "ps-solution-architecture.md"
 _SKILL = _REPO / "ps-skills" / "ps-plugin" / "skills" / "ps-qna" / "SKILL.md"
-_DOC = _REPO / "docs" / "artifacts" / "ps-domain-concepts.md"
 _SEARCH_ROOTS = ("ps-service/src", "ps-service/tests", "docs", "ps-skills")
 _SUFFIXES = {".py", ".md"}
 _MCP_INTERFACE = Path(mcp_server.__file__).parent
@@ -92,10 +92,15 @@ def test_server_instructions_and_tool_docstring_do_not_claim_sameness() -> None:
 
 
 def test_every_generated_marker_says_generated_and_do_not_edit() -> None:
-    markers = [line for line in _read(_DOC).splitlines() if line.startswith("<!-- BEGIN GENERATED")]
+    for document in GENERATED_DOCS:
+        markers = [
+            line
+            for line in _read(_REPO / document).splitlines()
+            if line.startswith("<!-- BEGIN GENERATED")
+        ]
 
-    assert len(markers) == 21
-    assert all("Generated" in m and "do not edit" in m for m in markers)
+        assert len(markers) == 21, document
+        assert all("Generated" in m and "do not edit" in m for m in markers), document
 
 
 def _text_files() -> list[Path]:

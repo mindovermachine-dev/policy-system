@@ -10,7 +10,7 @@ import pytest
 import yaml
 
 from ps_service.domain_schema.__main__ import build_parser, main
-from ps_service.domain_schema.freshness import CANONICAL_DOC, PACKAGED_DOC
+from ps_service.domain_schema.freshness import GENERATED_DOCS, SITE_DOC
 
 _REPO = Path(__file__).resolve().parents[3]
 _INTAKE_COPIES = (
@@ -18,7 +18,7 @@ _INTAKE_COPIES = (
     "ps-service/src/ps_service/api/schemas/internal_regulation_intake_v1.schema.json",
     "ps-cli/src/ps_cli/schemas/internal_regulation_intake_v1.schema.json",
 )
-_ARTIFACTS = (CANONICAL_DOC, PACKAGED_DOC, *_INTAKE_COPIES)
+_ARTIFACTS = (*GENERATED_DOCS, *_INTAKE_COPIES)
 _CHECK_ID = "verify-domain-schema-freshness"
 _EXPECTED_SUBCOMMANDS = {"check", "write-docs", "print-intake", "measure"}
 
@@ -56,37 +56,31 @@ def test_fresh_copy_exits_zero_and_prints_nothing(
     assert capsys.readouterr().err == ""
 
 
-def test_edited_table_cell_in_the_canonical_doc_is_drift(
-    tree: Path, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize("document", GENERATED_DOCS)
+def test_edited_table_cell_is_drift(
+    tree: Path, capsys: pytest.CaptureFixture[str], document: str
 ) -> None:
-    doc = tree / CANONICAL_DOC
+    doc = tree / document
     doc.write_text(doc.read_text("utf-8").replace("| 1 : 0..* |", "| 9 : 0..* |", 1), "utf-8")
 
     assert _check(tree) == 1
 
     err = capsys.readouterr().err
-    assert f"event=domain_schema_drift artifact={CANONICAL_DOC}" in err
+    assert f"event=domain_schema_drift artifact={document}" in err
     assert "-" in err
     assert "9 : 0..*" in err
 
 
-def test_a_region_missing_from_the_doc_is_drift(
-    tree: Path, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize("document", GENERATED_DOCS)
+def test_a_region_missing_from_a_document_is_drift(
+    tree: Path, capsys: pytest.CaptureFixture[str], document: str
 ) -> None:
-    doc = tree / CANONICAL_DOC
+    doc = tree / document
     text = doc.read_text("utf-8")
     doc.write_text(re.sub(r"<!-- (BEGIN|END) GENERATED properties:Role[^\n]*\n", "", text), "utf-8")
 
     assert _check(tree) == 1
-    assert f"artifact={CANONICAL_DOC}" in capsys.readouterr().err
-
-
-def test_stale_packaged_copy_is_drift(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    packaged = tree / PACKAGED_DOC
-    packaged.write_text(packaged.read_text("utf-8") + "\nstale\n", "utf-8")
-
-    assert _check(tree) == 1
-    assert f"event=domain_schema_drift artifact={PACKAGED_DOC}" in capsys.readouterr().err
+    assert f"artifact={document}" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("relative", _INTAKE_COPIES)
@@ -112,7 +106,7 @@ def test_missing_artifact_exits_two(
 
 def test_reports_name_no_absolute_path(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
     _flip_one_byte(tree / _INTAKE_COPIES[0])
-    doc = tree / CANONICAL_DOC
+    doc = tree / SITE_DOC
     doc.write_text(doc.read_text("utf-8").replace("| 1 : 0..* |", "| 9 : 0..* |", 1), "utf-8")
 
     _check(tree)

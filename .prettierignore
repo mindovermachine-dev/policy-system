@@ -4,8 +4,8 @@ test-data/**
 spikes/**
 tools/**
 charts/**/templates/**
-# Packaged mirror of docs/artifacts/ps-domain-concepts.md (already excluded above);
-# must stay byte-identical to its source, so it can't be independently formatted.
+# Holds tables that `python -m ps_service.domain_schema write-docs` generates and checks byte for
+# byte, so it can't be independently formatted.
 ps-service/src/ps_service/mcp_interface/ps-domain-concepts.md
 # Packaged mirrors of docs/artifacts/schemas/internal-regulation-intake.v1.schema.json
 # (already excluded above); must stay byte-identical to its source, so they can't be

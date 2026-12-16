@@ -45,11 +45,24 @@ export default {
         "operate/troubleshooting",
       ],
     },
-    { label: "Concepts", items: [{ autogenerate: { directory: "concepts" } }] },
+    {
+      label: "Concepts",
+      items: [
+        "concepts",
+        "concepts/compliance-graph",
+        "concepts/provenance",
+        "concepts/policies",
+        "concepts/duplicates",
+        "concepts/directives",
+        "concepts/imported-policies",
+        "concepts/mutation-log",
+      ],
+    },
     {
       label: "Reference",
       items: [
         "reference",
+        "reference/domain-model",
         "reference/status-and-metrics",
         "reference/service-limits",
         "reference/evaluator-security",

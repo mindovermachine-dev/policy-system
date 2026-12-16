@@ -1,4 +1,4 @@
-"""Render schema-derived markdown tables and splice them into the domain-concepts document.
+"""Render schema-derived markdown tables and splice them into documents.
 
 Generated tables live between `BEGIN GENERATED <id>` and `END GENERATED <id>` marker lines;
 `replace_regions` rewrites only the bytes between a marker pair and returns everything

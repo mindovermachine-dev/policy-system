@@ -65,7 +65,7 @@ _CELLAR_ELI_STRUCTURAL_LABELS = frozenset(
 _CELLAR_ELI_STRUCTURAL_RELATIONSHIP_TYPES = frozenset({"HAS"})
 _DOCUMENTED_EDGE_ENDPOINTS: tuple[tuple[str, str, str], ...] = (
     # Triples of relationship type, source label, target label -- the documented
-    # endpoint pairs in docs/artifacts/ps-domain-concepts.md.
+    # endpoint pairs in ps_service.domain_schema.
     ("DEFINES", "RegulatoryInstrument", "Role"),
     ("EXPRESSES", "RegulatoryInstrument", "Requirement"),
     ("HAS", "Role", "Obligation"),
@@ -178,7 +178,7 @@ def test_allow_lists_are_hand_written_literals() -> None:
 
 def test_baseline_allow_lists_accept_the_practice_area_and_risk_path_classification_layer() -> None:
     """The classification layer (endpoint pairs per
-    `docs/artifacts/ps-domain-concepts.md`) passes baseline content validation.
+    `ps_service.domain_schema`) passes baseline content validation.
     """
     graph = _graph(
         nodes=(
@@ -222,7 +222,7 @@ def test_native_allow_lists_equal_the_internal_seed_vocabulary_united_with_cella
 def test_native_allow_lists_accept_every_internal_seed_node_label_and_edge_type() -> None:
     """An internal instrument's native leg carries the full intake
     vocabulary verbatim -- all node labels and all edge types (documented
-    endpoint pairs per `docs/artifacts/ps-domain-concepts.md`) pass native
+    endpoint pairs per `ps_service.domain_schema`) pass native
     content validation.
     """
     node_labels: tuple[str, ...] = get_args(NodeLabel)
