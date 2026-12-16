@@ -3,7 +3,7 @@
 `build_default_graph_cleanup_graph_opener` (the single-tenant graph) and
 `build_default_graph_cleanup_baseline_opener` (the `{short}_baseline` graphs) are the
 zero-business-logic FalkorDB connection surfaces of this component (listed in
-`docs/coding-standards/approved-mock-boundaries.yaml`); tests substitute them.
+`scripts/approved-mock-boundaries.yaml`); tests substitute them.
 The FalkorDB client imports are function-local, so importing
 `ps_service.main` never loads Company Merge's client at import time.
 """

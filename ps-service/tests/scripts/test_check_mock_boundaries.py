@@ -6,7 +6,7 @@ Postgres/Docker dependency -- so this runs in the default hermetic suite (mirror
 `scripts/*` file from inside `ps-service/tests/`, per `pyproject.toml`'s `testpaths`).
 
 Boundary-list fixtures are self-contained (written to `tmp_path`, never read from the real
-`docs/coding-standards/approved-mock-boundaries.yaml`) so these tests do not depend on that
+`scripts/approved-mock-boundaries.yaml`) so these tests do not depend on that
 file existing. `FULL_BOUNDARY_YAML` below mirrors the boundary-list schema.
 """
 

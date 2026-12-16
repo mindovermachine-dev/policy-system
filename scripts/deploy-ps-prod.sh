@@ -558,7 +558,7 @@ fail_no_region_available() {
 
 # select_region: probes LLM_REGION_CANDIDATES in configured order, stopping at the first
 # candidate where both models are Generally Available -- a flat loop with an early
-# exit, not nested conditionals (docs/coding-standards/level1-coding-principles.md, cyclomatic
+# exit, not nested conditionals (docs/content/development/coding-standards/index.md, cyclomatic
 # complexity).
 # Prints "<region>\n<model_list_json>" so a caller capturing this via command substitution
 # (which runs in a subshell -- a plain variable set here would not survive back to the caller)

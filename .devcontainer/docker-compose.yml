@@ -11,9 +11,9 @@ services:
     environment:
       # FalkorDB runs as its own container on the compose network and is
       # resolved by service name. This is the same shape as the deployed
-      # topology -- see CONTRIBUTING.md's `podman run` example and
-      # ps-service/tests/test_container_image.py, both of which put ps-service
-      # and FalkorDB on one network and pass PS_FALKORDB_HOST explicitly.
+      # topology -- see ps-service/tests/test_container_image.py, which puts
+      # ps-service and FalkorDB on one network and passes PS_FALKORDB_HOST
+      # explicitly.
       - PS_FALKORDB_HOST=falkordb
       - PS_FALKORDB_PORT=6379
       # The single PS Postgres server (issue #130): two databases on one

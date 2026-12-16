@@ -239,7 +239,7 @@ def _use_fake_graph_openers_only(monkeypatch: pytest.MonkeyPatch, graphs: GraphO
 
     Targets `ps_service.api.ingestion_orchestration.build_default_graph_openers`
     -- the approved-boundary entry in
-    `docs/coding-standards/approved-mock-boundaries.yaml` -- so
+    `scripts/approved-mock-boundaries.yaml` -- so
     `_resolve_and_ingest`'s own, unpatched `build_default_pipeline_dependencies()`
     call still wires the real `PipelineStages`/`PipelineAdapters`. Every
     caller of this helper is a test whose own scenario is rejected or fails

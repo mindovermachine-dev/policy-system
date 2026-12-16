@@ -1,7 +1,7 @@
 # Approved mock boundaries, consumed by scripts/check_mock_boundaries.py.
 # A mock.patch/Mock(/MagicMock(/monkeypatch.setattr target is compliant iff its resolved dotted
 # path exactly matches one entry below, OR the call site carries a `# detroit-exception: <reason>`
-# comment on the same or immediately preceding line (see level1-coding-principles.md's
+# comment on the same or immediately preceding line (see docs/content/development/coding-standards/index.md's
 # "interaction is the specified behavior" carve-out).
 # An entry belongs here only if it is a zero-business-logic pass-through that is the sole
 # canonical connection surface for its module.
@@ -48,10 +48,10 @@ falkordb:
 postgres:
   - ps_service.authz.store.PsycopgAccessRoleStore
   - ps_service.persistence.connection.connect_from_config
-  - ps_service.authz.store.connect_from_config       # re-exported import of persistence.connection.connect_from_config;
-  - ps_service.audit.store.connect_from_config       # listed separately because mock.patch targets the
-                                                       # name where it is looked up, not where it is defined
-                                                       # (authz/store.py and audit/store.py import it from ps_service.persistence)
+  - ps_service.authz.store.connect_from_config # re-exported import of persistence.connection.connect_from_config;
+  - ps_service.audit.store.connect_from_config # listed separately because mock.patch targets the
+    # name where it is looked up, not where it is defined
+    # (authz/store.py and audit/store.py import it from ps_service.persistence)
   - ps_service.audit.store.PsycopgAuditStore
   - ps_service.passkey_signing.store.connect_from_config
   - ps_service.passkey_signing.signing_credential_store.PsycopgSigningCredentialStore
@@ -86,11 +86,11 @@ http:
   - ps_service.main.check_cellar_eli_connectivity
 
 process_os:
-  - atexit.register                        # stdlib
+  - atexit.register # stdlib
   - uvicorn.run
   - tempfile.mkdtemp
   - secrets.token_urlsafe
-  - ps_cli.cli.installed_version           # wraps importlib.metadata.version
+  - ps_cli.cli.installed_version # wraps importlib.metadata.version
   - ps_service.mcp_interface.cypher_tools._domain_concepts_path
   # A private module-level `Path` constant redirected to `tmp_path` for deterministic real-file-I/O
   # testing, not a behavior fake (the loader function itself always runs for real against the

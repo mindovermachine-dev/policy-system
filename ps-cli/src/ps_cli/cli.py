@@ -9,7 +9,7 @@ cancelled, exit 130), and any other `Exception` (an unhandled bug, exit 2,
 message-only unless `-v`). This is a deliberate, narrow exception to the L2
 ps-cli "let bugs crash" principle, scoped to this one dispatch boundary (see the
 `## ps-cli` Error Handling section of
-`docs/coding-standards/level2-python-instructions.md`). `main()` is the thin
+`docs/content/development/coding-standards/python/index.md`). `main()` is the thin
 entrypoint that `ps_cli/__main__.py` imports and calls. Parsing lives in
 `modules.parser`, handlers and dispatch in `modules.handlers`, and this module is
 pure orchestration.

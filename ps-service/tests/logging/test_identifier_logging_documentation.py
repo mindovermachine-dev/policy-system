@@ -15,7 +15,9 @@ import pytest
 
 _REPO = Path(__file__).resolve().parents[3]
 _ARCHITECTURE = _REPO / "docs" / "architecture" / "ps-service-container-architecture.md"
-_PYTHON_STANDARD = _REPO / "docs" / "coding-standards" / "level2-python-instructions.md"
+_PYTHON_STANDARD = (
+    _REPO / "docs" / "content" / "development" / "coding-standards" / "python" / "index.md"
+)
 _LOGGING_AUDIT = _REPO / "docs" / "audits" / "logging-audit.md"
 
 

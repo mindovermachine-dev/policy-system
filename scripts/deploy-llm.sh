@@ -2,7 +2,7 @@
 # Provisions the customer-managed Azure LLM backend used by ps-service (issue #105):
 # resource group, AIServices account, two model deployments, and a Key Vault holding the
 # resulting credentials. See docs/architecture/customer-azure-llm-bootstrap.md for the full
-# design; docs/coding-standards/level1-coding-principles.md for the conventions below.
+# design; docs/content/development/coding-standards/index.md for the conventions below.
 #
 # Usage:
 #   scripts/deploy-llm.sh [--yes] [--rotate-key]

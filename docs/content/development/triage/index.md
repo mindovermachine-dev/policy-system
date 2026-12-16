@@ -1,8 +1,16 @@
-# Backlog Triage Policy
+---
+title: Triage issues
+description: How an issue is classified, which one to work on next and why the rules are as they are.
+---
 
-Status: **FINAL — decisions D1–D11 made 2026-10-15.** Rationale for each rule is in the [Decision log](#decision-log).
+The rules are written so that two people, or an agent, who classify the same issue arrive at the same result.
 
-Purpose: a lean, unambiguous policy for triaging and ordering the GitHub issue backlog, so that any triager (human or agent) applying it to the same issue arrives at the same classification and ordering. Written as input for the policy system; not yet encoded in ps.
+In short:
+
+1. Give every new issue one Group, one Priority and one Severity label. If you cannot, label it `needs-triage`.
+2. Work on Group 1 first, then Group 2, then Group 3.
+3. Within a group, take the issues that are both severe and widespread first. Then go by Severity, then by Priority.
+4. Never start on an issue with `needs-triage`.
 
 ## 1. Classification
 
@@ -113,7 +121,7 @@ Feature work may start ahead of open Group 1/2 work only through a recorded over
 
 ## 6. GitHub representation
 
-1. **Type** is carried by the issue title's conventional-commit prefix, as already required by [CONTRIBUTING.md](../../CONTRIBUTING.md) (`feat`, `fix`, `perf`, `refactor`, `docs`, `chore`, `ci`, `test`, `style`, `build`; `!` for breaking). It drives the semver bump and is the authoritative type. The organization-standard type labels (`bug`, `enhancement`, `documentation`) may also be used; they have no effect on ordering.
+1. **Type** is carried by the issue title's conventional-commit prefix, as described in [Releases](../releasing/#how-the-version-is-chosen) (`feat`, `fix`, `perf`, `refactor`, `docs`, `chore`, `ci`, `test`, `style`, `build`; `!` for breaking). It drives the semver bump and is the authoritative type. The organization-standard type labels (`bug`, `enhancement`, `documentation`) may also be used; they have no effect on ordering.
 2. **Type and Group are independent.** A `feat:` can be Group 1 or 2 through promotion; a `refactor:` is usually Group 2a debt but is triaged like anything else; a `fix:` for an S3 cosmetic issue is Group 2b hygiene.
 3. **Classification labels** (each issue carries exactly one of each):
 
@@ -125,7 +133,6 @@ Feature work may start ahead of open Group 1/2 work only through a recorded over
 
 4. **Workflow labels:** `needs-triage`, `blocked`, `override`.
 5. **Organization-standard labels** (status, type or call for help; no effect on ordering): `duplicate`, `invalid`, `wontfix`, `question`, `good first issue`, `help wanted`, `development`, `ad hoc`, `bug`, `enhancement`, `documentation`.
-6. **Rollout:** all open issues receive `needs-triage` and are triaged per section 5.
 
 ## 7. Edge categories
 
@@ -135,22 +142,25 @@ Feature work may start ahead of open Group 1/2 work only through a recorded over
 4. **Questions, spikes, investigations** inherit the Group of the problem they investigate (linked). A spike with no linked problem is Group 3.
 5. **Unused or pre-release functionality:** P3 (almost no customers affected); Severity is scored normally.
 
-## Decision log
+## Why the rules are like this
 
-Decisions in the order they were made; the policy sections above reflect all of them.
+**Groups come first.** A group is left only when all of its remaining issues are blocked for a good reason. Priority and Severity never
+move an issue to another group. This strict order is also what keeps technical debt down. A fixed share of time for each group was
+rejected, because it contradicts the order, needs bookkeeping and hides the signal that features are starved.
 
-- **D1a — Group is the strict primary order (decided 2026-10-15).** Groups are drained in order 1 → 2 → 3. A higher group is only left while all of its remaining issues are pending or blocked for a good reason. P/S never move an issue across groups; they only order issues within a group. ("Good reason" for pending/blocked to be defined under D8.)
-- **D1b — Top band within a group (decided 2026-10-15).** Within a group, issues that are both S0/S1 and P0/P1 (severe *and* widespread) always come first.
-- **D1c — Severity before Priority (decided 2026-10-15).** Inside the top band and among the remaining issues, sort by Severity first, Priority as tie-breaker. How bad it is outranks how many it hits.
-- **D2 — Group 1 defined by Severity (decided 2026-10-15).** "High or medium criticality" is replaced by S0–S2 in production (actual or prevented). S3 production issues go to Group 2 hygiene (2b, per D11). Relies on the S1/S2 definitions in D3.
-- **D3 — Middle levels defined (decided 2026-10-15).** S1 = blocked, no workaround; S2 = degraded, workaround exists. The S1/S2 test is "is there a reasonable workaround?". Priority uses qualitative bands with an approximate share (P1 ≈ more than half; P2 = a distinct subset), not absolute counts, so it does not go stale as the customer base grows. Preventive work is scored on customers who would be affected.
-- **D4 — Separate scales for Group 2a (decided 2026-10-15).** For internal work the dev team is the "customer": P = frequency (every change → rarely), S = impact per occurrence (internal data/environment corruption → annoyance; see D11 for the S0 revision). Same labels, so the D1 ordering rules apply unchanged. Group 2b keeps the customer-based scales.
-- **D5 — Group 2 is one combined list (decided 2026-10-15).** 2a and 2b are ordered together by the D1 rules; 2b wins ties. Rejected: "2b always before 2a", because a serious internal issue (e.g. one that corrupts CI state or blocks all development) would then wait behind every minor customer-ops chore.
-- **D6a — Strict ordering is the debt enforcement (decided 2026-10-15).** No capacity split (fixed share of time per group): it would contradict D1a, add bookkeeping and hide the starvation signal. Debt created during feature work is filed as Group 2 when created. Prolonged feature starvation is accepted and treated as a signal for review.
-- **D6b — Override path exists (decided 2026-10-15).** Feature work can be escalated ahead of Group 1/2 work, but every override must be recorded so the signal remains clear. Mechanics still open.
-- **D6c — Override mechanics (decided 2026-10-15).** Only the primary maintainer approves. Recorded on the feature issue with the `override` label and a comment giving reason, approver and the deferred Group 1/2 issue numbers. Overrides are reviewed alongside feature starvation.
-- **D7 — Feature promotion (decided 2026-10-15).** A feature that enables a Group 1/2 issue must link it, inherits its Group and P/S (highest-ranked if several), and is re-triaged when that issue changes. Promotion needs no approval: the link is the justification. Overrides (D6) remain the only path needing maintainer sign-off.
-- **D8 — Minimal triage process (decided 2026-10-15).** Creator triages at creation; maintainer may correct. Untriaged issues (`needs-triage`) cannot be picked up and are triaged before the next pick. Re-triage on changed breadth/severity, changed dependency, or unblocking. Valid blocked reasons: external party, linked issue, scheduled window; recorded with `blocked` + comment. Unclear issues go back to `needs-triage`. Starvation/override review happens when noticed, no fixed cadence. Closes the "good reason" question from D1a.
-- **D9 — GitHub representation (decided 2026-10-15).** Type stays in the conventional-commit title prefix (single source of truth, already drives semver; `refactor` is already a type). Type and Group are independent. Labels: group/P/S (one each) plus `needs-triage`, `blocked`, `override`; the organization-standard labels are kept. Group labels are named `1-Prod-Impact`, `2a-Toil-Debt-Hygiene`, `2b-CustOps-Hygiene`, `3-Backlog-Feature` (number first so they sort in work order; renamed from `group:N` in #334). Existing open issues get `needs-triage` at rollout.
-- **D10 — Edge categories (decided 2026-10-15).** No special rules, only guidance: security and affecting CVEs scored on potential impact; docs/tests scored on customer impact, otherwise Group 2 hygiene; routine dependency upgrades are 2a; spikes inherit the group of their linked problem (else Group 3); unused/pre-release functionality is P3.
-- **D11 — Final consistency fixes (decided 2026-10-15).** (a) Group 1 takes precedence over every other classification. (b) 2a S0 redefined as corruption/loss of internal data or environments; any risk reaching production is Group 1. Resolves the overlap between D2 and D4. (c) S3 production issues and other customer-visible hygiene go to 2b (customer scales); internal hygiene to 2a.
+**Severity comes before Priority**, because how bad a problem is matters more than how many customers it hits. The line between S1 and S2
+is whether a reasonable workaround exists.
+
+**Priority uses rough bands**, not numbers of customers, so that the levels stay correct as the number of customers grows.
+
+**Group 2a has its own scales**, because internal work does not affect customers directly. The labels are the same, so the same order
+applies. A risk that can reach production is always Group 1.
+
+**Groups 2a and 2b are one list.** Taking 2b first was rejected, because a serious internal problem, such as one that blocks all
+development, would then wait behind every small customer task.
+
+**A promoted feature needs no approval**, because the link to the issue that it enables is the reason. An override does, and is recorded,
+so that the exceptions stay visible.
+
+**The type stays in the title**, because the title already decides the version number. Group labels start with a number so that they sort
+in the order of work.

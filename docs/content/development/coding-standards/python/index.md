@@ -1,15 +1,11 @@
-<!-- © 2026 Cartman ApS. All rights reserved. -->
-# Level 2: Tech-Stack Coding Standards — Python
-
-**Technology:** Python 3.14, uv workspace
-**Tech Version:** python@3.14
-**Last Reviewed:** 2026-10-14
-
+---
+title: Python standard
+description: The rules for Python code in Policy System, for PS Service and for ps-cli.
 ---
 
-**Precedence:** more specific scope overrides less specific. If a member section states a rule for the same concern a Common rule addresses, the member's rule governs that member — Common states the default, not a floor every section must additionally satisfy.
+These rules add to the [coding principles](../). The code uses Python 3.14 in a uv workspace.
 
----
+A rule for PS Service or ps-cli replaces a common rule about the same subject.
 
 ## Common
 
@@ -40,7 +36,7 @@
 ### Testing Patterns
 
 - pytest. `tests/` mirrors `src/<package>/` substructure 1:1 — a module's tests live in the corresponding `tests/<component>/` directory.
-- Detroit-style by default: wire up real internal collaborators (domain objects, services, in-process components) and assert on the returned value/state. Mock only at component boundaries — external infrastructure clients (FalkorDB, LLM client, other network/process boundaries) — never the internals of the component under test. `unittest.mock` usage should map to one of those boundary seams, not to an in-repo class. See `docs/coding-standards/approved-mock-boundaries.yaml` for the enumerated, guardrail-consumable list of approved boundary targets.
+- Detroit-style by default: wire up real internal collaborators (domain objects, services, in-process components) and assert on the returned value/state. Mock only at component boundaries — external infrastructure clients (FalkorDB, LLM client, other network/process boundaries) — never the internals of the component under test. `unittest.mock` usage should map to one of those boundary seams, not to an in-repo class. See `scripts/approved-mock-boundaries.yaml` for the enumerated, guardrail-consumable list of approved boundary targets.
 - Test names describe scenario and expected outcome (`test_raises_when_graph_missing`, not `test_download_2`).
 
 ### Configuration & Secrets
@@ -53,20 +49,20 @@
 - `uv` workspace at the repo root; one shared `uv.lock` across all members.
 - Each member (`ps-service`, `ps-cli`) has its own `pyproject.toml` with only the dependencies it actually needs — do not add a dependency to a member that doesn't use it.
 - Build backend: `hatchling`, with `[tool.hatch.build.targets.wheel] packages = ["src/<package>"]` per member.
-- Dependency vulnerability scanning: `pip-audit` (run via `uvx pip-audit` against `uv export` output — `uv` has no `pip audit` subcommand) runs in the `trunk-worthy` CI wave against the shared lock and fails the wave on a known CVE — covers transitive dependencies pulled in via LiteLLM's provider SDKs, not just direct dependencies.
+- Dependency vulnerability scanning: `pip-audit` (run via `uvx pip-audit` against `uv export` output — `uv` has no `pip audit` subcommand) runs in the `audit` wave against the shared lock and fails it on a known CVE — covers transitive dependencies pulled in via LiteLLM's provider SDKs, not just direct dependencies.
 
 ### Linting & Code Quality
 
 - `ruff` with `select = ["ALL"]` minus an enumerated, individually-commented `ignore` list in the root `pyproject.toml` (`line-length = 100`, `target-version = "py314"`, `pydocstyle` convention `google`). The opt-out list is the authoritative record of what is disabled and why.
-- Max cyclomatic complexity: 8 (`ruff`'s `mccabe` check), per L1's Cyclomatic Complexity principle — enforced via `[tool.ruff.lint.mccabe] max-complexity = 8`; `[tool.ruff.lint.pylint] max-args = 8` matches it.
+- Max cyclomatic complexity: 8 (`ruff`'s `mccabe` check), per the [cyclomatic complexity](../#cyclomatic-complexity) principle — enforced via `[tool.ruff.lint.mccabe] max-complexity = 8`; `[tool.ruff.lint.pylint] max-args = 8` matches it.
 - Absolute imports only, no relative imports (`[tool.ruff.lint.flake8-tidy-imports] ban-relative-imports = "all"`) — clearer with the `src/` layout's nested packages.
 - DRY: don't duplicate logic across modules — extract a shared function/class within the same package once a pattern repeats a third time.
-- Docstrings required on public functions/classes and anything crossing a component boundary, written against the L1 Documentation rubric and its mandatory subset (see Documentation below); the MCP tool-docstring rule under ps-service is a stricter special case of the Documentation rubric, not a separate rule. Presence is enforced by `pydocstyle` (`google` convention); tests and `tools/` are exempted from docstring rules via `per-file-ignores` — but `tools/` and `docs/**.py` are still type-checked by basedpyright.
+- Docstrings required on public functions/classes and anything crossing a component boundary, written against the [documentation rubric](../#documentation) and its mandatory rows (see Documentation below); the MCP tool-docstring rule under ps-service is a stricter special case of the Documentation rubric, not a separate rule. Presence is enforced by `pydocstyle` (`google` convention); tests and `tools/` are exempted from docstring rules via `per-file-ignores` — but `tools/` and `docs/**.py` are still type-checked by basedpyright.
 - Scope: config is workspace-wide from the root `pyproject.toml`, applied uniformly to `ps-service`, `ps-cli`, `tools/`, and `docs/**.py`. `spikes/` (nested git repo) contains no `.py` today and is excluded; bring it into scope when it gains Python code.
 
 ### Documentation
 
-Google-style docstrings (`pydocstyle` convention `google`) carry the L1 Documentation rubric. The no-provenance rule applies to every docstring, comment and test text. Ruff does not check that `Args`, `Returns` or `Raises` are present, so these sections are reviewed against the rubric rather than lint-enforced.
+Google-style docstrings (`pydocstyle` convention `google`) carry the [documentation rubric](../#documentation). The no-provenance rule applies to every docstring, comment and test text. Ruff does not check that `Args`, `Returns` or `Raises` are present, so these sections are reviewed against the rubric rather than lint-enforced.
 
 | Rubric row     | Python form                                                                  |
 | -------------- | ---------------------------------------------------------------------------- |
@@ -121,7 +117,7 @@ def apply_discount(total: Decimal, rate: Decimal) -> Decimal:
 
 ### Project Structure
 
-- Component module names under `ps_service/` must match the "Domain path" column in `docs/architecture/ps-solution-architecture.md`, via a mechanical transform: take the domain path's last segment and insert underscores at word boundaries (`ps.service.domainmapper` → `ps_service/domain_mapper/`). If a module is renamed, update the domain path in the architecture doc in the same change — they must never drift apart.
+- Component module names under `ps_service/` must match the "Domain path" column of the [solution architecture](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/architecture/ps-solution-architecture.md), via a mechanical transform: take the domain path's last segment and insert underscores at word boundaries (`ps.service.domainmapper` → `ps_service/domain_mapper/`). If a module is renamed, update the domain path in the architecture doc in the same change — they must never drift apart.
 
 ### Naming Conventions
 
@@ -159,7 +155,7 @@ def apply_discount(total: Decimal, rate: Decimal) -> Decimal:
 - Startup and shutdown logic lives in FastAPI's `lifespan` context manager, not the deprecated `@app.on_event(...)` decorators.
 - Health is split into two probe endpoints, matching the standard liveness/readiness distinction — do not collapse them into one:
   - `/livez` (liveness, also the startup probe) — reports "alive" as soon as the ASGI server is accepting connections, independent of startup progress. Must never check external dependencies: a dependency outage should never cause a liveness failure/restart.
-  - `/readyz` (readiness) — reports "ready" only once `lifespan`'s startup block completes (today: Logging `configure()` + startup log entry). This is the extension point for future dependency checks (FalkorDB, LLM provider) as components get wired in — the endpoint shape does not change when those checks are added later.
+  - `/readyz` (readiness) — reports "ready" only once startup has completed and every dependency in `_GATING_DEPENDENCIES` (`main.py`) is healthy: FalkorDB, the PS state Postgres and the startup replay of the graph mutation log. Add a new dependency that must hold back traffic to that set.
 - The probes are in-cluster only and unauthenticated; `/status` is the client-facing status surface.
 - Readiness state is process-local (e.g. a module-level flag set inside `lifespan`) — valid under the current single-worker assumption; revisit if `ps_service/api/` ever runs multi-worker (same open item already flagged for Logging's multi-process write safety).
 
@@ -176,7 +172,7 @@ def apply_discount(total: Decimal, rate: Decimal) -> Decimal:
 - **Delegate, don't reimplement**: an MCP tool function is a thin wrapper over existing engine logic — e.g. `cypher_tools.py`'s `run-cypher` tool calls `ps_service.query_engine.execute_cypher_query` in-process rather than reimplementing query execution or the write-clause guard, which live only in `ps_service.query_engine.cypher_query`. Validation and guards live in exactly one place; the MCP layer never duplicates them.
 - **Errors are return values, not exceptions**: a tool function catches failures from its delegate and returns an `error: ...` string/JSON payload rather than raising — propagate the delegate's *result-shaped* error verbatim (e.g. a Cypher syntax error), but sanitize anything lower-level (driver internals, connection details, file paths) before it crosses the MCP boundary. Differs from ps-service's domain-specific-exception pattern and ps-cli's `PsCliError` pattern: the MCP protocol conveys failure through the result payload, not a raised exception.
 - **Tool docstrings are client-facing**: a `@server.tool()` function's docstring is read by the calling LLM client to decide how and when to invoke the tool — it is tool-usage guidance (expected input shape, return shape, what triggers the error case), not an internal implementation note for other developers.
-- **Tool names follow one convention**: lower-kebab-case, at least two words, verb-first, with the verb taken from the documented set in the container architecture's "Tool naming convention" table (`docs/architecture/ps-service-container-architecture.md`, MCP Interface). `test_tool_naming_convention.py` enforces it on every registered tool.
+- **Tool names follow one convention**: lower-kebab-case, at least two words, verb-first, with the verb taken from the documented set in the container architecture's "Tool naming convention" table (MCP Interface, in the [PS Service architecture](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/architecture/ps-service-container-architecture.md)). `test_tool_naming_convention.py` enforces it on every registered tool.
 
 ### LLM Interface Patterns
 

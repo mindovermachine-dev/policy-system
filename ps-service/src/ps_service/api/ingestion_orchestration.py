@@ -2165,7 +2165,7 @@ def build_default_graph_openers() -> GraphOpeners:
     caller-side ``monkeypatch.setattr("ps_service.api.ingestion_orchestration.
     build_default_graph_openers", ...)`` swaps the graphs alone; ``build_default_pipeline_
     dependencies`` resolves this name at call time (ordinary late binding of a module-level
-    call) and picks the substitute up. ``docs/coding-standards/approved-mock-boundaries.yaml``
+    call) and picks the substitute up. ``scripts/approved-mock-boundaries.yaml``
     lists this function as the approved boundary.
 
     Returns:

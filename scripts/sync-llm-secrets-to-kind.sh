@@ -2,7 +2,7 @@
 # Reads the three Azure LLM credentials scripts/deploy-llm.sh wrote into Key Vault and writes
 # them into the active local kind cluster as a Kubernetes Secret, ready for charts/policy-system
 # to consume (issue #105). See docs/architecture/customer-azure-llm-bootstrap.md for the full
-# design; docs/coding-standards/level1-coding-principles.md for the conventions below.
+# design; docs/content/development/coding-standards/index.md for the conventions below.
 #
 # Usage:
 #   scripts/sync-llm-secrets-to-kind.sh

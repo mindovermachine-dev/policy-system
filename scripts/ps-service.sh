@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Starts and stops PS Service (uv run python -m ps_service) as a background
-# process. Requires FalkorDB already running (see CONTRIBUTING.md) and, for
+# process. Requires FalkorDB already running (the dev container starts it) and, for
 # real ingestion runs, .env configured (LLM Interface + Company Merge) —
 # this script only manages the PS Service process itself.
 #

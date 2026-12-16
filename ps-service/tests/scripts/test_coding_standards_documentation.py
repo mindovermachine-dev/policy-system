@@ -10,9 +10,9 @@ import re
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-STANDARDS = REPO_ROOT / "docs" / "coding-standards"
-L1 = STANDARDS / "level1-coding-principles.md"
-L2 = STANDARDS / "level2-python-instructions.md"
+STANDARDS = REPO_ROOT / "docs" / "content" / "development" / "coding-standards"
+L1 = STANDARDS / "index.md"
+L2 = STANDARDS / "python" / "index.md"
 
 RUBRIC_ROWS = (
     "Purpose",

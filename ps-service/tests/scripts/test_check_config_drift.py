@@ -200,7 +200,9 @@ def test_failure_line_has_the_documented_shape(
     _, out = _run(tree, capsys)
 
     assert out.startswith("check_config_drift.py: RULE env-var-unlisted: ")
-    assert out.rstrip().endswith("See CONTRIBUTING.md#automated-guardrails.")
+    assert out.rstrip().endswith(
+        "See https://docs.mindovermachine.dev/policy-system/development/checks/#fix-a-failure."
+    )
 
 
 def test_checked_out_tree_has_no_configuration_drift(capsys: pytest.CaptureFixture[str]) -> None:

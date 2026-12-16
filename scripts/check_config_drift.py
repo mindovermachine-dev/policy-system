@@ -59,7 +59,7 @@ PROD_ORPHAN_BASELINE: dict[str, str] = {
 _ENV_PATTERN = re.compile(r"\b(PS_[A-Z0-9_]+)\b")
 _VALUES_REF_PATTERN = re.compile(r"\.Values\.([A-Za-z0-9_.]+)")
 _BACKTICKED_KEY_PATTERN = re.compile(r"`([A-Za-z][A-Za-z0-9_\-]*(?:\.[A-Za-z0-9_\-]+)*)`")
-_GUIDE = "See CONTRIBUTING.md#automated-guardrails."
+_GUIDE = "See https://docs.mindovermachine.dev/policy-system/development/checks/#fix-a-failure."
 
 
 @dataclass(frozen=True, slots=True)

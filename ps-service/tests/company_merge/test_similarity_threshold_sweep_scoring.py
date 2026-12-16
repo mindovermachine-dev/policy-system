@@ -110,8 +110,7 @@ def sweep_source() -> str:
 @pytest.fixture(autouse=True)
 def _configure_logging_for_route_embedding() -> None:  # pyright: ignore[reportUnusedFunction]  # pytest autouse fixture — invoked by name-collection, never referenced in-module
     """`route_embedding` logs through the Logging component, which requires a configured
-    default emitter before first use outside of `main.py`'s normal process startup
-    (CONTRIBUTING.md's own "Sanity-check via the public API" snippet).
+    default emitter before first use outside of `main.py`'s normal process startup.
     The root conftest's `_isolate_logging` autouse fixture already points
     `PS_LOGGING_DIR` at a per-test `tmp_path` and resets the facade around each test, so
     calling this unconditionally here is safe and never touches the real log file.

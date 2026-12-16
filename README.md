@@ -46,7 +46,7 @@ To evaluate Policy System on your own computer, see
 ### Contributing to Policy Systems codebase
 
 If you want to help develop and evolve Policy System we welcome your contributions. See [CONTRIBUTING.md](./CONTRIBUTING.md) for
-development setup, coding standards, testing, and the contribution workflow. Every check is defined in `.insitu.yml`;
+the workflow, and [Development](https://docs.mindovermachine.dev/policy-system/development/) for setup, coding standards, testing and releases. Every check is defined in `.insitu.yml`;
 run them all with `gh insitu run trunk-worthy test audit`.
 
 ### Understanding the architecture
@@ -67,7 +67,7 @@ Every top-level entry in the repository and its purpose. Entries marked untracke
 | `charts/`                  | Helm chart `policy-system` and its tests                                                                                             |
 | `.claude-plugin/`          | Plugin marketplace manifest that distributes `ps-skills/ps-plugin`                                                                   |
 | `.claude/`                 | Claude Code project skills (`skills/`); local state files in it are not tracked                                                      |
-| `CONTRIBUTING.md`          | Development setup, coding standards, testing and release workflow                                                                    |
+| `CONTRIBUTING.md`          | The contribution workflow, with links to the development pages                                                                       |
 | `.cspell.jsonc`            | Spell-check configuration (`trunk-worthy`)                                                                                           |
 | `curated-content/`         | Curated, restorable instrument artifacts and `catalog.json`; see its README                                                          |
 | `default.code-workspace`   | VS Code workspace file produced by the `init-takt-devcontainer` skill                                                                |
@@ -76,9 +76,9 @@ Every top-level entry in the repository and its purpose. Entries marked untracke
 | `.dict`                    | Repository word list for the spell checker, referenced from `.cspell.jsonc`                                                          |
 | `Dockerfile`               | PS Service container image build                                                                                                     |
 | `.dockerignore`            | Allow-list build context for the `Dockerfile`                                                                                        |
-| `docs/`                    | Architecture, artifacts (guides and contracts), audits, coding standards, regulation texts, templates                                |
+| `docs/`                    | Documentation site (`content/`), architecture, guides, audits and regulation texts                                                   |
 | `.env.example`             | Template of environment variables for local runs; copy to the untracked `.env`                                                       |
-| `.falkordb-data/`          | Local FalkorDB persistence volume (untracked, ignored; see CONTRIBUTING.md)                                                          |
+| `.falkordb-data/`          | Local FalkorDB persistence volume (untracked, ignored)                                                                               |
 | `.git-blame-ignore-revs`   | Revisions skipped by `git blame` (currently only a placeholder entry)                                                                |
 | `.gitattributes`           | Line-ending normalisation (`eol=lf`)                                                                                                 |
 | `.gitconfig`               | Repository git settings (hooks path, aliases); include it from your local git config                                                 |

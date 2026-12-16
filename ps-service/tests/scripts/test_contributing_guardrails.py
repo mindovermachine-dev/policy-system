@@ -1,9 +1,8 @@
 """Tests that the guardrail documentation matches the `.insitu.yml` definitions.
 
-Every command in the guardrails table of CONTRIBUTING.md must equal the command of the check it
-names in `.insitu.yml`, the three docs that describe the gate must name the wave command, and the
-structural pytest guards listed must match the guard test files on disk, so the documentation
-cannot drift from the configuration.
+Every command in the rules table of the checks page must equal the command of the check it names in
+`.insitu.yml`, the docs that describe the gate must name the wave command, and the guard tests
+listed must match the guard test files on disk, so the docs cannot drift from the configuration.
 """
 
 from __future__ import annotations
@@ -16,14 +15,15 @@ import pytest
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-CONTRIBUTING = (REPO_ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
-SECTION_PATTERN = re.compile(r"^## Automated guardrails\n(.*?)^## ", re.DOTALL | re.MULTILINE)
+CHECKS_PAGE = "docs/content/development/checks/index.md"
+CHECKS = (REPO_ROOT / CHECKS_PAGE).read_text(encoding="utf-8")
+CHECKS_ADDRESS = "https://docs.mindovermachine.dev/policy-system/development/checks/"
 TABLE_ROW = re.compile(r"^\| `([\w-]+)`[^|]*\|[^|]*\| `([^`]+)` +\|$", re.MULTILINE)
 GUARD_DIR = "ps-service/tests/guardrails"
 GUARD_TEST_PATH = re.compile(rf"{re.escape(GUARD_DIR)}/test_\w+\.py")
 GATE_COMMAND = "gh insitu run trunk-worthy"
 FULL_GATE_COMMAND = "gh insitu run trunk-worthy test audit"
-GATE_DOCS = ("CONTRIBUTING.md", "README.md", ".github/copilot-instructions.md")
+GATE_DOCS = (CHECKS_PAGE, "CONTRIBUTING.md", "README.md", ".github/copilot-instructions.md")
 
 
 def _n(*parts: str) -> str:
@@ -46,9 +46,11 @@ def _text(name: str) -> str:
     return (REPO_ROOT / name).read_text(encoding="utf-8")
 
 
-def _section() -> str:
-    match = SECTION_PATTERN.search(CONTRIBUTING)
-    assert match is not None, "CONTRIBUTING.md must contain an 'Automated guardrails' section"
+def _section(heading: str) -> str:
+    match = re.search(
+        rf"^## {re.escape(heading)}\n(.*?)(?=^## |\Z)", CHECKS, re.DOTALL | re.MULTILINE
+    )
+    assert match is not None, f"the checks page must contain the section {heading!r}"
     return match.group(1)
 
 
@@ -57,12 +59,12 @@ def _insitu_commands() -> dict[str, str]:
     return {check["id"]: check.get("command", "") for check in inventory}
 
 
-def test_section_is_listed_in_the_table_of_contents() -> None:
-    assert "- [Automated guardrails](#automated-guardrails)" in CONTRIBUTING
+def test_contributing_links_to_the_checks_page() -> None:
+    assert CHECKS_ADDRESS in _text("CONTRIBUTING.md")
 
 
 def test_every_table_command_equals_the_insitu_command_of_its_check() -> None:
-    rows = TABLE_ROW.findall(_section())
+    rows = TABLE_ROW.findall(_section("Rules of the short checks"))
     commands = _insitu_commands()
 
     assert rows
@@ -84,7 +86,7 @@ def test_gate_docs_name_no_retired_tooling(name: str) -> None:
 
 
 def test_every_check_run_in_ci_for_the_guardrails_is_listed() -> None:
-    section = _section()
+    section = _section("Rules of the short checks")
 
     for check_id in ("unused-symbols", "import-layering", "config-drift", "doc-links"):
         assert f"`{check_id}`" in section
@@ -92,7 +94,7 @@ def test_every_check_run_in_ci_for_the_guardrails_is_listed() -> None:
 
 
 def test_every_pytest_guard_is_listed_with_an_existing_path() -> None:
-    listed = set(GUARD_TEST_PATH.findall(_section()))
+    listed = set(GUARD_TEST_PATH.findall(_section("Guard tests")))
     on_disk = {
         path.relative_to(REPO_ROOT).as_posix() for path in (REPO_ROOT / GUARD_DIR).glob("test_*.py")
     }

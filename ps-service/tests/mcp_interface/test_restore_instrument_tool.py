@@ -659,7 +659,7 @@ def _use_fake_restore_infra(
 
     Targets `ps_service.api.restore_orchestration.build_default_restore_from_catalog_infra`
     -- the approved-boundary entry in
-    `docs/coding-standards/approved-mock-boundaries.yaml` -- so
+    `scripts/approved-mock-boundaries.yaml` -- so
     `build_default_restore_from_catalog_dependencies()`'s own, unpatched call (`mcp_server.py`'s
     one call site makes it with zero arguments) still wires the real, shipped
     `restore_instrument`; only the curated-content fetch/effective-source-resolution/FalkorDB

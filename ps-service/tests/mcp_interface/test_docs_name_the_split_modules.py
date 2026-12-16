@@ -17,8 +17,8 @@ import ps_service.mcp_interface as mcp_package
 _REPO = Path(__file__).resolve().parents[3]
 _MI = Path(mcp_package.__file__).parent
 _ARCHITECTURE = _REPO / "docs" / "architecture" / "ps-service-container-architecture.md"
-_LEVEL2 = _REPO / "docs" / "coding-standards" / "level2-python-instructions.md"
-_THREAT_MAP = _REPO / "docs" / "secops" / "threat-coverage-map.md"
+_LEVEL2 = _REPO / "docs" / "content" / "development" / "coding-standards" / "python" / "index.md"
+_THREAT_MAP = _REPO / ".agents" / "skills" / "ps-pentest" / "threat-coverage-map.md"
 _AUTHOR_SKILL = _REPO / "ps-skills" / "ps-plugin" / "skills" / "ps-author-policy" / "SKILL.md"
 _MI_REPO_PATH = "ps-service/src/ps_service/mcp_interface"
 _MODULE_STEMS = sorted(path.stem for path in _MI.glob("*.py") if path.stem != "__init__")

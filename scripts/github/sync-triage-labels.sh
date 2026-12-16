@@ -3,7 +3,7 @@
 #
 #   scripts/github/sync-triage-labels.sh [--repo OWNER/NAME] [--dry-run]
 #
-# The labels, their meanings and the retired set are defined in docs/policy/triage-policy.md
+# The labels, their meanings and the retired set are defined in docs/content/development/triage/index.md
 # (section 6). Colours run from dark (first in the work order or most severe) to light.
 #
 # Order of work: preflight (gh authenticated, write access to the repository), then create or

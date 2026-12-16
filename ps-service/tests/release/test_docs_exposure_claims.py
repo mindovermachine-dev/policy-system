@@ -56,7 +56,7 @@ _DOC_FILES = (
     _REPO / "docs" / "artifacts" / "user-guide.md",
     _REPO / "docs" / "architecture" / "customer-azure-deployment.md",
     _REPO / "docs" / "architecture" / "ps-solution-architecture.md",
-    _REPO / "docs" / "secops" / "threat-coverage-map.md",
+    _REPO / ".agents" / "skills" / "ps-pentest" / "threat-coverage-map.md",
 )
 _CLUSTER_YAML = _REPO / "deploy" / "kind" / "cluster.yaml"
 _CHART = _REPO / "charts" / "policy-system"
