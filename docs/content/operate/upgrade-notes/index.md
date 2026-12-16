@@ -22,7 +22,7 @@ These notes apply to the evaluator and to production. For the upgrade steps, see
 The chart uses Postgres 19 for PS Postgres and for the Postgres of Authentik. Postgres 19 cannot open data that Postgres 16 created, so
 the upgrade converts the data. You do not start this yourself: it runs before each Postgres server starts.
 
-Versions 12.1.13 to 12.2.1 use Postgres 19 but do not convert the data. With Postgres 16 data, do not upgrade to one of them.
+Versions 12.1.13 to 12.2.2 use Postgres 19 but do not convert the data. With Postgres 16 data, do not upgrade to one of them.
 If you already did, see [Postgres does not start](#postgres-does-not-start-after-12113).
 
 ### What to do
@@ -82,7 +82,7 @@ larger before you try again. The storage class must allow this (`allowVolumeExpa
 
 ### Postgres does not start after 12.1.13
 
-The data is unchanged. Upgrade to a version later than 12.2.1, which converts it. If you cannot upgrade yet, set both image tags to
+The data is unchanged. Upgrade to a version later than 12.2.2, which converts it. If you cannot upgrade yet, set both image tags to
 `16-alpine`.
 
 ### Go back to Postgres 16
