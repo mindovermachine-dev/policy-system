@@ -102,7 +102,7 @@ Every top-level entry in the repository and its purpose. Entries marked untracke
 | `README.md`                | This file                                                                                                                            |
 | `scripts/`                 | Deployment, release and verification scripts                                                                                         |
 | `spikes/`                  | Local throwaway experiments (untracked, ignored)                                                                                     |
-| `test-data/`               | EU regulation extraction samples and capability-merge decisions consumed by `tools/graph-ingestion`                                  |
+| `test-data/`               | Frozen CRA, GDPR and NIS2 exports used by the similarity sweep in `tools/company-merge`                                              |
 | `tools/`                   | Developer tools: graph ingestion and query, curated export, backup-restore verification, company merge, domain mapper, skill tooling |
 | `uv.lock`                  | Locked Python dependency set                                                                                                         |
 | `.venv/`                   | Python virtual environment created by `uv sync` (untracked, ignored)                                                                 |

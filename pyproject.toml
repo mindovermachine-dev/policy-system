@@ -241,11 +241,6 @@ runtime-evaluated-decorators = ["ps_service.mcp_interface.tool_core.declared_too
     "ANN001", "ANN201", "ANN202",  # missing-*-type — ruff-side only; basedpyright DOES type-check tools/ (D-1) — see §A.3
     "PLR2004",  # magic-value-comparison — one occurrence, `== 2` in a dup-finder
 ]
-"docs/regulations/*.py" = [
-    "T201",     # print — convert_to_markdown.py is a run-once conversion script
-    "INP001",   # implicit-namespace-package — not a package
-    "D100", "D103", "ANN001", "ANN201",  # run-once script; ruff-side only — basedpyright DOES type-check it (D-9)
-]
 
 [tool.basedpyright]
 typeCheckingMode = "strict"   # AC-BI-003
@@ -261,7 +256,6 @@ include = [
     "ps-test-support/src",
     "ps-test-support/tests",
     "tools",                   # D-1: tools/ is IN strict scope (238 errors → B21, required, last priority)
-    "docs/regulations",        # D-9: convert_to_markdown.py is IN strict scope (7 errors → B21)
     "scripts",                 # issue #163 Slice B: check_mock_boundaries.py is a permanent guardrail, IN strict scope (no per-file-ignores carve-out)
 ]
 exclude = [

@@ -17,7 +17,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[3]
 RUFF_TIMEOUT_SECONDS = 60
 PRINT_SOURCE = "print(1)\n"
-EXPECTED_PRINT_ALLOWED = {"ps-cli/src/**", "tools/**", "docs/regulations/*.py"}
+EXPECTED_PRINT_ALLOWED = {"ps-cli/src/**", "tools/**"}
 
 
 def _ruff_t201(stdin_filename: str) -> subprocess.CompletedProcess[str]:

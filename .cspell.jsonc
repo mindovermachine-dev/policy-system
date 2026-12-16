@@ -22,7 +22,6 @@
     "spikes/**",
     "test-data/**",
     "docs/**",
-    "docs/regulations/**",
     "tools/**",
     "**/*.go",
     "**/Makefile",
