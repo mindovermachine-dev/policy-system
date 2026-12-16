@@ -73,6 +73,10 @@ These rules apply to all code. [Python standard](./python/) adds the rules for P
 - Each test should have a single reason to fail.
 - Test names describe the scenario and expected outcome — the standard of each language sets the form.
 - Default to Detroit-style (classicist) unit tests: exercise real collaborators and assert on resulting state/output. Reserve mocks/stubs for true boundaries the test can't run for real (network, external services, clock, randomness) — not for internal collaborators of the unit under test. Don't assert on interactions (call counts/args) unless the interaction itself is the behavior being specified.
+- Test documentation only in these cases. Leave wording to review.
+  - It must agree with code, configuration, a schema or files, and the test compares the two.
+  - It has links or addresses that no other check covers.
+  - It gives the commands, flags, ports or step order of a procedure that can lose data, leave access in place or expose a service. Check those, not the sentences around them.
 
 ## Immutability by Default
 

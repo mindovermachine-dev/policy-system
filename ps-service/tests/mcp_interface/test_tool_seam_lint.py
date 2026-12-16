@@ -1,11 +1,10 @@
 """No test patches a store class or the connection opener on the MCP tool seam.
 
-A whole-tree lint (a deliberate exception to the one-to-one `tests/` to `src/` mirror, like
-`test_docs_name_the_split_modules.py`). The tool modules receive their stores and graph opener
-through one `GateEnvironment`; a test that overrides `PsycopgXStore` or `connect_from_config` on
-`tool_core`, `mcp_server` or a `*_tools` module is patching a name the tools no longer read. Patches
-of the same names on other components (`graph_cleanup.dependencies`, `api.dependencies`) are not the
-tool seam and stay allowed.
+A whole-tree lint (a deliberate exception to the one-to-one `tests/` to `src/` mirror). The tool
+modules receive their stores and graph opener through one `GateEnvironment`; a test that overrides
+`PsycopgXStore` or `connect_from_config` on `tool_core`, `mcp_server` or a `*_tools` module is
+patching a name the tools no longer read. Patches of the same names on other components
+(`graph_cleanup.dependencies`, `api.dependencies`) are not the tool seam and stay allowed.
 
 The check is syntactic: it resolves import aliases, reads attribute and dotted-string targets, and
 sees multi-line calls, `setattr`, `mock.patch` and `patch.object`.
