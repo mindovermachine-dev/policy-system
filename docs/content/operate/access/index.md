@@ -1,6 +1,6 @@
 ---
 title: Manage access
-description: Replace the owner's passkeys, open the Authentik admin UI and grant roles.
+description: Replace the owner's passkeys, open the Authentik admin UI, grant roles and invite users.
 ---
 
 ## Replace the owner's passkeys
@@ -163,3 +163,43 @@ For what the Ingress does route, see
 local-test bypass.
 
 To grant and revoke roles from Claude, use the `ps-manage-access-roles` skill.
+
+## Invite a user without Claude
+
+Normally you invite a user with the `ps-invite-user` skill. Use these steps to invite someone when PS Service cannot, or to find out
+whether a problem is in PS Service or in Authentik. An invitation that you create in this way is not in the audit trail of PS Service.
+
+You need `kubectl` access to the cluster.
+
+1. Start a port-forward, and leave the terminal open:
+
+   ```bash
+   kubectl port-forward svc/policy-system-authentik-server 9000:80
+   ```
+
+2. In a second terminal, read the API token into a variable. The token can do everything that an administrator can, so do not
+   print or save it.
+
+   ```bash
+   AUTHENTIK_TOKEN="$(kubectl get secret policy-system-authentik-api-token \
+     -o jsonpath='{.data.PS_AUTHENTIK_API_TOKEN}' | base64 -d)"
+   ```
+
+3. Create the invitation:
+
+   ```bash
+   curl -X POST http://localhost:9000/auth/api/v3/stages/invitation/invitations/ \
+     -H "Authorization: Bearer $AUTHENTIK_TOKEN" -H "Content-Type: application/json" \
+     -d '{"name":"example-invite","single_use":true}'
+   ```
+
+4. Copy the `pk` from the answer, and add it to this address. For an evaluator, the address starts with `https://<hostname>:30443`.
+
+   ```text
+   https://<hostname>/auth/if/flow/ps-invite-enrollment/?itoken=<pk>
+   ```
+
+5. Send the link to the user. Do not open it yourself, because the first request uses it.
+6. Stop the port-forward with Ctrl+C.
+
+For how invitations work, see [Identity provider](../../reference/identity-provider/#invitations).

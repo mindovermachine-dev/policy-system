@@ -36,7 +36,8 @@ _GRAPH_LOG_HEADING = "## Graph mutation log"
 _GATEWAY_HEADING = "### Graph writes are unavailable"
 _INSTALL = _REPO / "docs" / "artifacts" / "installation-guide.md"
 _EVAL_SERVER = _REPO / "docs" / "content" / "get-started" / "evaluate" / "server" / "index.mdx"
-_VALREF = _REPO / "docs" / "artifacts" / "helm-chart-values-reference.md"
+_VALREF = _REPO / "docs" / "content" / "reference" / "helm-values" / "index.md"
+_LANGUAGE_MODEL = _REPO / "docs" / "content" / "install" / "language-model" / "index.md"
 _CA = _REPO / "docs" / "architecture" / "ps-service-container-architecture.md"
 _SA = _REPO / "docs" / "architecture" / "ps-solution-architecture.md"
 _PROVISION_COMMAND = "python -m ps_service.graph_gateway.provision"
@@ -1774,11 +1775,11 @@ def test_architecture_documents_state_the_probe_and_anonymous_status_carry_no_na
     assert "reported by name only;" not in sa
 
 
-def test_helm_values_reference_shows_the_anonymous_and_the_authenticated_status_answer() -> None:
-    valref = _read(_VALREF)
+def test_language_model_page_shows_the_anonymous_and_the_authenticated_status_answer() -> None:
+    page = _read(_LANGUAGE_MODEL)
 
-    assert 'anonymous: {"status":"ready","version":' in valref
-    assert "Authorization: Bearer $ACCESS_TOKEN" in valref
+    assert 'anonymous: {"status":"ready","version":' in page
+    assert "Authorization: Bearer $ACCESS_TOKEN" in page
 
 
 def test_the_cleanup_docstring_scan_reaches_a_probe_in_any_tool_module(tmp_path: Path) -> None:

@@ -106,7 +106,7 @@ guard accept both. To move to a new tag:
    only source the chart and the Python tests read.
 2. Update the literals the guard test reports: the compose file, the line above,
    the two tool usage lines under `tools/graph-ingestion/`, the
-   `falkordb.image.tag` row in `docs/artifacts/helm-chart-values-reference.md`,
+   `falkordb.image.tag` row in `docs/content/reference/helm-values/index.md`,
    and the image tag and observation date in the docstring of
    `ps-service/tests/query_engine/test_ro_query_rejects_write_live.py`.
 3. Start a throwaway container of the new tag on a spare port and run every FalkorDB-only live

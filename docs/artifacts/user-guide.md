@@ -875,4 +875,4 @@ This table covers `ps-cli` only. The plugin has its own settings, below.
 The `ps-cli` rows above do not affect the plugin.
 
 For the configuration of PS Service and of the chart, see the
-[Helm Chart Values Reference](./helm-chart-values-reference.md).
+[Helm Chart Values Reference](https://docs.mindovermachine.dev/policy-system/reference/helm-values/).

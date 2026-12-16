@@ -1,7 +1,7 @@
 """Packaged JSON Schema copies `ps-cli` validates a submitted seed file against locally.
 
-Holds `ps-cli`'s own copy of `docs/artifacts/schemas/internal-regulation-intake.v1.schema.json`
--- kept byte-identical to that source, which a drift-guard test asserts.
+Holds `ps-cli`'s own copy of the intake JSON Schema that `ps-service` packages, kept
+byte-identical to it; a drift-guard test asserts the match.
 """
 
 from __future__ import annotations

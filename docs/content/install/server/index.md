@@ -193,9 +193,10 @@ authentik:
 Change these if they differ on your side:
 
 - `ingress.className`: the class of your ingress controller.
-- `llm.model` and `llm.embedModel`: the names of your Azure deployments.
+- `llm.model` and `llm.embedModel`: the names of your Azure deployments. To use Ollama instead, see
+  [Connect a language model](../language-model/).
 
-The [values reference](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/helm-chart-values-reference.md)
+The [values reference](../../reference/helm-values/)
 lists every other setting.
 
 ## 5. Install

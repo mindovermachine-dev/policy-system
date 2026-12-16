@@ -98,8 +98,8 @@ proceeding against it. From here on, "the PS Service connector" means the `ps-mc
 - Never fabricate an `itoken` or `invite_url` that the tool did not
   actually return.
 - Never claim or imply that an email was sent to the invitee — no such
-  capability exists here; this matches the manual curl workflow this skill
-  replaces, which never sent email either (`docs/artifacts/
-idp-configuration-contract.md`'s "Verify" section).
+  capability exists here; this matches the
+  [manual workflow](https://docs.mindovermachine.dev/policy-system/operate/access/#invite-a-user-without-claude),
+  which sends no email either.
 - Never collapse the named error states into each other or into a generic
   message.

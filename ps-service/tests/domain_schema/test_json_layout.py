@@ -9,10 +9,8 @@ from ps_service.domain_schema.json_layout import EXPANDED_THEN_LABELS, Json, dum
 
 _COMMITTED = (
     Path(__file__).resolve().parents[3]
-    / "docs"
-    / "artifacts"
-    / "schemas"
-    / "internal-regulation-intake.v1.schema.json"
+    / "ps-service/src/ps_service/api/schemas"
+    / "internal_regulation_intake_v1.schema.json"
 )
 _WIDTH = 120
 

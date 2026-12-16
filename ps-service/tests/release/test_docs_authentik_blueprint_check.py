@@ -16,7 +16,7 @@ import pytest
 _REPO = Path(__file__).resolve().parents[3]
 _ARTIFACTS = _REPO / "docs" / "artifacts"
 _DOCS = (
-    _ARTIFACTS / "idp-configuration-contract.md",
+    _REPO / "docs" / "content" / "development" / "authentik-blueprint" / "index.md",
     _ARTIFACTS / "installation-guide.md",
 )
 

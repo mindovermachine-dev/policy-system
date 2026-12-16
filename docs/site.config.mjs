@@ -28,7 +28,7 @@ export default {
       ],
     },
     { label: "Use", items: [{ autogenerate: { directory: "use" } }] },
-    { label: "Install", items: ["install", "install/server", "install/argocd", "install/azure", "install/client"] },
+    { label: "Install", items: ["install", "install/server", "install/argocd", "install/azure", "install/language-model", "install/identity-provider", "install/client"] },
     {
       label: "Operate",
       items: [
@@ -62,6 +62,9 @@ export default {
       label: "Reference",
       items: [
         "reference",
+        "reference/helm-values",
+        "reference/identity-provider",
+        "reference/intake-format",
         "reference/domain-model",
         "reference/status-and-metrics",
         "reference/service-limits",

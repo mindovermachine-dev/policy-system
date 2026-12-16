@@ -35,6 +35,10 @@ service is ready.
 | The browser shows a certificate warning, or refuses the passkey (evaluator) | The browser does not trust the local CA, or the hosts file does not map the hostname. Passkeys need a trusted HTTPS address. See [Connect a computer to the evaluator](../../get-started/evaluate/client/). |
 | Every request gets `401` although the token is new | PS Service cannot reach the identity provider or its keys (JWKS), or the issuer or audience of the token does not match `PS_AUTH_ISSUER` or `PS_AUTH_AUDIENCE`. Look in `kubectl logs` for the unauthenticated entries and their reason. The service can still be `ready`. |
 | An owner or invitation link says "No recovery flow set", or the script waits for the blueprint | The Authentik blueprint is not applied yet. This takes about a minute on a new installation. Wait until the Authentik worker is Ready, then run the script again. |
+| An invitation link no longer works | The link works once and expires after 30 minutes. A link preview in a chat or mail program can use it before the user does. Create a new invitation. |
+| `ps-cli auth login` opens a page that does not exist (`404`) | The brand in Authentik has no flow for device codes. The bundled blueprint sets `flow_device_code` to `ps-login`. In your own Authentik, set it yourself. |
+| `ps-cli auth login` is refused because of an empty scope | `psService.auth.scopes` is not set. See [Scopes](../../reference/identity-provider/#scopes). |
+| The login page asks for a password | The brand in Authentik does not use the flow `ps-login`, or the page was opened at the address of `default-authentication-flow`. Set `flow_authentication` of the brand to `ps-login`. |
 
 ### Authentik rejected the shared API token
 
@@ -108,7 +112,7 @@ probably missing:
 - `PS_COMPANYMERGE_CAPABILITY_REVIEW_THRESHOLD`
 - `PS_COMPANYMERGE_ROLE_REVIEW_THRESHOLD`
 
-See the [values reference](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/helm-chart-values-reference.md#core-values).
+See the [values reference](../../reference/helm-values/).
 
 ### LLM Interface is unavailable
 

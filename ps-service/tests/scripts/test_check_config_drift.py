@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SCRIPT_PATH = REPO_ROOT / "scripts" / "check_config_drift.py"
 CHART = "charts/policy-system"
-REFERENCE = "docs/artifacts/helm-chart-values-reference.md"
+REFERENCE = "docs/content/reference/helm-values/index.md"
 
 VALUES = "psService:\n  port: 8000\n  mode: fast\n"
 PROD_VALUES = "psService:\n  mode: strict\n"

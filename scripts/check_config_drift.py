@@ -51,7 +51,7 @@ LISTING_PATHS = (
 SKIPPED_DIRS = frozenset({"__pycache__", "node_modules", ".venv", ".git", "audits"})
 SKIPPED_SUFFIXES = (".pyc", ".png", ".gz", ".tgz", ".jpg", ".ico")
 CHART_DIR = "charts/policy-system"
-REFERENCE_DOC = "docs/artifacts/helm-chart-values-reference.md"
+REFERENCE_DOC = "docs/content/reference/helm-values/index.md"
 PROD_ORPHAN_BASELINE: dict[str, str] = {
     "authentik.global.env": "passed through to the Authentik sub-chart, which defines the key",
 }

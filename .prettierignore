@@ -7,9 +7,8 @@ charts/**/templates/**
 # Holds tables that `python -m ps_service.domain_schema write-docs` generates and checks byte for
 # byte, so it can't be independently formatted.
 ps-service/src/ps_service/mcp_interface/ps-domain-concepts.md
-# Packaged mirrors of docs/artifacts/schemas/internal-regulation-intake.v1.schema.json
-# (already excluded above); must stay byte-identical to its source, so they can't be
-# independently formatted.
+# Intake JSON Schema that `python -m ps_service.domain_schema` generates, and the identical copy in
+# ps-cli. The check compares both byte for byte, so they can't be independently formatted.
 ps-service/src/ps_service/api/schemas/internal_regulation_intake_v1.schema.json
 ps-cli/src/ps_cli/schemas/internal_regulation_intake_v1.schema.json
 # Curated content exports: baseline_sha256/native_sha256 in each manifest.json

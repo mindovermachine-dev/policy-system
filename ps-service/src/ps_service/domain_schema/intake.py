@@ -34,7 +34,7 @@ CONFIDENCE_REF = "#/$defs/confidence"
 _SCHEMA_ID = "https://policy-system.internal/schemas/internal-regulation-intake.v1.schema.json"
 _DESCRIPTION = (
     "Structural allow-list schema for "
-    "docs/artifacts/internal-regulation-intake-format.md (issue #54, D7). Validates node "
+    "docs/content/reference/intake-format/index.md (issue #54, D7). Validates node "
     "label / edge type enums, per-label required properties and their JSON types, and "
     "additionalProperties:false at every level -- including the top level, so a "
     "submitted 'graph_name' or any other unrecognized field is rejected outright (D2). "

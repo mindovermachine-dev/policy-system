@@ -225,8 +225,8 @@ chart). The evaluator script bundles the same Authentik and blueprint (the bluep
 on a host-mapped NodePort, reachable from the LAN by design, rather than a public Ingress. Default
 signup is invite-only local Authentik accounts — zero open self-registration, zero admin-consent
 step, zero external-IdP dependency. A documented, low-key path to federate the bundled Authentik
-to an upstream IdP still exists — see `docs/artifacts/idp-configuration-contract.md`'s "Optional:
-federate to an upstream IdP" section — and requires no `psService.auth.*` value change at all,
+to an upstream IdP still exists — see [Connect your provider to the bundled
+Authentik](https://docs.mindovermachine.dev/policy-system/install/identity-provider/#connect-your-provider-to-the-bundled-authentik) — and requires no `psService.auth.*` value change at all,
 since federation is configured entirely on Authentik's own side (a Source object).
 
 **Bundled as a real Helm chart dependency**, not flat vendored templates — `Chart.yaml` declares
@@ -361,7 +361,7 @@ An operator who wants to manage either Secret externally instead sets the matchi
 `authentik.authentik.existingSecret.secretName`, the upstream sub-chart's own independent routing
 switch, or the render fails with a `fail()` guard naming both values) or
 `psPostgres.{admin,state,signing}.existingSecret` — and the chart renders no Secret of its own for that
-credential. See `docs/artifacts/helm-chart-values-reference.md` for both values' full reference
+credential. See [Helm chart values](https://docs.mindovermachine.dev/policy-system/reference/helm-values/) for both values' full reference
 entries.
 
 **Rotation is not a script flag.** See [Rotating Authentik's secrets manually](#rotating-authentiks-secrets-manually)
