@@ -21,13 +21,13 @@ _ARCHITECTURE_DIR = _REPO / "docs" / "architecture"
 _ARCHITECTURE = _ARCHITECTURE_DIR / "ps-solution-architecture.md"
 _INSTALL = _ARTIFACTS / "installation-guide.md"
 _USER = _ARTIFACTS / "user-guide.md"
-_OPS = _ARTIFACTS / "operations-guide.md"
+_OPERATE_PAGES = tuple(sorted((_REPO / "docs" / "content" / "operate").rglob("*.md")))
 _IDP_CONTRACT = _ARTIFACTS / "idp-configuration-contract.md"
 _SKILLS_README = _REPO / "ps-skills" / "readme.md"
 _UX_DESIGN = _ARCHITECTURE_DIR / "ps-client-ux-design.md"
 _NATIVE_EXPLORATION = _ARCHITECTURE_DIR / "ps-native-client-exploration.md"
 
-_GUIDES = (_INSTALL, _USER, _OPS)
+_GUIDES = (_INSTALL, _USER, *_OPERATE_PAGES)
 _RULE_DOCS = (
     _ARCHITECTURE,
     *_GUIDES,
@@ -112,7 +112,7 @@ def _entry(prefix: str) -> str:
     return re.sub(r"\s+", " ", lines[0])
 
 
-@pytest.mark.parametrize("doc", _RULE_DOCS, ids=lambda p: p.name)
+@pytest.mark.parametrize("doc", _RULE_DOCS, ids=lambda p: p.relative_to(_REPO).as_posix())
 def test_doc_does_not_tie_direct_connector_to_dynamic_client_registration(doc: Path) -> None:
     assert _DCR_PREREQUISITE.findall(_flat(doc)) == []
 
@@ -190,7 +190,7 @@ def test_fragment_links_resolve_in_architecture_and_idp_contract(doc: Path) -> N
     assert _broken_fragment_links(doc) == []
 
 
-@pytest.mark.parametrize("guide", _GUIDES, ids=lambda p: p.name)
+@pytest.mark.parametrize("guide", _GUIDES, ids=lambda p: p.relative_to(_REPO).as_posix())
 def test_guides_link_to_other_documents_with_dot_slash_form(guide: Path) -> None:
     assert _BARE_MD_FRAGMENT_LINK.findall(_text(guide)) == []
 

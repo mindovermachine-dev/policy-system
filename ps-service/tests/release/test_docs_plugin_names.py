@@ -33,10 +33,15 @@ _REPO = Path(__file__).resolve().parents[3]
 _ARTIFACTS = _REPO / "docs" / "artifacts"
 _INSTALL = _ARTIFACTS / "installation-guide.md"
 _USER = _ARTIFACTS / "user-guide.md"
-_OPS = _ARTIFACTS / "operations-guide.md"
+_OPERATE_PAGES = tuple(sorted((_REPO / "docs" / "content" / "operate").rglob("*.md")))
 _SKILLS_README = _REPO / "ps-skills" / "readme.md"
-_GUIDES = (_INSTALL, _USER, _OPS)
+_GUIDES = (_INSTALL, _USER, *_OPERATE_PAGES)
 _LINKED_FILES = (*_GUIDES, _SKILLS_README)
+
+
+def _doc_id(path: Path) -> str:
+    return path.relative_to(_REPO).as_posix()
+
 
 _LINK = re.compile(r"\]\((?:\./([\w.-]+\.md))?#([^)\s]+)\)")
 
@@ -70,13 +75,13 @@ def _text(path: Path) -> str:
     return path.read_text(encoding="utf-8")
 
 
-@pytest.mark.parametrize("guide", _GUIDES, ids=lambda p: p.name)
+@pytest.mark.parametrize("guide", _GUIDES, ids=_doc_id)
 def test_guide_has_no_old_connector_names(guide: Path) -> None:
     text = _text(guide)
     assert [p for p in OLD_PATTERNS if p in text] == []
 
 
-@pytest.mark.parametrize("doc", _LINKED_FILES, ids=lambda p: p.name)
+@pytest.mark.parametrize("doc", _LINKED_FILES, ids=_doc_id)
 def test_every_markdown_fragment_link_resolves(doc: Path) -> None:
     broken: list[str] = []
     for match in _LINK.finditer(_text(doc)):

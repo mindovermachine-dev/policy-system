@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Combines the operations guide's "Updating to the latest version" steps -- for both Evaluator
-# (local-test) and Production -- into one command (see docs/artifacts/operations-guide.md).
+# Upgrades the installed release -- Evaluator (local-test) or Production -- with one command. See
+# "Update to the latest version" on https://docs.mindovermachine.dev/policy-system/operate/evaluator/
+# and https://docs.mindovermachine.dev/policy-system/operate/production/.
 # Both branches upgrade with `--reset-then-reuse-values`: the new chart's defaults apply, then the
 # values the release already has (everything the deploy script or an operator supplied at install:
 # auth, bootstrap owner, Authentik URLs, local-TLS settings) are kept, then the flags below

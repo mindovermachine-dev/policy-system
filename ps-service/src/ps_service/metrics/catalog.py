@@ -1,6 +1,6 @@
 """The metric catalog: the single list of every metric `ps-service` registers.
 
-Purpose: one source for instrument creation and for the operations-guide drift test, so a
+Purpose: one source for instrument creation and for the documentation drift test, so a
 metric cannot be registered without being documented. Each entry is added by the change
 that introduces its instrument and recording path.
 """

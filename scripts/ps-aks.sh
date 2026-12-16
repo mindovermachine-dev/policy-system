@@ -2,8 +2,8 @@
 # Starts or stops the AKS cluster provisioned by scripts/deploy-ps-prod.sh -- `az aks stop` pauses
 # node compute billing without deleting anything (the FalkorDB PVC and Key Vault are
 # untouched); `az aks start` resumes it. See
-# docs/artifacts/operations-guide.md#start-and-stop-the-aks-cluster for the manual command
-# sequence this wraps, and its caveats (PS Service/ps-cli unreachable while stopped, don't stop
+# https://docs.mindovermachine.dev/policy-system/operate/production/#stop-and-start-the-aks-cluster
+# for its caveats (PS Service/ps-cli unreachable while stopped, don't stop
 # mid-ingestion) -- this script doesn't check ingestion state, that's still the operator's call.
 #
 # Reuses RESOURCE_GROUP_NAME and aks_cluster_name() from lib/deploy-llm-common.sh so the

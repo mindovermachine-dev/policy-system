@@ -121,7 +121,7 @@ proceeding against it. From here on, "the PS Service connector" means the `ps-mc
 
 6. **On a break, say what to do.** Do not attempt to fix it. Preserve the
    database as it is, compare it with the last backup, and treat it as a
-   security incident (see the operations guide).
+   security incident (see https://docs.mindovermachine.dev/policy-system/operate/audit-log/).
 
 ## Guardrails
 

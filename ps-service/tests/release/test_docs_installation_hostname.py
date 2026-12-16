@@ -1,7 +1,7 @@
 """The evaluator hostname documentation (`ps.test`, `.local` rejected, migration sections).
 
 Reads the real markdown files off disk; no fakes. The evaluator pages of the site hold the
-install and exposure text, the operations guide holds the migration and evidence sections, and the
+install and exposure text, the site holds the migration and evidence pages, and the
 production installation guide keeps the surface table. Needles for earlier names are built by
 concatenation so a repo-wide search for them stays empty.
 Deliberately limited to absence rules, the option row, the surface-table rule and section
@@ -27,15 +27,22 @@ _EVAL_CLIENT = _SITE / "get-started" / "evaluate" / "client" / "index.mdx"
 _EVAL_SECURITY = _SITE / "reference" / "evaluator-security" / "index.md"
 _EVAL_SCRIPT = _SITE / "reference" / "evaluator-script" / "index.md"
 _EVAL_PAGES = (_EVAL_OVERVIEW, _EVAL_SERVER, _EVAL_CLIENT, _EVAL_SECURITY, _EVAL_SCRIPT)
-_OPS = _ARTIFACTS / "operations-guide.md"
+_MIGRATION = _SITE / "operate" / "evaluator-hostname" / "index.md"
+_EVALUATOR = _SITE / "operate" / "evaluator" / "index.md"
+_ACCESS = _SITE / "operate" / "access" / "index.md"
+_VERIFICATION = _SITE / "development" / "evaluator-verification" / "index.md"
+_LIMITS = _SITE / "reference" / "service-limits" / "index.md"
+_MOVED_PAGES = (
+    *sorted((_SITE / "operate").rglob("*.md")),
+    _VERIFICATION,
+    _LIMITS,
+)
 _IDP = _ARTIFACTS / "idp-configuration-contract.md"
 _VALUES_REFERENCE = _ARTIFACTS / "helm-chart-values-reference.md"
-_DOCS = (_INSTALL, _OPS, _IDP, _VALUES_REFERENCE, *_EVAL_PAGES)
+_DOCS = (_INSTALL, *_MOVED_PAGES, _IDP, _VALUES_REFERENCE, *_EVAL_PAGES)
 _ISSUER_DOCS = (_INSTALL, _IDP, _VALUES_REFERENCE, _EVAL_SCRIPT)
 _VERSION = re.compile(r"\d+\.\d+")
 _OLD_NAME = "authentik" + ".test"
-_MIGRATION_HEADING = f"### Moving an existing evaluator from {_OLD_NAME} to ps.test"
-_LOCAL_HEADING = "### Moving an existing evaluator off a .local hostname"
 
 
 def _doc_id(path: Path) -> str:
@@ -53,10 +60,6 @@ def _page_section(path: Path, heading: str) -> str:
     start = lines.index(heading) + 1
     end = next((i for i in range(start, len(lines)) if lines[i].startswith("## ")), len(lines))
     return _squash("\n".join(lines[start:end]))
-
-
-def _ops_text() -> str:
-    return _OPS.read_text()
 
 
 def _squash(text: str) -> str:
@@ -105,16 +108,11 @@ def test_nothing_claims_the_evaluator_hostname_verified_without_a_version() -> N
     assert claims == []
 
 
-@pytest.mark.parametrize(
-    "heading",
-    [
-        "### Moving an existing evaluator off a .local hostname",
-        _MIGRATION_HEADING,
-        "### Recording verification evidence",
-    ],
-)
-def test_operations_guide_has_the_upgrade_and_evidence_sections(heading: str) -> None:
-    assert heading in _ops_text().splitlines()
+def test_migration_page_covers_both_older_names() -> None:
+    page = _MIGRATION.read_text()
+
+    assert "| Ends in `.local` |" in page
+    assert f"| `{_OLD_NAME}` |" in page
 
 
 def test_values_reference_row_states_the_script_default_and_the_local_rejection() -> None:
@@ -164,8 +162,7 @@ def test_evaluator_guide_recreate_path_points_back_to_the_exposure_check() -> No
 
 
 def test_operations_guide_recreate_path_runs_the_exposure_check_first() -> None:
-    text = _squash((_ARTIFACTS / "operations-guide.md").read_text())
-    section = text.split("### Recreating the kind cluster", 1)[1].split("### Cleanup", 1)[0]
+    section = _page_section(_EVALUATOR, "## Recreate the kind cluster")
 
     assert _CHECK in section
     assert section.index(_CHECK) < section.index("kind create cluster")
@@ -193,8 +190,7 @@ def test_exposed_section_explains_the_configured_approval_origins() -> None:
 
 
 def test_operations_guide_documents_the_allowed_approval_origins() -> None:
-    text = _squash((_ARTIFACTS / "operations-guide.md").read_text())
-    section = text.split("### Allowed approval origins", 1)[1].split("\n### ", 1)[0]
+    section = _page_section(_LIMITS, "## Approval addresses")
 
     assert "psService.passkeySigning.allowedOrigins" in section
     assert "PS_PASSKEYSIGNING_ALLOWED_ORIGINS" in section
@@ -246,8 +242,8 @@ _ROOT_PORT_FORWARD_ADMIN_UI = "127.0.0.1:9000" + "/if/admin/"
 @pytest.mark.parametrize("path", _DOCS, ids=_doc_id)
 def test_docs_give_no_evaluator_issuer_or_admin_ui_without_the_auth_prefix(path: Path) -> None:
     text = path.read_text()
-    if path == _OPS:
-        text = text.replace(_section(_MIGRATION_HEADING), "")
+    if path == _MIGRATION:
+        text = text.replace(f"https://{_OLD_NAME}{_ROOT_ISSUER}", "")
 
     assert _ROOT_ISSUER not in text
     assert _ROOT_ADMIN_UI not in text
@@ -263,7 +259,7 @@ def test_docs_state_the_evaluator_issuer_under_the_auth_prefix(path: Path) -> No
     )
 
 
-@pytest.mark.parametrize("path", [_INSTALL, _OPS], ids=_doc_id)
+@pytest.mark.parametrize("path", [_INSTALL, _ACCESS], ids=_doc_id)
 def test_guides_open_the_evaluator_admin_ui_through_a_port_forward_under_the_auth_prefix(
     path: Path,
 ) -> None:
@@ -299,42 +295,18 @@ def test_evaluator_guide_maps_the_name_to_the_lan_address_and_trusts_for_tls_onl
     )
 
 
-def _section(heading: str) -> str:
-    """The operations guide text from `heading` to the next `##` or `###` heading."""
-    lines = _ops_text().splitlines()
-    start = lines.index(heading)
-    end = next(
-        (i for i in range(start + 1, len(lines)) if lines[i].startswith(("## ", "### "))),
-        len(lines),
-    )
-    return "\n".join(lines[start:end])
+def test_the_migration_page_is_the_only_moved_page_that_names_the_old_name() -> None:
+    assert [page for page in _MOVED_PAGES if _OLD_NAME in page.read_text()] == [_MIGRATION]
 
 
-def test_operations_guide_has_the_migration_section_for_the_old_name() -> None:
-    headings = [
-        line for line in _ops_text().splitlines() if line.startswith("### Moving an existing")
-    ]
+def test_migration_page_says_all_passkeys_must_be_registered_again() -> None:
+    page = _squash(_MIGRATION.read_text())
 
-    assert headings.count(_MIGRATION_HEADING) == 1
+    assert "The owner and every invited user must register a new passkey" in page
 
 
-def test_the_guide_names_the_old_name_only_inside_the_migration_section() -> None:
-    outside = _ops_text().replace(_section(_MIGRATION_HEADING), "")
-
-    assert _OLD_NAME not in outside
-    assert _OLD_NAME in _section(_MIGRATION_HEADING)
-
-
-def test_migration_section_says_all_passkeys_must_be_registered_again() -> None:
-    section = _squash(_section(_MIGRATION_HEADING))
-
-    assert "All passkeys must be registered again" in section
-    assert "owner" in section
-    assert "invitee" in section
-
-
-def test_migration_section_names_the_old_ca_removal_commands() -> None:
-    section = _squash(_section(_MIGRATION_HEADING))
+def test_migration_page_names_the_old_ca_removal_commands() -> None:
+    section = _page_section(_MIGRATION, "## Remove the old CA")
 
     assert "sudo security remove-trusted-cert -d" in section
     assert "admin trust settings" in section
@@ -348,53 +320,51 @@ def test_migration_section_names_the_old_ca_removal_commands() -> None:
     assert "SHA-256" in section
 
 
-def test_migration_section_covers_hosts_link_role_reset_colleagues_and_permanence() -> None:
-    section = _squash(_section(_MIGRATION_HEADING))
+def test_migration_page_resets_the_roles_before_the_owner_signs_in() -> None:
+    steps = _page_section(_MIGRATION, "## Move the evaluator")
 
-    assert f"remove the lines that map `{_OLD_NAME}`" in section
-    assert "`<LAN address> ps.test`" in section
-    assert "never edits" in section
-    assert "fresh single-use enrolment link" in section
-    assert "DELETE FROM access_role_assignments" in section
-    assert "LAN colleague" in section
-    assert "reserved DHCP address" in section
-    assert "permanent" in section
-    assert "signing passkey" in section
-    assert "ps-cli auth login" in section
-    assert "https://ps.test:30443/auth/application/o/ps-cli/" in section
-    assert "unverified" in section
+    assert "Remove the lines for the old name from the hosts file" in steps
+    assert "`<LAN address> ps.test`" in steps
+    assert "never changes or removes an existing line" in steps
+    assert "before the owner signs in" in steps
+    assert "Never run this command against a production installation" in steps
+    assert steps.index("DELETE FROM access_role_assignments") < steps.index("new single-use link")
+    assert "DHCP" in steps
 
 
-def test_migration_section_covers_an_issuer_only_change() -> None:
-    section = _squash(_section(_MIGRATION_HEADING))
+def test_migration_page_covers_clients_permanence_and_its_verification_status() -> None:
+    page = _squash(_MIGRATION.read_text())
+    clients = _page_section(_MIGRATION, "## Move each client")
 
-    assert "same host" in section
-    assert "does not issue a new enrolment link" in section
+    assert "`<LAN address> ps.test`" in clients
+    assert "Never copy `ca.key`" in clients
+    assert "ps-cli auth login" in clients
+    assert "The name is permanent" in page
+    assert "signing passkey" in page
+    assert "https://ps.test:30443/auth/application/o/ps-cli/" in page
+    assert "This procedure is unverified" in page
+    assert "127.0.0.1 ps.test" not in page
 
 
-def test_local_hostname_section_moves_to_ps_test_and_never_names_the_old_name() -> None:
-    section = _section(_LOCAL_HEADING)
+def test_migration_page_covers_an_issuer_only_change() -> None:
+    section = _page_section(_MIGRATION, "## What the script changes")
 
-    assert _OLD_NAME not in section
-    assert "ps.test" in section
-    assert "127.0.0.1 ps.test" not in section
-    assert "<LAN address> ps.test" in section
+    assert "only the issuer differs" in section
+    assert "issues no enrolment link" in section
 
 
 def test_evidence_section_records_ps_test_and_rehearses_the_migration() -> None:
-    section = _section("### Recording verification evidence")
+    section = _VERIFICATION.read_text().split("## Record evidence", 1)[1]
 
-    assert _OLD_NAME not in section
     assert "Evaluator hostname:               ps.test" in section
-    assert "evaluator on `ps.test` has not yet been run" in _squash(section)
-    assert "#moving-an-existing-evaluator-from-" in section
+    assert "(../../operate/evaluator-hostname/)" in section
 
 
-def test_verification_history_records_what_is_and_is_not_verified_on_the_new_name() -> None:
-    section = _squash(
-        _ops_text().split("### Evaluator verification history", 1)[1].split("\n### ", 1)[0]
+def test_verification_page_records_what_is_and_is_not_verified_on_the_new_name() -> None:
+    open_checks = _page_section(_VERIFICATION, "## Open checks")
+    history = _page_section(_VERIFICATION, "## Verification history")
+
+    assert (
+        "A call that only the owner can make, after the move to `ps.test` | Not done" in open_checks
     )
-
-    assert "Evaluator on `ps.test`, macOS, same machine as the server: partly verified" in section
-    assert "Not verified: an owner-only call after the migration" in section
-    assert _OLD_NAME not in section
+    assert "Move to `ps.test` on macOS, 2026-10-20 Partly verified" in history

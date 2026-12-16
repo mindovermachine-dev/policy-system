@@ -18,9 +18,10 @@ _EVAL_CLIENT = _SITE / "get-started" / "evaluate" / "client" / "index.mdx"
 _EVAL_SECURITY = _SITE / "reference" / "evaluator-security" / "index.md"
 _EVAL_SCRIPT = _SITE / "reference" / "evaluator-script" / "index.md"
 _EVAL_PAGES = (_EVAL_OVERVIEW, _EVAL_SERVER, _EVAL_CLIENT, _EVAL_SECURITY, _EVAL_SCRIPT)
-_OPERATIONS = _REPO / "docs" / "artifacts" / "operations-guide.md"
+_EVALUATOR_OPERATIONS = _SITE / "operate" / "evaluator" / "index.md"
+_OPERATE_PAGES = tuple(sorted((_SITE / "operate").rglob("*.md")))
 _EXPOSED_HEADING = "## What is exposed"
-_UPGRADE_HEADING = "### Upgrading an existing evaluator"
+_UPGRADE_HEADING = "## What an update changes on an older cluster"
 
 
 def _section(heading: str, path: Path = _EVAL_SECURITY) -> str:
@@ -38,7 +39,7 @@ def test_limit_access_method_names_port_30443_firewall() -> None:
 
 
 def test_upgrade_note_names_8000_removal_and_reenrolment() -> None:
-    section = _section(_UPGRADE_HEADING, _OPERATIONS)
+    section = _section(_UPGRADE_HEADING, _EVALUATOR_OPERATIONS)
 
     assert "127.0.0.1:8000" in section
     assert re.search(r"re-enrol|enrol .* again", section, re.IGNORECASE)
@@ -48,7 +49,7 @@ def test_upgrade_note_names_8000_removal_and_reenrolment() -> None:
 _DOC_FILES = (
     *_EVAL_PAGES,
     _REPO / "docs" / "artifacts" / "installation-guide.md",
-    _OPERATIONS,
+    *_OPERATE_PAGES,
     _REPO / "docs" / "artifacts" / "idp-configuration-contract.md",
     _REPO / "docs" / "artifacts" / "helm-chart-values-reference.md",
     _REPO / "docs" / "artifacts" / "user-guide.md",
@@ -131,17 +132,17 @@ def test_no_direct_authentik_or_ps_service_host_mapping_anywhere() -> None:
 
 def test_evaluator_docs_name_no_listener_on_8000() -> None:
     for path in _DOC_FILES:
-        if path in {_OPERATIONS, _REPO / "docs" / "artifacts" / "user-guide.md"}:
+        if path in {_EVALUATOR_OPERATIONS, _REPO / "docs" / "artifacts" / "user-guide.md"}:
             continue
         assert "127.0.0.1:8000" not in path.read_text(), path
-    for line in _OPERATIONS.read_text().splitlines():
+    for line in _EVALUATOR_OPERATIONS.read_text().splitlines():
         if "127.0.0.1:8000" in line:
             assert "mapping" in line or "on `http" in line or "the former" in line, line
-    assert "http://127.0.0.1:8000/mcp/" not in _OPERATIONS.read_text()
+    assert "http://127.0.0.1:8000/mcp/" not in _EVALUATOR_OPERATIONS.read_text()
 
 
 def test_upgrade_note_appears_exactly_once() -> None:
-    text = re.sub(r"\s+", " ", _OPERATIONS.read_text())
+    text = re.sub(r"\s+", " ", _EVALUATOR_OPERATIONS.read_text())
 
     assert text.count("Signing credentials that were enrolled") == 1
     assert text.count("is no longer reached on `http://127.0.0.1:8000`") == 1

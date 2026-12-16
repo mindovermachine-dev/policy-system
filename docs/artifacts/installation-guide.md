@@ -52,7 +52,7 @@ Other documents:
 - To build, test, or release the project, see [CONTRIBUTING.md](../../CONTRIBUTING.md).
 - To ask questions and use `ps-cli` after deployment, see the [User Guide](./user-guide.md).
 - To rotate credentials, upgrade, back up, or tear down an instance, see the
-  [Operations Guide](./operations-guide.md).
+  [Operate](https://docs.mindovermachine.dev/policy-system/operate/) pages.
 
 ---
 
@@ -155,8 +155,8 @@ placeholder identity and no second deployment. See [SystemOwner
 bootstrap](#systemowner-bootstrap).
 
 The default SKUs have quota on a fresh subscription. If your subscription or region is
-different, find the right values before your first run. See item 1 in the [Operations
-Guide](./operations-guide.md#manual-steps-and-operational-notes).
+different, find the right values before your first run. See [Find an Azure
+model SKU](https://docs.mindovermachine.dev/policy-system/operate/production/#find-an-azure-model-sku).
 
 ### 3. Run scripts/deploy-ps-prod.sh
 
@@ -231,8 +231,8 @@ kubectl get pods
 
 Both `ps-service` and `falkordb` must be in the "Running" state.
 
-For API key rotation, manual operational notes, and teardown, see the [Operations
-Guide](./operations-guide.md#production-operations).
+For API key rotation, manual operational notes, and teardown, see [Operate
+production](https://docs.mindovermachine.dev/policy-system/operate/production/).
 
 ### 5. Enrol the owner's passkey
 
@@ -260,7 +260,7 @@ depends on the owner's state:
 | --- | --- |
 | No passkey registered (link expired or unused) | The script gives a fresh link. |
 | A passkey is registered | The script changes nothing and gives no link. |
-| A passkey is registered, but the only device is lost or stolen | Run `scripts/deploy-ps-prod.sh --reset-owner-passkey --owner-email <email>` with `kubectl` access. It removes the lost device's sign-in and signing passkeys and prints a new link; the signing passkey is re-enrolled at the next approval. See [Operations Guide: Resetting the owner's passkeys](./operations-guide.md#resetting-the-owners-passkeys-after-a-lost-or-stolen-device). |
+| A passkey is registered, but the only device is lost or stolen | Run `scripts/deploy-ps-prod.sh --reset-owner-passkey --owner-email <email>` with `kubectl` access. It removes the lost device's sign-in and signing passkeys and prints a new link; the signing passkey is re-enrolled at the next approval. See [Replace the owner's passkeys](https://docs.mindovermachine.dev/policy-system/operate/access/#replace-the-owners-passkeys). |
 
 ### 6. Invite users
 
@@ -840,8 +840,8 @@ warning in [Create the cluster](https://docs.mindovermachine.dev/policy-system/g
 **Graph mutation log.** Upgrading to a version with the graph mutation log also runs a
 provisioning Job. The Job applies the ordinary `ps_state` migrations. It also creates the
 owner-protected `graph_log` tables in `ps_state`. The Postgres init script cannot do this on an
-existing cluster. The upgrade command must pass `--wait --wait-for-jobs`. See the [Operations Guide: Upgrading to the graph mutation
-log](./operations-guide.md#upgrading-to-the-graph-mutation-log).
+existing cluster. The upgrade command must pass `--wait --wait-for-jobs`. See [Graph mutation
+log](https://docs.mindovermachine.dev/policy-system/operate/upgrade-notes/#graph-mutation-log).
 
 ## Verification status
 
@@ -850,7 +850,7 @@ before you rely on a claim for a real deployment.
 
 - **Evaluator path: see the evaluator pages.** What is verified for each scenario is in the
   [Supported scenarios](https://docs.mindovermachine.dev/policy-system/get-started/evaluate/#supported-scenarios) table. The older evidence
-  record is in the [Operations Guide](./operations-guide.md#evaluator-verification-history).
+  record is in the [verification history](https://docs.mindovermachine.dev/policy-system/development/evaluator-verification/#verification-history).
 - **Production path: verified on `kind`, not on AKS.** The real `deploy-ps-prod.sh` and
   `values-prod.yaml` ran against `kind`. The run used `ingress-nginx` and a stand-in Azure CLI.
   It skipped the cert-manager and Let's Encrypt steps.

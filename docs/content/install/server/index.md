@@ -221,7 +221,7 @@ the images download slowly. Wait until the images are downloaded, then run the i
 
 :::danger[Uninstalling deletes your data]
 `helm uninstall` also removes the storage claims that hold the databases. Make a
-[backup](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/operations-guide.md#backup)
+[backup](../../operate/backup/)
 first.
 :::
 
@@ -275,5 +275,5 @@ Every user's computer must trust the same authority.
   and send each of them the server address and the [setup page](../client/).
 - [Load regulations](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/user-guide.md#load-curated-content).
   A new server is empty and cannot answer questions until you do.
-- Plan [backups](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/operations-guide.md#backup)
+- Plan [backups](../../operate/backup/)
   before you add your own content.

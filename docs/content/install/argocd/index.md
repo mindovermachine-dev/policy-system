@@ -234,7 +234,7 @@ kubectl get pods,jobs,ingress --namespace policy-system
 
 ## Upgrade
 
-Make a [backup](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/operations-guide.md#backup)
+Make a [backup](../../operate/backup/)
 first.
 
 1. Change `targetRevision` in `application.yaml` to the new version, and merge the change.

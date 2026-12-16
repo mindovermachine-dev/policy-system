@@ -140,13 +140,13 @@ the server running as root; set it on the compose service if the reset is not ac
 
 ### Rolling back a FalkorDB image
 
-On a deployed cluster, take a backup before the upgrade (operations guide, Backup). To roll back:
+On a deployed cluster, take a backup before the upgrade ([Back up](https://docs.mindovermachine.dev/policy-system/operate/backup/)). To roll back:
 
 1. Set `falkordb.image.tag` back to the previous tag and `helm upgrade`. The previous image opens
    the volume the newer image wrote; `run_on_kind.sh` (step 6 above) exercises exactly this leg.
 2. If the graph is empty or damaged afterwards, PS Service rebuilds it from the graph mutation log
-   when it starts (operations guide, Graph replay at startup). If PS Postgres is lost as well,
-   restore from the backup taken before the upgrade (operations guide, Restore).
+   when it starts ([What happens at startup](https://docs.mindovermachine.dev/policy-system/operate/graphs/#what-happens-at-startup)). If PS Postgres is lost as well,
+   restore from the backup taken before the upgrade ([Restore](https://docs.mindovermachine.dev/policy-system/operate/restore/)).
 
 `devx-cafe/gh-tt` must be installed as part of the devcontainer setup.
 
@@ -169,7 +169,7 @@ closed until you run `python -m ps_service.graph_gateway.provision` once with ad
 (`PS_STATE_ADMIN_POSTGRES_USER`, `PS_STATE_ADMIN_POSTGRES_PASSWORD`, plus the usual
 `PS_STATE_POSTGRES_*`). The same command first applies the ordinary `ps_state` migrations as the
 application role, so it also works against an empty database. The admin role must be able to
-`SET ROLE` to the application role. See the [Operations Guide](docs/artifacts/operations-guide.md#upgrading-to-the-graph-mutation-log).
+`SET ROLE` to the application role. See the [Graph mutation log](https://docs.mindovermachine.dev/policy-system/operate/upgrade-notes/#graph-mutation-log).
 
 ## Dependency updates
 

@@ -115,4 +115,4 @@ This first request gives the owner the `SystemOwner` role. Nobody else can claim
 - [Load regulations](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/user-guide.md#load-curated-content).
   A new server is empty and cannot answer questions until you do.
 - [See what is reachable from the internet](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/installation-guide.md#what-is-exposed-production).
-- [Plan upgrades, backups and recovery](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/operations-guide.md#production-operations).
+- [Plan upgrades, backups and recovery](../../operate/production/).

@@ -80,8 +80,7 @@ _ROOT_ISSUER = re.compile(r":30443" + r"/application/o/")
 _DEFAULT_HOSTNAME_POINTING_AT_OLD_NAME = re.compile(
     r"DEFAULT_HOSTNAME\s*=\s*[\"']?" + re.escape(_OLD_TEST)
 )
-_GUIDE = REPO_ROOT / "docs" / "artifacts" / "operations-guide.md"
-_MIGRATION_HEADING_PREFIX = "### Moving an existing evaluator from "
+_MIGRATION_PAGE = REPO_ROOT / "docs" / "content" / "operate" / "evaluator-hostname" / "index.md"
 _GUARDED_ROOTS = (*_SCANNED_ROOTS, "deploy")
 _BINARY_SUFFIXES = frozenset({".pyc", ".png", ".gz", ".tgz"})
 
@@ -95,38 +94,16 @@ def _guarded_files() -> list[Path]:
         if path.is_file()
         and not _SKIPPED_PARTS & set(path.parts)
         and path.suffix not in _BINARY_SUFFIXES
+        and path != _MIGRATION_PAGE
     ]
 
 
-def _migration_section_lines() -> tuple[int, int]:
-    """Return the guide's [start, end) line indexes of the single old-name migration section."""
-    lines = _GUIDE.read_text().splitlines()
-    starts = [i for i, line in enumerate(lines) if line.startswith(_MIGRATION_HEADING_PREFIX)]
-    assert len(starts) == 1, "the guide must hold exactly one migration section"
-    end = next(
-        (i for i in range(starts[0] + 1, len(lines)) if re.match(r"#{2,3} ", lines[i])),
-        len(lines),
-    )
-    return starts[0], end
-
-
-def _text_outside_the_migration_section(path: Path) -> str:
-    text = path.read_text(errors="ignore")
-    if path != _GUIDE:
-        return text
-    start, end = _migration_section_lines()
-    lines = text.splitlines()
-    return "\n".join(lines[:start] + lines[end:])
-
-
-def test_the_old_name_and_its_default_hostname_constant_appear_only_in_the_migration_section() -> (
-    None
-):
+def test_the_old_name_and_its_default_hostname_constant_appear_only_on_the_migration_page() -> None:
     offenders = sorted(
         {
             str(path.relative_to(REPO_ROOT))
             for path in _guarded_files()
-            for text in [_text_outside_the_migration_section(path)]
+            for text in [path.read_text(errors="ignore")]
             if _OLD_TEST in text or _DEFAULT_HOSTNAME_POINTING_AT_OLD_NAME.search(text)
         }
     )
@@ -134,12 +111,12 @@ def test_the_old_name_and_its_default_hostname_constant_appear_only_in_the_migra
     assert offenders == []
 
 
-def test_no_root_path_evaluator_issuer_remains_outside_the_migration_section() -> None:
+def test_no_root_path_evaluator_issuer_remains_outside_the_migration_page() -> None:
     offenders = sorted(
         {
             str(path.relative_to(REPO_ROOT))
             for path in _guarded_files()
-            if _ROOT_ISSUER.search(_text_outside_the_migration_section(path))
+            if _ROOT_ISSUER.search(path.read_text(errors="ignore"))
         }
     )
 

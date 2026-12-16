@@ -32,7 +32,7 @@ brew install --cask azure-cli
 ```
 
 Create the Podman machine. 4 CPUs and 8 GB is the
-[tested minimum](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/operations-guide.md#measuring-the-ingress-controller-footprint-evaluator).
+[tested minimum](../../../development/evaluator-verification/#measure-the-ingress-controller).
 
 ```bash
 podman machine init --cpus 4 --memory 8192
@@ -118,7 +118,7 @@ See [what the evaluator exposes](../../../reference/evaluator-security/).
 ## 4. Create the cluster
 
 If you already have an evaluator, do not create a new cluster.
-[Upgrade the existing evaluator](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/operations-guide.md#upgrading-an-existing-evaluator)
+[Upgrade the existing evaluator](../../../operate/evaluator/#update-to-the-latest-version)
 instead.
 
 Tell kind to use Podman. Skip this if you use Docker.
@@ -130,15 +130,15 @@ export KIND_EXPERIMENTAL_PROVIDER=podman
 :::danger[Deleting an older cluster destroys its data]
 Delete an existing `policy-system` cluster only if it was created without port `30443`, or if you do not
 need its data. This destroys the graph and both Postgres databases in that cluster. To keep the data,
-first [take a backup](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/operations-guide.md#take-a-backup)
-and [keep its three credential Secrets](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/operations-guide.md#before-you-start).
+first [take a backup](../../../operate/backup/#back-up-ps-postgres)
+and [keep its three credential Secrets](../../../operate/restore/#keep-the-ps-postgres-passwords).
 
 ```bash
 kind delete cluster --name policy-system
 ```
 
 Then do the exposure check in step 3 again, and continue from there. Afterwards,
-[restore the PS Postgres backup](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/operations-guide.md#restore)
+[restore the PS Postgres backup](../../../operate/restore/)
 or [load the content again](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/user-guide.md#load-curated-content).
 :::
 

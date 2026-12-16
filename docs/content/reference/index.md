@@ -3,6 +3,8 @@ title: Reference
 description: Commands, configuration and schemas.
 ---
 
+- [Status and metrics](./status-and-metrics/): the status endpoint, the probes and the Prometheus metrics.
+- [Service limits and timeouts](./service-limits/): timeouts, request limits and approval addresses.
 - [Evaluator security](./evaluator-security/): what the evaluator exposes and the risks that remain.
 - [Evaluator deploy script](./evaluator-script/): what `scripts/deploy-ps-eval.sh` does, in order.
 
