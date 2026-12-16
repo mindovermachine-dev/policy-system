@@ -356,7 +356,7 @@ Things to know:
     reachable by its direct URL. On an install upgraded from an earlier revision, a reputation
     Deny binding left on that flow is not removed and has no effect on login through `ps-login`.
   - The chart's blueprint is applied to the pinned Authentik image in CI by the
-    `authentik-blueprint` workflow, a job that runs in parallel with the trunk-worthy wave and that
+    `authentik-blueprint` workflow, a job that runs in parallel with the other checks of the ready flow and that
     the ready flow's merge to trunk waits for. The check runs only when a path listed in `scripts/authentik-blueprint-triggers.txt` changed; otherwise it logs
     `authentik-blueprint: skipped` and exits 0, and a skipped run shows as a passed status, not
     as skipped. Set `AUTHENTIK_BLUEPRINT_FORCE=1` to run it regardless. The

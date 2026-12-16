@@ -31,7 +31,33 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          verify: gh insitu run trunk-worthy test audit
+          verify: gh insitu run trunk-worthy types audit
+
+  # The default pytest suite in four parts, next to `build` instead of after it. All must pass
+  # before the merge. No part stops another, so one run shows every failure.
+  pytest:
+    name: Tests (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      statuses: write
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [eval-script, deploy, service, rest]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set up the runner and run the tests
+        uses: ./.github/actions/prep-runner
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          verify: gh insitu run test-${{ matrix.part }}
 
   lint-commit-header:
     name: Lint the ready HEAD commit header
@@ -55,7 +81,7 @@ jobs:
   merge-to-trunk:
     name: Merge to trunk
     runs-on: ubuntu-latest
-    needs: [build, lint-commit-header, authentik-blueprint]
+    needs: [build, pytest, lint-commit-header, authentik-blueprint]
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     permissions:

@@ -291,6 +291,16 @@ def test_trigger_list_names_the_gate_itself() -> None:
     assert TRIGGER_FILE in entries
 
 
+def test_an_edit_to_the_shared_check_inventory_does_not_run_the_check(tmp_path: Path) -> None:
+    repo = _repo_with_origin_main(tmp_path)
+    _commit(repo, ".insitu.yml", "inventory: []\n")
+
+    outcome = _gate(repo, tmp_path)
+
+    assert outcome.returncode == 0
+    assert outcome.check_invocations == []
+
+
 def _workflow_checkout_step(job: str) -> dict[str, Any]:
     workflow = cast(
         "dict[str, Any]",
@@ -335,10 +345,14 @@ def test_reusable_workflow_runs_the_gate_unforced_with_full_history() -> None:
     assert "FORCE" not in str(gate[0]) + str(job.get("env"))
 
 
-def test_wrapup_and_ready_call_the_blueprint_workflow_and_ready_merge_waits_for_it() -> None:
-    for name in ("on_dev.yml", "on_ready.yml"):
-        job = _workflow(name)["jobs"]["authentik-blueprint"]
-        assert job["uses"] == "./.github/workflows/authentik-blueprint.yml", name
+def test_ready_calls_the_blueprint_workflow_and_its_merge_waits_for_it() -> None:
+    jobs = _workflow("on_ready.yml")["jobs"]
 
-    merge = _workflow("on_ready.yml")["jobs"]["merge-to-trunk"]
-    assert "authentik-blueprint" in merge["needs"]
+    assert jobs["authentik-blueprint"]["uses"] == "./.github/workflows/authentik-blueprint.yml"
+    assert "authentik-blueprint" in jobs["merge-to-trunk"]["needs"]
+
+
+def test_wrapup_leaves_the_slow_blueprint_check_to_ready() -> None:
+    called = [job.get("uses") for job in _workflow("on_dev.yml")["jobs"].values()]
+
+    assert "./.github/workflows/authentik-blueprint.yml" not in called

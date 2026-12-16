@@ -7,19 +7,27 @@ on:
       - "[0-9]*" # Isue branches
       - "copilot/*" # Copilot running in Agentic mode pushes branches with this prefix as default
 
+# One queue per branch, so a push never waits for another issue. A new push replaces the run of the
+# older commit on the same branch.
 concurrency:
-  group: "wrapup"
-  cancel-in-progress: false
+  group: wrapup-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  trunk-worthy:
-    name: Check trunk worthyness
+  # Early feedback: the quick checks and the tests of the changed areas, side by side. on_ready.yml
+  # runs every check before the merge, and is the only one that runs the slow Authentik blueprint check.
+  checks:
+    name: Check ${{ matrix.part }}
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     permissions:
       contents: read
       statuses: write
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [trunk-worthy, test-changed]
 
     steps:
       - name: Checkout
@@ -43,10 +51,4 @@ jobs:
         if: github.event_name == 'workflow_dispatch' || steps.divergence.outputs.has_commits == 'true'
         uses: ./.github/actions/prep-runner
         with:
-          verify: gh insitu run trunk-worthy
-
-  authentik-blueprint:
-    name: Authentik blueprint
-    permissions:
-      contents: read
-    uses: ./.github/workflows/authentik-blueprint.yml
+          verify: gh insitu run ${{ matrix.part }}

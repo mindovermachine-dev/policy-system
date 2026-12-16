@@ -24,8 +24,10 @@ MCP + REST interfaces) and **FalkorDB** (graph database). Clients: `ps-cli`, the
 - Dependencies: `pip-audit` against the resolved `uv.lock`.
 - Tests: `pytest` (`uv run pytest -m "not integration and not llm_live and not cellar_live and not falkordb_live and not container_image and not authentik_blueprint"` for the default fast suite).
 - `trunk-worthy` runs in the git commit hook (`.githooks/pre-commit`); `on_dev.yml` runs
-  `gh insitu run trunk-worthy` on issue branches and `on_ready.yml` runs the full
-  `gh insitu run trunk-worthy test audit` on `ready/*` before merging.
+  `trunk-worthy` and `test-changed` (the tests of the changed areas) on issue branches.
+  `on_ready.yml` runs every check, the same ones as `gh insitu run trunk-worthy test audit`, on
+  parallel runners before merging. While you work, run only the tests for what you change; do not
+  repeat the whole suite locally.
 - After AI-driven edits, run `gh insitu run fix-all` — required because AI edits
   bypass editor format-on-save.
 

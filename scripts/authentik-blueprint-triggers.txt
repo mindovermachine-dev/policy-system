@@ -7,7 +7,6 @@ scripts/verify-authentik-blueprint.sh
 scripts/lib/authentik-owner.sh
 scripts/check-authentik-blueprint.sh
 scripts/authentik-blueprint-triggers.txt
-.insitu.yml
 .github/workflows/authentik-blueprint.yml
 .github/workflows/authentik-blueprint-weekly.yml
 ps-service/tests/scripts/test_authentik_blueprint*.py

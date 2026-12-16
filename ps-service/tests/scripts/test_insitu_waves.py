@@ -1,4 +1,4 @@
-"""Tests that `.insitu.yml` is the single definition of every check and runs them in three waves.
+"""Tests that `.insitu.yml` is the single definition of every check and that CI runs all of them.
 
 The inventory, the wave lists, the tool configuration files and the CI workflows are read from
 disk, so a drift in any of them fails here without running the tools themselves.
@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+import shlex
 import tomllib
 from pathlib import Path
 from typing import Any, cast
@@ -44,7 +45,16 @@ TRUNK_WORTHY_CHECKS = [
 ]
 TEST_CHECKS = ["pytest", "basedpyright"]
 AUDIT_CHECKS = ["pip-audit", "action-refs"]
-SLOW_CHECKS = {"pytest", "basedpyright", "pip-audit", "action-refs"}
+PYTEST_PARTS = ["pytest-eval-script", "pytest-deploy", "pytest-service", "pytest-rest"]
+CHANGED_TESTS_CHECK = "pytest-changed"
+SLOW_CHECKS = {
+    "pytest",
+    *PYTEST_PARTS,
+    CHANGED_TESTS_CHECK,
+    "basedpyright",
+    "pip-audit",
+    "action-refs",
+}
 GUARDRAIL_CHECKS = [
     "unused-symbols",
     "import-layering",
@@ -55,9 +65,20 @@ GUARDRAIL_CHECKS = [
     "mock-boundary-guardrail",
     "verify-domain-schema-freshness",
 ]
-CI_VERIFY = "gh insitu run trunk-worthy test audit"
-CI_DEV_VERIFY = "gh insitu run trunk-worthy"
-CI_VERIFY_BY_WORKFLOW = {"on_dev.yml": CI_DEV_VERIFY, "on_ready.yml": CI_VERIFY}
+INSITU_RUN = "gh insitu run "
+PREP_RUNNER = "./.github/actions/prep-runner"
+PYTEST_COMMAND = "uv run pytest -q"
+IGNORE_FLAG = "--ignore="
+CI_WAVES_BY_WORKFLOW = {
+    "on_dev.yml": [["trunk-worthy"], ["test-changed"]],
+    "on_ready.yml": [
+        ["trunk-worthy", "types", "audit"],
+        ["test-eval-script"],
+        ["test-deploy"],
+        ["test-service"],
+        ["test-rest"],
+    ],
+}
 LEGACY_RUNNER = "pre" + "-commit"
 SELECTION_FLAGS = ("--changed" + "-since", "--all-files", "PYTHONPATH")
 
@@ -107,6 +128,12 @@ def test_waves_trunk_worthy_test_audit_follow_each_other_in_that_order() -> None
         ("trunk-worthy", TRUNK_WORTHY_CHECKS),
         ("test", TEST_CHECKS),
         ("audit", AUDIT_CHECKS),
+        ("types", ["basedpyright"]),
+        ("test-eval-script", ["pytest-eval-script"]),
+        ("test-deploy", ["pytest-deploy"]),
+        ("test-service", ["pytest-service"]),
+        ("test-rest", ["pytest-rest"]),
+        ("test-changed", [CHANGED_TESTS_CHECK]),
     ],
 )
 def test_wave_lists_exactly_its_checks(wave_id: str, expected: list[str]) -> None:
@@ -116,7 +143,7 @@ def test_wave_lists_exactly_its_checks(wave_id: str, expected: list[str]) -> Non
 def test_every_wave_check_is_declared_in_the_inventory() -> None:
     declared = {c["id"] for c in _yaml(INSITU_PATH)["inventory"] if "id" in c}
 
-    for wave_id in ("trunk-worthy", "test", "audit"):
+    for wave_id in _wave_ids():
         assert set(_wave_checks(wave_id)) <= declared
 
 
@@ -180,34 +207,107 @@ def test_guardrail_checks_run_in_trunk_worthy_and_never_in_fix_all(check_id: str
     assert check_id not in _wave_checks("fix-all")
 
 
-def test_on_dev_workflow_verifies_with_the_short_wave_only() -> None:
-    text = (WORKFLOWS_DIR / "on_dev.yml").read_text(encoding="utf-8")
-
-    assert f"verify: {CI_DEV_VERIFY}\n" in text
-    assert "test audit" not in text
-
-
-def test_on_ready_workflow_verifies_with_all_three_waves() -> None:
-    text = (WORKFLOWS_DIR / "on_ready.yml").read_text(encoding="utf-8")
-
-    assert f"verify: {CI_VERIFY}" in text
-    assert f"verify: {CI_DEV_VERIFY}\n" not in text
-
-
-@pytest.mark.parametrize(("workflow", "verify"), CI_VERIFY_BY_WORKFLOW.items())
-def test_ci_workflow_job_can_post_commit_statuses(workflow: str, verify: str) -> None:
-    document = _yaml(WORKFLOWS_DIR / workflow)
-    jobs = [
+def _prep_runner_jobs(workflow: str) -> list[dict[str, Any]]:
+    """Every job of `workflow` that prepares the runner with the composite action."""
+    return [
         job
-        for job in document["jobs"].values()
-        if any(step.get("uses") == "./.github/actions/prep-runner" for step in job.get("steps", []))
+        for job in _yaml(WORKFLOWS_DIR / workflow)["jobs"].values()
+        if any(step.get("uses") == PREP_RUNNER for step in job.get("steps", []))
     ]
 
-    assert len(jobs) == 1
-    job = jobs[0]
-    assert f"verify: {verify}" in (WORKFLOWS_DIR / workflow).read_text(encoding="utf-8")
-    assert job["permissions"]["statuses"] == "write"
-    assert "GH_TOKEN" in yaml.safe_dump(job)
+
+def _verified_waves(job: dict[str, Any]) -> list[list[str]]:
+    """The waves the job's `verify` input names, once per value of its `part` matrix."""
+    [step] = [step for step in job["steps"] if step.get("uses") == PREP_RUNNER]
+    verify = str(step["with"]["verify"])
+    assert verify.startswith(INSITU_RUN)
+    parts = job.get("strategy", {}).get("matrix", {}).get("part", [""])
+    return [
+        verify.removeprefix(INSITU_RUN).replace("${{ matrix.part }}", part).split()
+        for part in parts
+    ]
+
+
+@pytest.mark.parametrize(("workflow", "expected"), CI_WAVES_BY_WORKFLOW.items())
+def test_ci_workflow_runs_exactly_its_waves(workflow: str, expected: list[list[str]]) -> None:
+    waves = [waves for job in _prep_runner_jobs(workflow) for waves in _verified_waves(job)]
+
+    assert sorted(waves) == sorted(expected)
+
+
+def test_ready_runs_every_check_of_the_full_local_gate() -> None:
+    """The four parts stand in for `pytest`; every other check runs under its own id."""
+    ready = {
+        check
+        for waves in CI_WAVES_BY_WORKFLOW["on_ready.yml"]
+        for wave_id in waves
+        for check in _wave_checks(wave_id)
+    }
+    local = {
+        check for wave_id in ("trunk-worthy", "test", "audit") for check in _wave_checks(wave_id)
+    }
+
+    assert ready == (local - {"pytest"}) | set(PYTEST_PARTS)
+
+
+def _part_paths(check_id: str) -> tuple[list[Path], list[Path]]:
+    """The paths the check passes to pytest and the paths it ignores; it may pass nothing else."""
+    prefix = shlex.split(PYTEST_COMMAND)
+    command = shlex.split(_command(check_id))
+    assert command[: len(prefix)] == prefix
+    args = command[len(prefix) :]
+    run = [REPO_ROOT / arg for arg in args if not arg.startswith(IGNORE_FLAG)]
+    ignored = [REPO_ROOT / arg.removeprefix(IGNORE_FLAG) for arg in args if IGNORE_FLAG in arg]
+    for path in (*run, *ignored):
+        assert path.exists(), f"{check_id} names {path}, which does not exist"
+    return run, ignored
+
+
+def test_every_test_file_is_in_exactly_one_pytest_part() -> None:
+    testpaths = [
+        REPO_ROOT / path for path in _pyproject()["tool"]["pytest"]["ini_options"]["testpaths"]
+    ]
+    files = [file for root in testpaths for file in root.rglob("test_*.py")]
+    parts = {check_id: _part_paths(check_id) for check_id in PYTEST_PARTS}
+
+    assert files
+    for file in files:
+        owners = [
+            check_id
+            for check_id, (run, ignored) in parts.items()
+            if any(file.is_relative_to(path) for path in run or testpaths)
+            and not any(file.is_relative_to(path) for path in ignored)
+        ]
+        assert len(owners) == 1, f"{file.relative_to(REPO_ROOT)} is in {owners}"
+
+
+def test_pytest_rest_names_no_path_to_run_so_new_test_directories_are_covered() -> None:
+    run, ignored = _part_paths("pytest-rest")
+
+    assert not run
+    assert ignored
+
+
+def test_a_failing_pytest_part_does_not_cancel_the_others() -> None:
+    job = _yaml(WORKFLOWS_DIR / "on_ready.yml")["jobs"]["pytest"]
+
+    assert job["strategy"]["fail-fast"] is False
+
+
+def test_issue_branches_do_not_queue_behind_each_other() -> None:
+    concurrency = _yaml(WORKFLOWS_DIR / "on_dev.yml")["concurrency"]
+
+    assert concurrency == {"group": "wrapup-${{ github.ref }}", "cancel-in-progress": True}
+
+
+@pytest.mark.parametrize("workflow", CI_WAVES_BY_WORKFLOW)
+def test_ci_workflow_jobs_can_post_commit_statuses(workflow: str) -> None:
+    jobs = _prep_runner_jobs(workflow)
+
+    assert jobs
+    for job in jobs:
+        assert job["permissions"]["statuses"] == "write"
+        assert "GH_TOKEN" in yaml.safe_dump(job)
 
 
 def test_prep_runner_action_runs_the_verify_input() -> None:

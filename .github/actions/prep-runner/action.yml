@@ -14,7 +14,7 @@ runs:
       run: |
         gh extension install devx-cafe/gh-insitu
 
-    - name: Verify environment
+    - name: Mark checks as pending
       if: ${{ inputs.verify }}
       shell: bash
       run: |
@@ -74,7 +74,7 @@ runs:
       run: |
         gh insitu run prep-runner prep-runner-deps
 
-    - name: Verify environment
+    - name: Run the checks
       if: ${{ inputs.verify }}
       shell: bash
       run: ${{ inputs.verify }}
