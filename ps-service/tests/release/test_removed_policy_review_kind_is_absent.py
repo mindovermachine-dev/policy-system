@@ -3,7 +3,7 @@
 Company Merge reviews only the node kinds that have a `ReviewableKind` spec (today Capability).
 Reads the real files off disk; no fakes. Governance Policy nodes, `GOVERNED_BY`/`OWNS` edges and
 the Policy rule of a Capability merge stay: they are not review kinds, so only the review-kind
-spellings are gated. Dated findings reports under `docs/audits/` are snapshots and are not scanned.
+spellings are gated.
 """
 
 from __future__ import annotations

@@ -1,9 +1,8 @@
 """Documentation lint for the role gate and the audit rows it added.
 
 A whole-tree docs lint, a deliberate exception to the one-to-one `tests/` to `src/` mirror: it
-reads source, tests, the container architecture, the audit reports, the user guide and the skill
-files. It pins that superseded statements are gone and that the new actions, the gate and the
-audit-report rows are documented.
+reads source, tests, the container architecture, the user guide and the skill files. It pins that
+superseded statements are gone and that the new actions and the gate are documented.
 """
 
 from __future__ import annotations
@@ -28,8 +27,6 @@ if TYPE_CHECKING:
 _REPO = Path(__file__).resolve().parents[3]
 _SRC = _REPO / "ps-service" / "src" / "ps_service"
 _TESTS = _REPO / "ps-service" / "tests"
-_LOGGING_AUDIT = _REPO / "docs" / "audits" / "logging-audit.md"
-_DOCUMENTATION_AUDIT = _REPO / "docs" / "audits" / "documentation-audit.md"
 _USER_GUIDE = _REPO / "docs" / "artifacts" / "user-guide.md"
 _NEW_ACTIONS = ("access.gate", "passkey.enroll", "query.cypher")
 
@@ -159,50 +156,6 @@ def test_architecture_authorization_names_the_pure_check_and_the_request_gate() 
     assert "EnforceRoleGate" in section
     assert "`check_role`" in section
     assert "`enforce_role_gate`" in section
-
-
-def test_logging_audit_marks_log_12_fixed_for_these_gaps_and_open_for_the_rest() -> None:
-    (row,) = [line for line in _text(_LOGGING_AUDIT).splitlines() if line.startswith("| LOG-12 ")]
-
-    assert "fixed in this change" in row
-    for covered in ("role-gate denials", "passkey enrolment", "`cypher`"):
-        assert covered in row, covered
-    assert "still open" in row
-    for remaining in ("failed authentication", "passkey rejections", "retention"):
-        assert remaining in row, remaining
-
-
-def test_logging_audit_enforcement_rows_split_the_covered_actions_from_the_rest() -> None:
-    rows = [
-        line
-        for line in _text(_LOGGING_AUDIT).splitlines()
-        if line.startswith("| Audit records for")
-    ]
-    covered = [row for row in rows if "| enforced |" in row]
-    remaining = [row for row in rows if "| review-only |" in row]
-
-    assert len(covered) == 1
-    for name in ("role-gate denials", "passkey enrolment", "`cypher`"):
-        assert name in covered[0], name
-    assert "gate-declaration" in covered[0]
-    assert len(remaining) == 1
-
-
-def test_logging_audit_canary_section_counts_the_tests_in_the_canary_file() -> None:
-    words = {6: "six", 7: "seven", 8: "eight", 9: "nine", 10: "ten", 11: "eleven", 12: "twelve"}
-    canary = _TESTS / "logging" / "test_log_leakage_canary.py"
-    count = len(re.findall(r"^def test_", _text(canary), flags=re.MULTILINE))
-
-    assert f"holds {words[count]} tests" in _text(_LOGGING_AUDIT)
-
-
-def test_documentation_audit_describes_the_current_authorization_mechanism() -> None:
-    text = _text(_DOCUMENTATION_AUDIT)
-    line = next(ln for ln in text.splitlines() if ln.startswith("- MCP authorization:"))
-
-    assert _REMOVED_NAMES.search(line) is None
-    assert "check_role" in line
-    assert "tool_gates.py" in line
 
 
 def test_user_guide_lists_the_new_audit_rows_and_what_is_not_recorded() -> None:

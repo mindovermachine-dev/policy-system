@@ -36,8 +36,6 @@ _RESULT_KEY = re.compile(r"""["']merged["']\s*:\s*(True|true)""")
 _RESULT_STATE = re.compile(
     r"""state\s*(=|==|===|!==)\s*["']merged["']|Literal\["merged"|\.get\(["']merged["']\)"""
 )
-# Dated findings report listing the label and edge set as derived then; it is not maintained.
-_DATED_REPORT = _REPO / "docs" / "audits" / "data-persistence-audit.md"
 
 
 def _scanned_lines() -> list[tuple[Path, int, str]]:
@@ -54,10 +52,10 @@ def _scanned_lines() -> list[tuple[Path, int, str]]:
     return lines
 
 
-def _offending(line: str, path: Path) -> bool:
+def _offending(line: str) -> bool:
     if _REMOVED_SYMBOLS.search(line):
         return True
-    if path == _DATED_REPORT or not _STATUS_VALUE.search(line):
+    if not _STATUS_VALUE.search(line):
         return False
     return not (_RESULT_KEY.search(line) or _RESULT_STATE.search(line))
 
@@ -66,7 +64,7 @@ def test_no_removed_symbol_or_status_value_remains() -> None:
     offending = [
         f"{path.relative_to(_REPO)}:{number}: {line.strip()[:120]}"
         for path, number, line in _scanned_lines()
-        if _offending(line, path)
+        if _offending(line)
     ]
 
     assert offending == []
@@ -77,11 +75,9 @@ def test_the_scan_reads_the_scanned_trees() -> None:
 
 
 def test_the_gate_flags_a_removed_symbol_and_a_merged_status_value() -> None:
-    sample = Path("sample.py")
-
-    assert _offending("x = read_merge_redirects(graph)", sample)
-    assert _offending("WHERE coalesce(c.status, 'active') <> 'merged'", sample)
-    assert not _offending('return {"survivor_id": a, "merged": True}', sample)
-    assert not _offending('state="merged", winner_id=survivor', sample)
-    assert not _offending('return merge.state !== "merged";', sample)
-    assert not _offending('if outcome.get("merged") is True:', sample)
+    assert _offending("x = read_merge_redirects(graph)")
+    assert _offending("WHERE coalesce(c.status, 'active') <> 'merged'")
+    assert not _offending('return {"survivor_id": a, "merged": True}')
+    assert not _offending('state="merged", winner_id=survivor')
+    assert not _offending('return merge.state !== "merged";')
+    assert not _offending('if outcome.get("merged") is True:')

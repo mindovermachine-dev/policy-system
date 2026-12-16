@@ -24,7 +24,7 @@ _ROW = re.compile(
     r"^\|\s*`falkordb\.image\.repository`\s*/\s*`falkordb\.image\.tag`\s*\|"
     r"\s*`[^`]*`\s*/\s*`(?P<tag>[^`]*)`"
 )
-_EXCLUDED_PREFIXES = ("docs/audits/", "spikes/")
+_EXCLUDED_PREFIXES = ("spikes/",)
 _MUST_BE_SCANNED = (
     ".devcontainer/docker-compose.yml",
     "docs/content/reference/helm-values/index.md",
@@ -135,11 +135,11 @@ def test_values_reference_row_with_chart_tag_is_clean() -> None:
 
 
 def test_deleted_and_excluded_files_are_skipped(tmp_path: Path) -> None:
-    (tmp_path / "docs" / "audits").mkdir(parents=True)
-    (tmp_path / "docs" / "audits" / "old.md").write_text(f"{_IMAGE}:" + "latest")
+    (tmp_path / "spikes").mkdir()
+    (tmp_path / "spikes" / "old.md").write_text(f"{_IMAGE}:" + "latest")
     (tmp_path / "kept.md").write_text("plain")
 
-    files = read_tracked_text(["gone.md", "docs/audits/old.md", "kept.md"], tmp_path)
+    files = read_tracked_text(["gone.md", "spikes/old.md", "kept.md"], tmp_path)
 
     assert files == {"kept.md": "plain"}
 

@@ -379,7 +379,10 @@ class EvalFixture:
         shim = (FAKES_DIR / "argv_shim").read_text(encoding="utf-8")
         for tool in sorted(self.bin_dir.iterdir()):
             if tool.is_symlink():
-                real = tool.resolve()
+                # The system's own tool first: a wrapper found on the developer's PATH may run the
+                # next tool of that name on PATH, which here is this shim, and so never end.
+                system_tool = shutil.which(tool.name, path=os.pathsep.join(["/usr/bin", "/bin"]))
+                real = Path(system_tool) if system_tool else tool.resolve()
                 tool.unlink()
             else:
                 real = real_dir / tool.name
