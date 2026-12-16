@@ -135,7 +135,7 @@ readonly AUTHENTIK_SCOPES="openid profile email offline_access"
 readonly PS_CLI_CONTEXT="eval"
 readonly SITE_SERVER_PAGE="https://docs.mindovermachine.dev/policy-system/get-started/evaluate/server/"
 readonly SITE_SECURITY_PAGE="https://docs.mindovermachine.dev/policy-system/reference/evaluator-security/"
-readonly OPERATIONS_GUIDE="docs/artifacts/operations-guide.md"
+readonly SITE_HOSTNAME_PAGE="https://docs.mindovermachine.dev/policy-system/operate/evaluator-hostname/"
 
 # Process-wide state, plain assignment only (never inside $(...), so writes reach the caller).
 # OWNER_EMAIL, SKIP_OWNER_PROMPT, AUTHENTIK_API_BASE, AUTHENTIK_LINK_BASE and AUTHENTIK_CURL_ARGS
@@ -648,7 +648,7 @@ print_role_reset() {
   printf '  kubectl exec "$POD" -- env PGPASSWORD="$STATE_PW" psql -h 127.0.0.1 -U ps_state -d ps_state \\\n'
   printf '    -c "DELETE FROM access_role_assignments;"\n'
   printf 'Do not open the enrolment link before running this command.\n'
-  printf 'Details: %s#moving-an-existing-evaluator-off-a-local-hostname\n\n' "$OPERATIONS_GUIDE"
+  printf 'Details: %s\n\n' "$SITE_HOSTNAME_PAGE"
 }
 
 # print_migration_intro <kind> <host> <issuer>: what changes, naming the recorded and the new

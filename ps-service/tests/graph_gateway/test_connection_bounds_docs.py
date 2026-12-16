@@ -11,9 +11,10 @@ from pathlib import Path
 import pytest
 
 _REPO = Path(__file__).resolve().parents[3]
-_OPS = _REPO / "docs" / "artifacts" / "operations-guide.md"
+_LIMITS = _REPO / "docs" / "content" / "reference" / "service-limits" / "index.md"
+_TROUBLESHOOTING = _REPO / "docs" / "content" / "operate" / "troubleshooting" / "index.md"
 _CA = _REPO / "docs" / "architecture" / "ps-service-container-architecture.md"
-_OPS_SECTION = "### Dependency connection and socket timeouts"
+_OPS_SECTION = "## Dependency timeouts"
 
 _DEFAULTS = {
     "PS_FALKORDB_CONNECT_TIMEOUT_SECONDS": "5",
@@ -81,7 +82,7 @@ def test_the_query_engine_paragraph_points_at_the_socket_timeout() -> None:
 
 
 def test_the_operations_guide_section_names_every_variable_and_default() -> None:
-    section = _section(_read(_OPS), _OPS_SECTION)
+    section = _section(_read(_LIMITS), _OPS_SECTION)
 
     for variable, default in _DEFAULTS.items():
         rows = _rows(section, variable)
@@ -90,7 +91,7 @@ def test_the_operations_guide_section_names_every_variable_and_default() -> None
 
 
 def test_the_operations_guide_section_explains_the_symptoms() -> None:
-    section = _section(_read(_OPS), _OPS_SECTION)
+    section = _section(_read(_LIMITS), _OPS_SECTION)
 
     for needle in (
         "unhealthy_dependencies",
@@ -106,8 +107,8 @@ def test_the_operations_guide_section_explains_the_symptoms() -> None:
         assert needle in section, needle
 
 
-def test_the_troubleshooting_table_has_the_connection_bound_rows() -> None:
-    table = _section(_read(_OPS), "## Troubleshooting / FAQ")
+def test_the_troubleshooting_page_names_the_connection_bounds() -> None:
+    page = _read(_TROUBLESHOOTING)
 
     for needle in (
         "PS_FALKORDB_SOCKET_TIMEOUT_SECONDS",
@@ -115,10 +116,10 @@ def test_the_troubleshooting_table_has_the_connection_bound_rows() -> None:
         "PS_STATE_POSTGRES_CONNECT_TIMEOUT_SECONDS",
         "PS_PASSKEYSIGNING_POSTGRES_CONNECT_TIMEOUT_SECONDS",
     ):
-        assert any(line.startswith("|") and needle in line for line in table.splitlines()), needle
+        assert needle in page, needle
 
 
 def test_the_operations_guide_says_the_chart_does_not_expose_the_variables() -> None:
-    section = _section(_read(_OPS), _OPS_SECTION)
+    section = _section(_read(_LIMITS), _OPS_SECTION)
 
-    assert "does not expose" in section
+    assert "The Helm chart does not expose them" in section

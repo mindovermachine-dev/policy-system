@@ -36,7 +36,8 @@
 #         `--wait --wait-for-jobs`. It does nothing when the release already has the three values
 #         set and the Secrets exist. The copies live in the same cluster as the originals, which
 #         is enough for a kind cluster; on a real cluster keep operator-managed copies outside it
-#         (operations guide, Restore). The passwords do not change, so earlier backups stay valid.
+#         (https://docs.mindovermachine.dev/policy-system/operate/restore/). The passwords do not
+#         change, so earlier backups stay valid.
 # restore Replaces the PS Postgres data directory with a backup artifact and empties FalkorDB, then
 #         brings the release back up in this order: stop ps-service, FalkorDB and PS Postgres;
 #         extract the artifact into `pgdata` and empty the FalkorDB volume from one helper pod;

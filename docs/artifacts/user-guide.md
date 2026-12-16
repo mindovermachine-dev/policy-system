@@ -38,7 +38,7 @@ With `ps-cli`, you ingest internal policies and administer an instance.
 - To deploy a new instance, see [Try Policy System](https://docs.mindovermachine.dev/policy-system/get-started/evaluate/) (evaluator)
   or, for production, the [Installation Guide](./installation-guide.md).
 - To upgrade, rotate credentials, back up, or tear down an instance, see the
-  [Operations Guide](./operations-guide.md).
+  [Operate](https://docs.mindovermachine.dev/policy-system/operate/) pages.
 
 | I want to... | Use |
 | --- | --- |
@@ -300,8 +300,7 @@ row. Treat a break as a security finding and tell your operator.
 The check is tamper-evident, not tamper-proof. It does not detect a database
 superuser who rewrites the whole chain and its head consistently. For the side of the
 operator, see the
-[Audit log integrity](./operations-guide.md#audit-log-integrity) section of the
-Operations Guide. If the skill does not engage on its own, ask for it by name:
+[Check the audit log](https://docs.mindovermachine.dev/policy-system/operate/audit-log/) page. If the skill does not engage on its own, ask for it by name:
 _"Use the ps-verify-audit-log skill."_
 
 ### Clean up duplicate graph nodes
@@ -777,9 +776,10 @@ again. A plain `Could not reach` message means that the host is not reachable. I
 a certificate problem. On Linux, `SSL_CERT_FILE` or `SSL_CERT_DIR` also work. On macOS
 and Windows, `ps-cli` ignores them.
 
-If this does not help, check the health of PS Service. See the [Operations
-Guide: Troubleshooting / FAQ](./operations-guide.md#troubleshooting--faq) for
-`/status` and the readiness probe.
+If this does not help, check the health of PS Service. See
+[Troubleshooting](https://docs.mindovermachine.dev/policy-system/operate/troubleshooting/), and
+[Status and metrics](https://docs.mindovermachine.dev/policy-system/reference/status-and-metrics/) for `/status` and the readiness
+probe.
 
 Note that `ready: ready` does not mean that the LLM Interface or Cellar/ELI are
 healthy. Readiness depends only on FalkorDB, PS state Postgres and the startup graph

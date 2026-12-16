@@ -117,7 +117,8 @@ def test_the_solution_architecture_lists_the_metrics_component_with_the_same_dom
 
 
 def test_the_operations_guide_links_status_and_metrics() -> None:
-    guide = (DOCS / "artifacts" / "operations-guide.md").read_text(encoding="utf-8")
-    status = guide[guide.index("### What `/status` reveals") : guide.index("### Metrics")]
+    page = DOCS / "content" / "reference" / "status-and-metrics" / "index.md"
+    guide = page.read_text(encoding="utf-8")
+    status = guide[guide.index("### What `/status` reveals") : guide.index("## Metrics")]
 
     assert "[Metrics](#metrics)" in status

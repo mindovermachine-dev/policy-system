@@ -155,7 +155,7 @@ Use the grant-access-role tool to grant ComplianceOfficer to <owner address>.
 ```
 
 If that does not work,
-[grant the role from the command line](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/operations-guide.md#granting-an-access-role-from-the-command-line).
+[grant the role from the command line](../../../operate/access/#grant-a-role-from-the-command-line).
 
 Then the owner [loads regulations](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/user-guide.md#load-curated-content)
 and can [ask your first question](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/user-guide.md#ask-a-question).
@@ -167,14 +167,14 @@ and can [ask your first question](https://github.com/mindovermachine-dev/policy-
 | The browser shows a certificate warning | This computer does not trust `ca.pem`. Do [step 2](#2-trust-the-certificate-authority). |
 | `ps.test` does not resolve | The hosts line is missing, or another line maps `ps.test` to a different address. Fix the hosts file. The deploy script reports a conflicting line but never edits it. |
 | `ps.test` worked before but no longer connects | The server's address changed. Put the new address in the hosts line. |
-| The owner's link no longer works | It expired or was used. [Get a new link](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/operations-guide.md#owner-recovery-certificate-renewal-and-re-running-the-script). |
-| The owner's only passkey device is lost or stolen | On the server, run `scripts/deploy-ps-eval.sh --reset-owner-passkey --owner-email <email>` and open the new link. The signing passkey is re-enrolled at the next approval. See [Resetting the owner's passkeys](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/operations-guide.md#resetting-the-owners-passkeys-after-a-lost-or-stolen-device). |
+| The owner's link no longer works | It expired or was used. [Get a new link](../../../operate/evaluator/#run-the-deploy-script-again). |
+| The owner's only passkey device is lost or stolen | On the server, run `scripts/deploy-ps-eval.sh --reset-owner-passkey --owner-email <email>` and open the new link. The signing passkey is re-enrolled at the next approval. See [Replace the owner's passkeys](../../../operate/access/#replace-the-owners-passkeys). |
 
 For problems with Claude or the plugin, see
 [Set up your computer](../../../install/client/#if-something-goes-wrong).
 
 ## Keep it running
 
-- [Update to the latest version](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/operations-guide.md#updating-to-the-latest-version)
-- [Recover the owner or renew the certificate](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/operations-guide.md#owner-recovery-certificate-renewal-and-re-running-the-script)
-- [All evaluator operations](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/operations-guide.md#evaluator-local-test-operations)
+- [Update to the latest version](../../../operate/evaluator/#update-to-the-latest-version)
+- [Recover the owner or renew the certificate](../../../operate/evaluator/#run-the-deploy-script-again)
+- [All evaluator operations](../../../operate/evaluator/)

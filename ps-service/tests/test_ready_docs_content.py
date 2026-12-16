@@ -18,7 +18,11 @@ _REPO = Path(__file__).resolve().parents[2]
 _ARCH = _REPO / "docs" / "architecture" / "ps-service-container-architecture.md"
 _SOLUTION = _REPO / "docs" / "architecture" / "ps-solution-architecture.md"
 _CLI_ARCH = _REPO / "docs" / "architecture" / "ps-cli-container-architecture.md"
-_OPS = _REPO / "docs" / "artifacts" / "operations-guide.md"
+_SITE = _REPO / "docs" / "content"
+_LIMITS = _SITE / "reference" / "service-limits" / "index.md"
+_TROUBLESHOOTING = _SITE / "operate" / "troubleshooting" / "index.md"
+_UPGRADE = _SITE / "operate" / "upgrade-notes" / "index.md"
+_EVALUATOR = _SITE / "operate" / "evaluator" / "index.md"
 _VALREF = _REPO / "docs" / "artifacts" / "helm-chart-values-reference.md"
 _MAIN = _REPO / "ps-service" / "src" / "ps_service" / "main.py"
 _TEST_MAIN = _REPO / "ps-service" / "tests" / "test_main.py"
@@ -73,33 +77,42 @@ def test_architecture_checkreadiness_states_the_reprobe_and_both_settings() -> N
         assert setting in bullet
 
 
-def test_operations_guide_states_ready_recovers_on_its_own_and_lists_both_settings() -> None:
-    ops = _OPS.read_text(encoding="utf-8")
-    row = _bullet_starting(ops, "| `/readyz` answers 503 after FalkorDB or PS Postgres failed")
+def _outage_section() -> str:
+    """Return the troubleshooting section about `/readyz` after a mid-run outage."""
+    text = _TROUBLESHOOTING.read_text(encoding="utf-8")
+    return _collapsed(
+        text.split("### `/readyz` stays at 503 after an outage", 1)[1].split("\n### ", 1)[0]
+    )
 
-    assert "on its own" in row
-    assert "no restart is needed" in row
+
+def test_operations_guide_states_ready_recovers_on_its_own_and_lists_both_settings() -> None:
+    limits = _LIMITS.read_text(encoding="utf-8")
+    section = _outage_section()
+
+    assert "on its own" in section
+    assert "no restart is needed" in section
     for setting in _SETTINGS:
-        assert f"| `{setting}` |" in ops
-    assert "Keep the deadline below the readiness\nprobe `timeoutSeconds`" in ops
+        assert f"| `{setting}` |" in limits
+    assert "Keep the deadline below the `timeoutSeconds` of the readiness probe" in limits
     assert "PS_SERVICE_READY_REPROBE_DEADLINE_SECONDS" in _VALREF.read_text(encoding="utf-8")
 
 
 def test_superseded_wording_is_gone_from_main_and_both_docs() -> None:
-    for path in (_MAIN, _ARCH, _OPS):
+    for path in (_MAIN, _ARCH, _LIMITS, _TROUBLESHOOTING, _UPGRADE):
         text = path.read_text(encoding="utf-8")
         for pattern in _SUPERSEDED:
             assert pattern.search(text) is None, f"{path.name}: {pattern.pattern}"
-    row = _bullet_starting(
-        _OPS.read_text(encoding="utf-8"),
-        "| `/readyz` answers 503 after FalkorDB or PS Postgres failed",
-    )
-    assert "Restart the `ps-service` pod" not in row
+    assert "Restart the `ps-service` pod" not in _outage_section()
 
 
 def test_removed_retry_symbols_are_gone_from_the_service_and_docs() -> None:
     names = ("_retry_gating_dependencies", "_graph_replay_probe", "ready_retry")
-    roots = (_REPO / "ps-service", _REPO / "docs" / "architecture", _REPO / "docs" / "artifacts")
+    roots = (
+        _REPO / "ps-service",
+        _REPO / "docs" / "architecture",
+        _REPO / "docs" / "artifacts",
+        _SITE,
+    )
     for root in roots:
         for path in root.rglob("*"):
             if path.suffix not in {".py", ".md"} or ".venv" in path.parts:
@@ -136,31 +149,31 @@ def test_architecture_docs_name_status_as_the_only_client_status_surface() -> No
 
 
 def test_operations_guide_upgrade_note_says_what_moves_together_and_where_clients_go() -> None:
-    note = _collapsed(_upgrade_note(_OPS.read_text(encoding="utf-8")))
+    note = _collapsed(_upgrade_note(_UPGRADE.read_text(encoding="utf-8")))
     old_liveness, old_readiness = _RETIRED_PATHS
 
     for needle in (
-        "### Upgrading to the client status endpoint",
-        "image, chart and ps-cli must be upgraded together",
+        "## Client status endpoint",
+        "Upgrade the PS Service image, the chart and `ps-cli` together",
         (
-            "a chart from before this release probes paths the new image no longer serves, "
+            "An older chart probes paths that the new image does not serve, "
             "so its pods fail their probes"
         ),
         "external monitors",
-        "hand reads of the dependency detail",
-        "move to `/status`",
+        "read the dependency detail by hand",
+        "to read the `status` field of `/status`",
         "`/livez` and `/readyz` are no longer reachable through the Ingress",
-        f"`{old_liveness}` is now `/livez`",
-        f"`{old_readiness}` is now `/readyz`",
-        "the liveness body no longer carries `version`",
-        "the readiness body no longer carries the dependency detail",
+        f"| `{old_liveness}` | `/livez`",
+        f"| `{old_readiness}` | `/readyz`",
+        "The liveness body no longer carries `version`",
+        "The readiness body no longer carries the dependency detail",
     ):
         assert needle in note, needle
 
 
 def test_operations_guide_links_the_upgrade_note_outside_the_block() -> None:
-    ops = _OPS.read_text(encoding="utf-8")
-    note = _upgrade_note(ops)
-    outside = ops.replace(note, "")
+    upgrade = _UPGRADE.read_text(encoding="utf-8")
+    outside = upgrade.replace(_upgrade_note(upgrade), "")
 
-    assert "(#upgrading-to-the-client-status-endpoint)" in outside
+    assert "(#client-status-endpoint)" in outside
+    assert "(../upgrade-notes/#client-status-endpoint)" in _EVALUATOR.read_text(encoding="utf-8")

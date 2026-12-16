@@ -13,7 +13,7 @@ from pathlib import Path
 
 _REPO = Path(__file__).resolve().parents[3]
 _USER_GUIDE = _REPO / "docs" / "artifacts" / "user-guide.md"
-_OPERATIONS = _REPO / "docs" / "artifacts" / "operations-guide.md"
+_TROUBLESHOOTING = _REPO / "docs" / "content" / "operate" / "troubleshooting" / "index.md"
 _README = _REPO / "README.md"
 _SKILLS_README = _REPO / "ps-skills" / "readme.md"
 _ARCHITECTURE = _REPO / "docs" / "architecture" / "ps-service-container-architecture.md"
@@ -66,7 +66,7 @@ def test_readme_names_the_batch() -> None:
 
 
 def test_operations_guide_names_the_batch_in_the_signing_failure_row() -> None:
-    text = _text(_OPERATIONS)
+    text = _text(_TROUBLESHOOTING)
 
     assert "a near-miss merge batch included" in text
     assert "a near-miss Capability merge included" not in text

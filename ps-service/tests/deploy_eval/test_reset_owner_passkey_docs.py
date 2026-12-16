@@ -18,9 +18,11 @@ import pytest
 
 _REPO = Path(__file__).resolve().parents[3]
 _ARTIFACTS = _REPO / "docs" / "artifacts"
-_OPS = _ARTIFACTS / "operations-guide.md"
 _INSTALL = _ARTIFACTS / "installation-guide.md"
 _SITE = _REPO / "docs" / "content"
+_ACCESS = _SITE / "operate" / "access" / "index.md"
+_EVALUATOR = _SITE / "operate" / "evaluator" / "index.md"
+_PRODUCTION = _SITE / "operate" / "production" / "index.md"
 _EVAL_OVERVIEW = _SITE / "get-started" / "evaluate" / "index.md"
 _EVAL_SERVER = _SITE / "get-started" / "evaluate" / "server" / "index.mdx"
 _EVAL_CLIENT = _SITE / "get-started" / "evaluate" / "client" / "index.mdx"
@@ -31,8 +33,8 @@ _CONTAINER = _REPO / "docs" / "architecture" / "ps-service-container-architectur
 _AZURE = _REPO / "docs" / "architecture" / "customer-azure-deployment.md"
 
 _FLAG = "--reset-owner-passkey"
-_RESET_HEADING = "### Resetting the owner's passkeys after a lost or stolen device"
-_RESET_ANCHOR = "#resetting-the-owners-passkeys-after-a-lost-or-stolen-device"
+_RESET_HEADING = "## Replace the owner's passkeys"
+_RESET_ANCHOR = "#replace-the-owners-passkeys"
 _RE_ENROLMENT = "re-enrolled at the next approval"
 _HEADING = re.compile(r"^(#{1,6}) ")
 
@@ -66,8 +68,8 @@ def _section(path: Path, heading: str) -> str:
 
 
 _LOST_DEVICE_LOCATIONS = {
-    "ops-eval": (_OPS, "### Owner recovery, certificate renewal and re-running the script"),
-    "ops-prod": (_OPS, "### Owner recovery and the Authentik admin UI"),
+    "ops-eval": (_EVALUATOR, "## Run the deploy script again"),
+    "ops-prod": (_PRODUCTION, "## Give the owner a new link"),
     "install-guide": (_INSTALL, "#### Recover the owner"),
     "evaluator-common-problems": (_EVAL_CLIENT, "## If something goes wrong"),
 }
@@ -90,25 +92,24 @@ def test_no_doc_tells_the_owner_to_remove_a_device_in_the_admin_ui() -> None:
         r"|remove the (?:lost )?device[^.]{0,80}admin UI",
         re.IGNORECASE,
     )
-    paths = [*sorted(_ARTIFACTS.glob("*.md")), *_EVAL_PAGES, _CONTAINER, _AZURE]
+    paths = [
+        *sorted(_ARTIFACTS.glob("*.md")),
+        *sorted((_SITE / "operate").rglob("*.md")),
+        *_EVAL_PAGES,
+        _CONTAINER,
+        _AZURE,
+    ]
     offenders = [
         path.name for path in paths if removal.search(_collapsed(path.read_text(encoding="utf-8")))
     ]
     assert offenders == []
 
 
-@pytest.mark.parametrize(
-    "heading",
-    [
-        "### Reaching the Authentik admin UI (evaluator)",
-        "### Owner recovery and the Authentik admin UI",
-    ],
-)
-def test_admin_ui_sections_say_passkey_login_fails_on_the_port_forward_and_link_the_flag(
-    heading: str,
-) -> None:
-    """Both admin-UI sections say the owner's passkey cannot sign in there and link the reset."""
-    section = _collapsed(_section(_OPS, heading))
+def test_admin_ui_section_says_passkey_login_fails_on_the_port_forward_and_links_the_reset() -> (
+    None
+):
+    """The admin-UI section says the owner's passkey cannot sign in there and links the reset."""
+    section = _collapsed(_section(_ACCESS, "## Open the Authentik admin UI"))
     assert "Signing in there with the owner's passkey fails" in section
     assert f"]({_RESET_ANCHOR})" in section
     assert "Unverified" not in section
@@ -120,8 +121,8 @@ def test_admin_ui_sections_say_passkey_login_fails_on_the_port_forward_and_link_
 
 def test_reset_section_says_the_authentik_log_is_partial() -> None:
     """The reset section says the printed record is the only complete record of the reset."""
-    section = _collapsed(_section(_OPS, _RESET_HEADING))
-    assert "the only complete record" in section
+    section = _collapsed(_section(_ACCESS, _RESET_HEADING))
+    assert "the only complete [record of the reset]" in section
     assert "does not record session, OAuth-token or endpoint-device deletions" in section
     assert "`passkey.revoke`" in section
     assert "`system:owner-passkey-reset`" in section
@@ -130,14 +131,14 @@ def test_reset_section_says_the_authentik_log_is_partial() -> None:
 
 def test_reset_section_says_an_issued_access_token_stays_valid_until_it_expires() -> None:
     """The reset section says an access token already issued stays valid until it expires."""
-    section = _collapsed(_section(_OPS, _RESET_HEADING))
+    section = _collapsed(_section(_ACCESS, _RESET_HEADING))
     assert "refresh tokens are deleted first" in section
     assert "stays valid until it expires" in section
 
 
 def test_reset_section_gives_both_commands_and_the_voided_approvals() -> None:
     """The reset section gives the eval and prod commands and says pending approvals are voided."""
-    section = _collapsed(_section(_OPS, _RESET_HEADING))
+    section = _collapsed(_section(_ACCESS, _RESET_HEADING))
     assert f"scripts/deploy-ps-eval.sh {_FLAG} --owner-email" in section
     assert f"scripts/deploy-ps-prod.sh {_FLAG} --owner-email" in section
     assert "voided" in section
@@ -174,12 +175,11 @@ def test_reset_section_says_the_release_must_be_at_the_bundle_version_and_how_to
     None
 ):
     """The reset section says the release must match the bundle version and how to upgrade."""
-    section = _collapsed(_section(_OPS, _RESET_HEADING))
-    assert "must be at the version of the bundle" in section
+    section = _collapsed(_section(_ACCESS, _RESET_HEADING))
+    assert "release is at the version in the `VERSION` file of your deploy bundle" in section
     assert "`VERSION` file" in section
     assert "`scripts/ps-upgrade.sh`" in section
-    assert "(#updating-to-the-latest-version)" in section
-    assert f"run the deploy script without {_FLAG}" in section
+    assert f"run the deploy script without `{_FLAG}`" in section
     assert "does not upgrade the release" in section
 
 
@@ -187,7 +187,7 @@ def test_reset_section_says_the_check_is_skipped_without_a_version_file_or_a_pub
     None
 ):
     """The reset section says the version check only runs for a bundle and the published chart."""
-    section = _collapsed(_section(_OPS, _RESET_HEADING))
+    section = _collapsed(_section(_ACCESS, _RESET_HEADING))
     assert "no `VERSION` file" in section
     assert "published chart" in section
     assert "skips" in section
@@ -195,7 +195,7 @@ def test_reset_section_says_the_check_is_skipped_without_a_version_file_or_a_pub
 
 def test_reset_section_failure_says_the_last_line_of_the_pod_error_is_shown() -> None:
     """The reset section's failure paragraph says the pod command's last error line is printed."""
-    section = _collapsed(_section(_OPS, _RESET_HEADING))
+    section = _collapsed(_section(_ACCESS, _RESET_HEADING))
     assert "last line the command printed" in section
 
 

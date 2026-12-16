@@ -3,6 +3,7 @@ title: Development
 description: Working on Policy System itself.
 ---
 
-This page is a placeholder. This section will cover working on Policy System itself.
+- [Verify backup and restore](./backup-verification/): prove that a restore brings everything back.
+- [Verify the evaluator](./evaluator-verification/): what is verified, what is open and how to record a result.
 
-Until then, see the [docs folder on GitHub](https://github.com/mindovermachine-dev/policy-system/tree/main/docs).
+This section will also cover other work on Policy System itself. Until then, see the [docs folder on GitHub](https://github.com/mindovermachine-dev/policy-system/tree/main/docs).

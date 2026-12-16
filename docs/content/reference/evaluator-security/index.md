@@ -22,7 +22,7 @@ To limit access to your own machine, block port `30443` from the LAN with the ho
 
 The controller answers any path or host that the Ingress does not list with `404`. That includes
 `/metrics` of PS Service and the Authentik admin UI, which is
-[reached by port-forward only](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/operations-guide.md#reaching-the-authentik-admin-ui-evaluator).
+[reached by port-forward only](../../operate/access/#open-the-authentik-admin-ui).
 
 ## Transport
 

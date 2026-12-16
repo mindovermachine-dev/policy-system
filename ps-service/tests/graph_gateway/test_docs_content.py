@@ -17,7 +17,23 @@ from pathlib import Path
 import pytest
 
 _REPO = Path(__file__).resolve().parents[3]
-_OPS = _REPO / "docs" / "artifacts" / "operations-guide.md"
+_SITE = _REPO / "docs" / "content"
+_UPGRADE = _SITE / "operate" / "upgrade-notes" / "index.md"
+_BACKUP = _SITE / "operate" / "backup" / "index.md"
+_RESTORE = _SITE / "operate" / "restore" / "index.md"
+_GRAPHS = _SITE / "operate" / "graphs" / "index.md"
+_TROUBLESHOOTING = _SITE / "operate" / "troubleshooting" / "index.md"
+_STATUS = _SITE / "reference" / "status-and-metrics" / "index.md"
+_IMPORTED = _SITE / "concepts" / "imported-policies" / "index.md"
+_VERIFIER = _SITE / "development" / "backup-verification" / "index.md"
+_OPERATE_PAGES = (
+    *sorted((_SITE / "operate").rglob("*.md")),
+    _STATUS,
+    _IMPORTED,
+    _VERIFIER,
+)
+_GRAPH_LOG_HEADING = "## Graph mutation log"
+_GATEWAY_HEADING = "### Graph writes are unavailable"
 _INSTALL = _REPO / "docs" / "artifacts" / "installation-guide.md"
 _EVAL_SERVER = _REPO / "docs" / "content" / "get-started" / "evaluate" / "server" / "index.mdx"
 _VALREF = _REPO / "docs" / "artifacts" / "helm-chart-values-reference.md"
@@ -29,8 +45,6 @@ _BACKUP_COMMAND = (
     "kubectl exec deploy/policy-system-ps-postgres -- "
     "pg_basebackup -U postgres_admin -D - -Ft -X fetch -c fast"
 )
-_AUTHENTIK_BACKUP_LINK = "(#authentik-backup)"
-_AUTHENTIK_RESTORE_LINK = "(#authentik-restore)"
 
 
 def _read(path: Path) -> str:
@@ -50,7 +64,7 @@ def _section(text: str, heading: str) -> str:
 
 
 def test_operations_guide_documents_the_graph_log_upgrade_step() -> None:
-    section = _section(_read(_OPS), "### Upgrading to the graph mutation log")
+    section = _section(_read(_UPGRADE), _GRAPH_LOG_HEADING)
 
     for needle in (
         "ps-state-provision",
@@ -72,7 +86,7 @@ def test_operations_guide_documents_the_graph_log_upgrade_step() -> None:
 
 
 def test_operations_guide_says_the_job_also_applies_the_swap_set_migration() -> None:
-    section = _section(_read(_OPS), "### Upgrading to the graph mutation log")
+    section = _section(_read(_UPGRADE), _GRAPH_LOG_HEADING)
 
     assert "0002_group_swap_set.sql" in section
     assert "swap_set_id" in section
@@ -90,7 +104,7 @@ def test_architecture_registration_lists_the_swap_set_migration_and_the_swap_mod
 
 
 def test_operations_guide_names_the_missing_migration_remedy_command() -> None:
-    section = _section(_read(_OPS), "### Upgrading to the graph mutation log")
+    section = _section(_read(_UPGRADE), _GRAPH_LOG_HEADING)
 
     assert _MISSING_MIGRATION in section
     assert _PROVISION_COMMAND in section
@@ -98,21 +112,20 @@ def test_operations_guide_names_the_missing_migration_remedy_command() -> None:
 
 
 def test_operations_guide_restore_carries_the_roles_and_states_the_residuals() -> None:
-    ops = _read(_OPS)
-    restore = _section(ops, "## Restore")
+    backup = _read(_BACKUP)
 
-    assert "admin" in restore
-    assert "ps_state_graph_owner" in restore
+    assert "all roles and their password hashes" in backup
+    assert "ps_state_graph_owner" in backup
     # Residual: ps_state owns the database, so "cannot DROP" must not be over-claimed.
-    upgrade = _section(ops, "### Upgrading to the graph mutation log")
+    upgrade = _section(_read(_UPGRADE), _GRAPH_LOG_HEADING)
     assert "DROP DATABASE" in upgrade
-    assert "graph_log" in _section(ops, "### PS Postgres (`ps_state` and `ps_signing`)")
+    assert "graph_log" in _section(backup, "## What PS Postgres holds")
 
 
 def test_installation_guide_points_at_the_operations_upgrade_subsection() -> None:
     section = _section(_read(_INSTALL), "## Upgrading an existing install")
 
-    assert "operations-guide.md#upgrading-to-the-graph-mutation-log" in section
+    assert "operate/upgrade-notes/#graph-mutation-log" in section
 
 
 def test_values_reference_documents_graph_owner_role_and_provisioning_values() -> None:
@@ -197,7 +210,7 @@ _RETIRED_PHRASES = (
 
 def test_no_doc_or_source_mentions_the_audit_events_missing_exit() -> None:
     searched = [
-        _OPS,
+        *_OPERATE_PAGES,
         _INSTALL,
         _VALREF,
         _CA,
@@ -215,7 +228,7 @@ def test_no_doc_or_source_mentions_the_audit_events_missing_exit() -> None:
 
 
 def test_operations_guide_says_the_cli_applies_ordinary_migrations_first() -> None:
-    section = _section(_read(_OPS), "### Upgrading to the graph mutation log")
+    section = _section(_read(_UPGRADE), _GRAPH_LOG_HEADING)
 
     assert "ordinary" in section
     assert "SET ROLE" in section
@@ -226,7 +239,7 @@ def test_operations_guide_says_the_cli_applies_ordinary_migrations_first() -> No
 
 
 def test_operations_guide_documents_the_lock_timeout_failure_and_remedy() -> None:
-    section = _section(_read(_OPS), "### Upgrading to the graph mutation log")
+    section = _section(_read(_UPGRADE), _GRAPH_LOG_HEADING)
 
     assert "migration lock" in section
     assert "60 s" in section
@@ -235,7 +248,7 @@ def test_operations_guide_documents_the_lock_timeout_failure_and_remedy() -> Non
 
 
 def test_operations_guide_state_table_names_the_provisioning_job_as_creator() -> None:
-    section = _section(_read(_OPS), "### PS Postgres (`ps_state` and `ps_signing`)")
+    section = _section(_read(_BACKUP), "## What PS Postgres holds")
 
     assert "provisioning Job" in section
     assert "executing as `ps_state`" in section
@@ -545,8 +558,7 @@ def test_domain_concepts_define_the_canonical_digest_encoding() -> None:
 
 
 def test_operations_guide_documents_startup_replay_and_the_gated_graph_remedy() -> None:
-    ops = _read(_OPS)
-    section = _section(ops, "### Graph replay at startup and a gated graph")
+    section = _read(_GRAPHS)
 
     for needle in (
         "graph_replay",
@@ -558,7 +570,7 @@ def test_operations_guide_documents_startup_replay_and_the_gated_graph_remedy() 
         "startup_replay",
     ):
         assert needle in section, needle
-    assert "(#graph-replay-at-startup-and-a-gated-graph)" in ops
+    assert "(../graphs/#repair-a-gated-graph)" in _read(_RESTORE)
 
 
 # --- ingestion writes through the gateway --------------------------------------------
@@ -633,11 +645,10 @@ def test_the_mcp_copy_of_the_domain_concepts_is_the_documented_one() -> None:
 
 
 def test_operations_guide_documents_the_503_when_the_gateway_is_not_running() -> None:
-    ops = _read(_OPS)
-    troubleshooting = _section(ops, "## Troubleshooting / FAQ")
+    section = _section(_read(_TROUBLESHOOTING), _GATEWAY_HEADING)
 
-    assert "graph writes are unavailable" in troubleshooting
-    assert "Ingestion never writes to FalkorDB directly" in troubleshooting
+    assert "graph writes are unavailable" in section
+    assert "There is no direct write to FalkorDB instead" in section
 
 
 # --- Company Merge writes through the gateway ----------------------------------------
@@ -737,11 +748,11 @@ def test_company_merge_registration_lists_the_gateway_modules_and_a_read_only_cl
 
 def test_domain_concepts_and_operations_guide_name_company_merge_as_a_gateway_writer() -> None:
     section = _section(_read(_DOMAIN_CONCEPTS), "## Graph Write Gateway and Mutation Log")
-    ops = _section(_read(_OPS), "## Troubleshooting / FAQ")
+    ops = _section(_read(_TROUBLESHOOTING), _GATEWAY_HEADING)
 
     assert "Company Merge (the merge stage and the near-miss resolution) since #210" in section
     assert "Company Merge" in ops
-    assert "the approval stays pending" in ops
+    assert "The approval stays pending" in ops
 
 
 # --- Policy Lifecycle writes through the gateway -------------------------------------
@@ -869,11 +880,12 @@ def test_both_copies_of_the_domain_concepts_are_identical() -> None:
 def test_operations_guide_says_draft_and_transition_tools_answer_an_error_without_a_gateway() -> (
     None
 ):
-    ops = _section(_read(_OPS), "## Troubleshooting / FAQ")
+    ops = _section(_read(_TROUBLESHOOTING), _GATEWAY_HEADING)
 
     assert "Policy Lifecycle" in ops
-    assert "answer `error: ...`" in ops
-    assert "record no audit row" in ops
+    row = next(line for line in ops.splitlines() if line.startswith("| Policy Lifecycle"))
+    assert "`error: ...`" in row
+    assert "there is no audit row" in row
 
 
 # --- Graph Cleanup writes through the gateway ----------------------------------------
@@ -983,7 +995,7 @@ def test_solution_architecture_and_domain_concepts_name_graph_cleanup_as_a_gatew
 
 
 def test_operations_guide_says_graph_cleanup_without_a_gateway_records_a_failed_row() -> None:
-    ops = _section(_read(_OPS), "## Troubleshooting / FAQ")
+    ops = _section(_read(_TROUBLESHOOTING), _GATEWAY_HEADING)
 
     assert "Graph Cleanup" in ops
     assert "check-cleanup-approval" in ops
@@ -1032,7 +1044,6 @@ def test_no_cleanup_source_or_doc_describes_a_direct_cleanup_write() -> None:
 
 # --- Change Monitor and Export write through the gateway -----------------------------
 
-_OPS_FAQ_HEADING = "## Troubleshooting / FAQ"
 _CURATED_README = _REPO / "curated-content" / "README.md"
 _MCP_COPY = _REPO / "ps-service" / "src" / "ps_service" / "mcp_interface" / "ps-domain-concepts.md"
 
@@ -1196,8 +1207,7 @@ def test_domain_concepts_name_restore_as_a_gateway_writer_since_214() -> None:
 
 
 def test_operations_guide_503_row_names_the_amendment_check_and_exports() -> None:
-    ops = _section(_read(_OPS), _OPS_FAQ_HEADING)
-    row = next(line for line in ops.splitlines() if "graph writes are unavailable" in line)
+    section = _section(_read(_TROUBLESHOOTING), _GATEWAY_HEADING)
 
     for needle in (
         "Regulatory Change Monitor",
@@ -1210,7 +1220,7 @@ def test_operations_guide_503_row_names_the_amendment_check_and_exports() -> Non
         "PS state database",
         "curated-export",
     ):
-        assert needle in row, needle
+        assert needle in section, needle
 
 
 def test_curated_content_readme_says_the_export_cli_needs_the_ps_state_database() -> None:
@@ -1346,21 +1356,20 @@ def test_architecture_restore_registration_lists_the_primitive_builders_and_they
 
 
 def test_operations_guide_503_row_names_restore_and_a_blocked_swap_has_its_own_row() -> None:
-    ops = _section(_read(_OPS), _OPS_FAQ_HEADING)
-    row = next(line for line in ops.splitlines() if "graph writes are unavailable" in line)
-    swap = next(line for line in ops.splitlines() if "committed_apply_pending" in line)
+    section = _section(_read(_TROUBLESHOOTING), _GATEWAY_HEADING)
+    swap = _section(_read(_TROUBLESHOOTING), "### A restore is committed but not applied")
 
     for needle in (
         "`POST /restorations`",
         "`POST /restorations/from-catalog`",
         "`restore-instrument`",
     ):
-        assert needle in row, needle
-    for needle in ("restart `ps-service`", "ascending graph-name order", "different states"):
+        assert needle in section, needle
+    for needle in ("Restart `ps-service`", "ascending graph-name order", "different states"):
         assert needle in swap, needle
-    assert "no partial state is read" not in swap
-    assert "no partial state is read" not in _read(_OPS)
-    assert "hold_seconds" in _read(_OPS)
+    for page in _OPERATE_PAGES:
+        assert "no partial state is read" not in _read(page), page
+    assert "hold_seconds" in _read(_IMPORTED)
 
 
 def test_architecture_registers_the_gateway_owned_connection_modules() -> None:
@@ -1422,7 +1431,7 @@ def test_architecture_says_every_reader_client_is_driver_free() -> None:
 
 
 def test_operations_guide_documents_the_graph_drift_alert() -> None:
-    section = _section(_read(_OPS), "### Graph drift alert")
+    section = _section(_read(_GRAPHS), "## Act on a drift alert")
 
     for needle in (
         "drift_check",
@@ -1434,7 +1443,7 @@ def test_operations_guide_documents_the_graph_drift_alert() -> None:
         "PS_GRAPHGATEWAY_DRIFT_CHECK_INTERVAL_SECONDS",
         "psService.graphGateway.driftCheckIntervalSeconds",
         "kubectl logs",
-        "never repaired",
+        "never repaired by PS Service",
         "redis-cli DEL",
     ):
         assert needle in section, needle
@@ -1507,7 +1516,7 @@ def _collapsed(text: str) -> str:
 
 
 def test_operations_guide_backup_is_one_pg_basebackup_operation() -> None:
-    backup = _collapsed(_section(_read(_OPS), "## Backup"))
+    backup = _collapsed(_section(_read(_BACKUP), "## Back up PS Postgres"))
 
     assert _BACKUP_COMMAND in backup
     assert "tar tf" in backup
@@ -1517,46 +1526,44 @@ def test_operations_guide_backup_is_one_pg_basebackup_operation() -> None:
 
 
 def test_operations_guide_backup_states_contents_and_encryption() -> None:
-    backup = _collapsed(_section(_read(_OPS), "## Backup"))
+    backup = _collapsed(_read(_BACKUP))
 
     assert "password hashes" in backup
     assert "audit trail" in backup
     assert "encrypted" in backup
-    assert "not encrypted by Postgres or by the command" in backup
+    assert "Neither file is encrypted by Postgres or by the command" in backup
 
 
 def test_operations_guide_backup_excludes_authentik_and_links_the_procedure() -> None:
-    backup = _collapsed(_section(_read(_OPS), "## Backup"))
+    backup = _collapsed(_read(_BACKUP))
 
-    assert "Authentik" in backup
-    assert "not covered" in backup
-    assert _AUTHENTIK_BACKUP_LINK in backup
-    assert _AUTHENTIK_RESTORE_LINK in backup
+    assert "Authentik has its own Postgres, which the PS Postgres backup does not read" in backup
+    assert "(#back-up-authentik)" in backup
+    assert "(#restore-authentik)" in _read(_RESTORE)
     assert "docs.goauthentik.io" not in backup
 
 
 def test_operations_guide_describes_counts_of_every_table_of_both_databases() -> None:
-    ops = _read(_OPS)
-    backup = _collapsed(_section(ops, "## Backup"))
-    restore = _collapsed(_section(ops, "## Restore"))
+    backup = _collapsed(_read(_BACKUP))
+    restore = _collapsed(_read(_RESTORE))
+    verifier = _collapsed(_read(_VERIFIER))
 
-    assert not re.search(r"graph_log_[a-z]+=", ops)
-    assert "`audit_events`, `access_role_assignments` and `graph_log.entries`" not in ops
+    for text in (backup, restore, verifier):
+        assert not re.search(r"graph_log_[a-z]+=", text)
+        assert "`audit_events`, `access_role_assignments` and `graph_log.entries`" not in text
     for text in (backup, restore):
         assert "`ps_state`" in text
         assert "`ps_signing`" in text
         assert "<database>.<schema>.<table>" in text
-    assert "ps_schema_migrations" in backup
-    assert "ps_signing.public.schema_migrations" in backup
-    assert "Authentik" in backup
-    assert "not covered" in backup
-    assert "ps_state.audit_log.audit_events" in ops
+    assert "ps_state.public.ps_schema_migrations" in verifier
+    assert "ps_signing.public.schema_migrations" in verifier
+    assert "The database of Authentik is not covered" in verifier
+    assert "ps_state.audit_log.audit_events" in backup
 
 
 def test_operations_guide_describes_the_seed_tables_and_the_empty_table_exceptions() -> None:
-    backup = _collapsed(_section(_read(_OPS), "## Backup"))
+    backup = _collapsed(_section(_read(_VERIFIER), "## What the verifier seeds"))
 
-    assert "### What the verifier seeds" in backup
     assert "scripts/verify-backup-restore.sh seed" in backup
     for table in (
         "ps_state.public.runtime_config",
@@ -1566,14 +1573,13 @@ def test_operations_guide_describes_the_seed_tables_and_the_empty_table_exceptio
     ):
         assert table in backup
     assert "SEED_EMPTY_EXCEPTIONS" in backup
-    assert "exception" in backup
+    assert "It has no entries" in backup
     assert "kind" in backup
 
 
 def test_operations_guide_describes_what_the_verifier_compares() -> None:
-    backup = _collapsed(_section(_read(_OPS), "## Backup"))
+    backup = _collapsed(_section(_read(_VERIFIER), "## What the verifier compares"))
 
-    assert "### What the verifier compares" in backup
     assert "Count differs for <database>.<schema>.<table>: before <n>, after <n>" in backup
     assert "absent" in backup
     assert "VOLATILE_COUNT_TABLES" in backup
@@ -1584,9 +1590,8 @@ def test_operations_guide_describes_what_the_verifier_compares() -> None:
 
 
 def test_operations_guide_authentik_backup_and_restore_sections() -> None:
-    ops = _read(_OPS)
-    backup = _collapsed(_section(ops, "## Authentik Backup"))
-    restore = _collapsed(_section(ops, "## Authentik Restore"))
+    backup = _collapsed(_read(_BACKUP))
+    restore = _collapsed(_read(_RESTORE))
 
     for needle in ("pg_dump", "-Fc", "pg_restore -l", "encrypted", "AUTHENTIK_SECRET_KEY"):
         assert needle in backup, needle
@@ -1597,20 +1602,21 @@ def test_operations_guide_authentik_backup_and_restore_sections() -> None:
     for needle in (
         "Restore PS Postgres first",
         "Start PS Service last",
+        "steps 1 to 5",
         "different points in time",
     ):
         assert needle in restore, needle
 
 
 def test_operations_guide_backup_has_no_change_history_wording() -> None:
-    backup = _collapsed(_section(_read(_OPS), "## Backup")).lower()
+    backup = _collapsed(_read(_BACKUP)).lower()
 
     for phrase in ("replaces", "no longer", "previously", "used to"):
         assert phrase not in backup, phrase
 
 
 def test_operations_guide_restore_runs_the_provisioning_job_with_retained_secrets() -> None:
-    restore = _collapsed(_section(_read(_OPS), "## Restore"))
+    restore = _collapsed(_read(_RESTORE))
 
     assert "helm upgrade" in restore
     assert "--wait-for-jobs" in restore
@@ -1622,9 +1628,9 @@ def test_operations_guide_restore_runs_the_provisioning_job_with_retained_secret
 
 
 def test_operations_guide_restore_stops_ps_postgres_before_retaining_secrets() -> None:
-    restore = _collapsed(_section(_read(_OPS), "### Before you start"))
+    restore = _collapsed(_section(_read(_RESTORE), "## Before you start"))
 
-    retain = restore.index("To retain the current passwords of a running release")
+    retain = restore.index("copy the current passwords under new names")
     scale = restore.index("deploy/policy-system-ps-postgres --replicas=0", retain)
     upgrade = restore.index("helm upgrade", retain)
     assert scale < upgrade
@@ -1632,7 +1638,7 @@ def test_operations_guide_restore_stops_ps_postgres_before_retaining_secrets() -
 
 
 def test_operations_guide_restore_stops_ps_service_and_empties_falkordb() -> None:
-    restore = _collapsed(_section(_read(_OPS), "## Restore"))
+    restore = _collapsed(_read(_RESTORE))
 
     assert "kubectl scale deploy/policy-system-ps-service" in restore
     assert "--replicas=0" in restore
@@ -1642,7 +1648,7 @@ def test_operations_guide_restore_stops_ps_service_and_empties_falkordb() -> Non
 
 
 def test_operations_guide_restore_states_the_ready_outcome() -> None:
-    restore = _collapsed(_section(_read(_OPS), "## Restore"))
+    restore = _collapsed(_read(_RESTORE))
 
     assert "503" in restore
     assert "graph_replay" in restore
@@ -1653,7 +1659,7 @@ def test_operations_guide_restore_states_the_ready_outcome() -> None:
 
 
 def test_operations_guide_restore_documents_the_alter_role_fallback_for_a_lost_secret() -> None:
-    restore = _collapsed(_section(_read(_OPS), "### If a credentials Secret is lost"))
+    restore = _collapsed(_section(_read(_RESTORE), "## If a credentials Secret is lost"))
 
     assert "ALTER ROLE postgres_admin PASSWORD" in restore
     assert "ALTER ROLE ps_state PASSWORD" in restore
@@ -1661,8 +1667,13 @@ def test_operations_guide_restore_documents_the_alter_role_fallback_for_a_lost_s
     assert "--set psPostgres.admin.existingSecret" in restore
 
 
+def _ps_postgres_restore() -> str:
+    """The restore page up to its Authentik part, which uses `pg_restore` on purpose."""
+    return _collapsed(_read(_RESTORE).split("## Restore Authentik", 1)[0])
+
+
 def test_operations_guide_restore_has_no_retired_text_or_change_history() -> None:
-    restore = _collapsed(_section(_read(_OPS), "## Restore"))
+    restore = _ps_postgres_restore()
 
     for retired in (
         "redis-cli",
@@ -1685,13 +1696,12 @@ def test_values_reference_existing_secret_row_gives_the_restore_guidance() -> No
         )
     )
 
-    assert "operations-guide.md#restore" in row
+    assert "operate/restore/" in row
     assert "backup" in row
     assert "different name" in row
 
 
 _README = _REPO / "README.md"
-_COLLAPSE_SECTIONS = ("## Backup", "## Restore")
 
 
 def _collapse(text: str) -> str:
@@ -1700,8 +1710,8 @@ def _collapse(text: str) -> str:
 
 def test_no_old_backup_statements() -> None:
     """No old backup procedure, marker or stale persistence claim remains."""
-    ops = _read(_OPS)
-    backup_restore = _collapse(" ".join(_section(ops, heading) for heading in _COLLAPSE_SECTIONS))
+    backup_section = _section(_read(_BACKUP), "## Back up PS Postgres")
+    backup_restore = _collapse(f"{backup_section} {_ps_postgres_restore()}")
     for absent in ("redis-cli", "dump.rdb", "pg_dump", "pg_restore", "each is independent", "#216"):
         assert absent not in backup_restore, absent
     for present in (
@@ -1711,12 +1721,10 @@ def test_no_old_backup_statements() -> None:
         "encrypted",
         "existingSecret",
         "--wait-for-jobs",
-        _AUTHENTIK_BACKUP_LINK,
-        _AUTHENTIK_RESTORE_LINK,
     ):
         assert present in backup_restore, present
 
-    ops_all = _collapse(ops)
+    ops_all = _collapse(" ".join(_read(page) for page in _OPERATE_PAGES))
     for absent in (
         "survives a pod restart",
         "persists to a `PersistentVolumeClaim` (see [Backup]",
@@ -1730,7 +1738,7 @@ def test_no_old_backup_statements() -> None:
 
     install = _collapse(_read(_INSTALL)) + _collapse(_read(_EVAL_SERVER))
     assert "Reload the FalkorDB data" not in install
-    assert "operations-guide.md#restore" in _collapse(_read(_EVAL_SERVER))
+    assert "operate/restore/" in _collapse(_read(_EVAL_SERVER))
 
     sa = _collapse(_read(_SA))
     for absent in ("(target)", "mutation log, target)"):
@@ -1745,19 +1753,13 @@ def test_no_old_backup_statements() -> None:
     for absent in ("Azure Blob", "Scheduled backups of the compliance graph", "FalkorDB Backup"):
         assert absent not in row, absent
 
-    history = _collapse(
-        " ".join(
-            _section(ops, heading)
-            for heading in (*_COLLAPSE_SECTIONS, "### Authentik is not covered")
-        )
-    ).lower()
+    history = _collapse(_read(_BACKUP) + _read(_RESTORE)).lower()
     for absent in ("replaces", "no longer", "previously", "used to"):
         assert absent not in history, absent
 
 
 def test_operations_guide_states_what_an_unauthenticated_status_reveals() -> None:
-    ops = _read(_OPS)
-    section = _collapsed(_section(ops, "### What `/status` reveals"))
+    section = _collapsed(_section(_read(_STATUS), "## Endpoints"))
 
     for needle in (
         '{"status": "ready"}',
@@ -1769,11 +1771,11 @@ def test_operations_guide_states_what_an_unauthenticated_status_reveals() -> Non
         "not an error",
     ):
         assert needle in section, needle
-    assert "(#what-status-reveals)" in ops
+    assert "reference/status-and-metrics/" in _read(_UPGRADE)
 
 
 def test_operations_guide_restore_says_the_gated_check_needs_a_ready_token() -> None:
-    restore = _collapsed(_section(_read(_OPS), "## Restore"))
+    restore = _collapsed(_read(_RESTORE))
 
     assert "PS_READY_TOKEN" in restore
     assert "gated_graphs=unchecked" in restore
@@ -1816,7 +1818,7 @@ def test_each_cleanup_tool_function_is_defined_in_exactly_one_module() -> None:
 
 
 def test_operations_guide_documents_the_scheduled_restore_verification_job() -> None:
-    section = _section(_read(_OPS), "### Verify a restore in a throwaway kind cluster")
+    section = _read(_VERIFIER)
 
     for needle in (
         "backup-restore-e2e.yml",
@@ -1824,7 +1826,7 @@ def test_operations_guide_documents_the_scheduled_restore_verification_job() -> 
         "gh workflow run backup-restore-e2e.yml",
         "-f skip_restore=true",
         "e2e-diagnostics",
-        "never uploaded",
+        "Never uploaded",
         "kind-registry:5000",
         "KUBECONFIG",
         "stub OIDC issuer",
@@ -1834,4 +1836,4 @@ def test_operations_guide_documents_the_scheduled_restore_verification_job() -> 
         assert needle in section, needle
     assert re.search(r"destroys the volumes of the cluster it targets", section)
     assert "--allow-context" in section
-    assert re.search(r"never\s+(?:pass\s+)?`?--allow-context", section)
+    assert re.search(r"[Nn]ever\s+(?:pass\s+)?`?--allow-context", section)

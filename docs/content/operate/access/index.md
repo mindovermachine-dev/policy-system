@@ -1,0 +1,165 @@
+---
+title: Manage access
+description: Replace the owner's passkeys, open the Authentik admin UI and grant roles.
+---
+
+## Replace the owner's passkeys
+
+Do this when the owner's only device is lost or stolen. The owner has two passkeys: a sign-in passkey in
+Authentik, and a signing passkey in PS Service that approves merges, releases, unmerges and near-miss merges.
+The reset removes both, so the lost device stops being a valid owner credential.
+
+You need `kubectl` access to the cluster. You do not need an Azure login.
+
+:::caution[An issued access token stays valid]
+The reset prevents new access tokens, because refresh tokens are deleted first. An access token that the lost
+device already has stays valid until it expires, because PS Service checks its signature and expiry locally.
+The limit is the access token validity of the `ps-cli` provider in Authentik. The bundled blueprint leaves
+Authentik's default.
+:::
+
+1. Make sure that the release is at the version in the `VERSION` file of your deploy bundle. If not, run
+   `scripts/ps-upgrade.sh` from the same bundle. You can also run the deploy script without
+   `--reset-owner-passkey`.
+2. Make sure that the current `kubectl` context is the right cluster.
+3. Run the reset with the email of the owner that is recorded in the release.
+
+   For an evaluator, on the server:
+
+   ```bash
+   scripts/deploy-ps-eval.sh --reset-owner-passkey --owner-email <email>
+   ```
+
+   For production:
+
+   ```bash
+   scripts/deploy-ps-prod.sh --reset-owner-passkey --owner-email <email>
+   ```
+
+4. Check what the script will remove, the context and the hostname. To confirm, type `y` for an evaluator, or
+   the complete owner email for production. If you decline, nothing changes.
+5. Save the `owner-passkey-reset` line that the script prints. It is the only complete
+   [record of the reset](#record-of-the-reset).
+6. Open the new single-use link, and register a new sign-in passkey.
+
+The signing passkey is re-enrolled at the next approval: the approval page asks the new device to enrol before
+it signs.
+
+### What the reset removes
+
+In this order:
+
+1. Every Authentik device of the owner, of every type.
+2. Every Authentik session of the owner.
+3. The owner's OAuth refresh tokens, then the access tokens.
+4. The owner's app-password and API tokens, and any old recovery links.
+5. The owner's signing passkeys in PS Service. Every approval that the owner requested and has not signed is
+   voided. It can no longer be signed, and its outcome says that it was cancelled. Ask for a new approval.
+
+The owner keeps the same Authentik user. The reset does not upgrade the release, and does not change a
+certificate, hosts file or role.
+
+If the shared Authentik API token belongs to the owner, the script keeps all of the owner's API tokens, because
+it cannot tell which one is in use. It prints a warning before the link. To delete them, move the shared token
+to an Authentik user who is not the owner, and run the reset again.
+
+### Options and version check
+
+The reset takes no other options of the deploy script than these:
+
+| Option | Effect |
+| --- | --- |
+| `--owner-email <email>` | Names the owner. It must be the owner in the installed release. |
+| `--yes` | Skips the question. It needs `--owner-email`. |
+
+If the release and the bundle have different versions, the script stops before it changes anything and prints
+both. An older release may not have the command that deletes the signing passkeys. The script skips this check
+when there is no `VERSION` file (a clone), or when `PS_CHART_REF` names a chart that is not the published
+chart.
+
+### Record of the reset
+
+Before the link, the script prints one line with the time in UTC:
+
+```text
+owner-passkey-reset <time> owner=<email> kube_context=<context> devices_deleted=N sessions_deleted=N oauth_tokens_revoked=N core_tokens_deleted=N core_tokens_kept=N signing_credentials_deleted=N approvals_voided=N
+```
+
+| Other log | What it records |
+| --- | --- |
+| Authentik event log | Deleted devices and app-password or API tokens. It does not record session, OAuth-token or endpoint-device deletions. |
+| PS Service audit trail | The signing step, as one `passkey.revoke` row with the system actor `system:owner-passkey-reset` |
+
+The person who ran the reset appears only in the printed line, as the `kubectl` context.
+
+### If the reset fails
+
+If a step fails, the script prints no link and exits with a non-zero code. It says how many devices, sessions,
+OAuth tokens, app-password or API tokens, signing credentials and pending approvals remain. Run it again to
+finish the reset.
+
+If the signing step in the PS Service pod fails without a reason code, the error shows the last line the
+command printed. `No module named ps_service.passkey_signing.revoke` means that the release is older than the
+command. Upgrade the release first.
+
+## Open the Authentik admin UI
+
+The Ingress does not route the admin UI. You reach it through a port-forward.
+
+Signing in there with the owner's passkey fails, because the passkey is bound to the hostname of the instance
+and not to `localhost`. Use a recovery key for `akadmin` instead. `akadmin` is not the owner, so an owner reset
+does not remove a token that you create there.
+
+You do not need the admin UI to recover the owner. If a device is lost or stolen,
+[replace the owner's passkeys](#replace-the-owners-passkeys).
+
+1. Use a computer with `kubectl` access to the cluster. For an evaluator, this is the server. For production,
+   see [Access the cluster](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/installation-guide.md#4-access-the-cluster-with-kubelogin).
+2. Start the port-forward, and leave the terminal open:
+
+   ```bash
+   kubectl port-forward svc/policy-system-authentik-server 9000:80
+   ```
+
+3. In a second terminal, create a recovery key that works once and expires after 10 minutes:
+
+   ```bash
+   kubectl exec deploy/policy-system-authentik-worker -- ak create_recovery_key 10 akadmin
+   ```
+
+   It prints a path that starts with `/auth/recovery/use-token/`.
+4. If your browser is on another computer, forward the port to it. Run this on that computer, and leave the
+   terminal open. Windows 10 and 11 include `ssh`.
+
+   ```bash
+   ssh -N -L 9000:127.0.0.1:9000 <user>@<server address>
+   ```
+
+5. Open the printed path on `http://localhost:9000`. It signs you in as the superuser `akadmin`, with no
+   passkey.
+6. Open `http://localhost:9000/auth/if/admin/`. Do not open this page before you are signed in. Authentik then
+   redirects to an address without the `/auth` prefix, and the browser shows a 404.
+7. When you are done, stop the port-forward and `ssh` with Ctrl+C.
+
+For what the Ingress does route, see
+[Evaluator security](../../reference/evaluator-security/#what-is-exposed) or
+[What is exposed in production](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/installation-guide.md#what-is-exposed-production).
+
+## Grant a role from the command line
+
+1. Run `ps-cli auth login`. The script uses the stored token and the current `ps-cli` context.
+2. Grant the role:
+
+   ```bash
+   scripts/grant-access-role.sh --principal <subject> --role ComplianceOfficer
+   ```
+
+| Role to grant | Who can grant it |
+| --- | --- |
+| `SystemOwner`, `SystemAdmin` | `SystemOwner` |
+| `PolicyManager`, `ComplianceOfficer` | `SystemOwner`, `SystemAdmin` |
+
+`--role` is required. The script calls the `grant-access-role` tool, which is never available under the
+local-test bypass.
+
+To grant and revoke roles from Claude, use the `ps-manage-access-roles` skill.

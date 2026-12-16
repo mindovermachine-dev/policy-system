@@ -1,4 +1,4 @@
-"""Tests that keep the operations guide, the metric catalog and the live scrape in step."""
+"""Tests that keep the metrics page, the metric catalog and the live scrape in step."""
 
 from __future__ import annotations
 
@@ -16,7 +16,14 @@ if TYPE_CHECKING:
     from ps_service.metrics import MetricsHandle
     from ps_service.metrics.catalog import MetricSpec
 
-_GUIDE = Path(__file__).resolve().parents[3] / "docs" / "artifacts" / "operations-guide.md"
+_GUIDE = (
+    Path(__file__).resolve().parents[3]
+    / "docs"
+    / "content"
+    / "reference"
+    / "status-and-metrics"
+    / "index.md"
+)
 _EXPOSURE_PHRASES = (
     "in-cluster only",
     "the chart ingress has no route for it",
@@ -30,19 +37,17 @@ _EXPOSURE_PHRASES = (
 
 def _guide_section() -> str:
     text = _GUIDE.read_text(encoding="utf-8")
-    start = text.index("\n### Metrics\n")
-    end = text.index("\n### ", start + 1)
-    return text[start:end]
+    return text[text.index("\n## Metrics\n") :]
 
 
 def _flat(text: str) -> str:
     return re.sub(r"\s+", " ", text).lower()
 
 
-def test_guide_has_a_metrics_section_listed_in_the_table_of_contents() -> None:
-    text = _GUIDE.read_text(encoding="utf-8")
+def test_guide_has_a_metrics_section_listed_on_the_operate_page() -> None:
+    operate = _GUIDE.parents[2] / "operate" / "index.md"
 
-    assert "- [Metrics](#metrics)" in text
+    assert "(../reference/status-and-metrics/)" in operate.read_text(encoding="utf-8")
     assert _guide_section().strip()
 
 
