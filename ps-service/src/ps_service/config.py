@@ -811,8 +811,8 @@ def _parse_model_string(raw: str, *, env_var_name: str) -> str:
     expected shape is a LiteLLM-recognized `<provider>/<model-or-deployment-name>`
     string, e.g. `azure/gpt-5.4-mini` or `ollama/phi3:mini`. Provider
     credentials (API keys, base URLs) are separate env vars that LiteLLM
-    resolves itself — never part of `ServiceConfig`. See CONTRIBUTING.md
-    ("Configure the LLM Interface") for the full worked examples.
+    resolves itself — never part of `ServiceConfig`. For worked examples, see
+    https://docs.mindovermachine.dev/policy-system/install/language-model/
     """
     if not raw.strip():
         message = f"{env_var_name} must not be empty or whitespace-only"

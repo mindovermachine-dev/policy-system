@@ -74,7 +74,7 @@ _INVALID_AUDIT_DETAILS_FILTER_MESSAGE = (
     f"{', '.join(AUDIT_DETAILS_FILTER_KEYS)}, each with a non-empty value."
 )
 # Upper bound on the page size of `list_audit_events`, so one request cannot
-# trigger an unbounded read (`docs/coding-standards/level2-python-instructions.md`:
+# trigger an unbounded read (`docs/content/development/coding-standards/python/index.md`:
 # constrain anything that flows into query construction).
 _LIST_AUDIT_EVENTS_MAX_PAGE_SIZE = 100
 _INVALID_AUDIT_PAGE_SIZE_FILTER_MESSAGE = (

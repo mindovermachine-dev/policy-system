@@ -9,7 +9,7 @@ dev = [
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
     "pytest-xdist>=3.6.1",
-    "pyyaml>=6.0.4",   # scripts/check_mock_boundaries.py (AC-BI-009): parses docs/coding-standards/approved-mock-boundaries.yaml
+    "pyyaml>=6.0.4",   # scripts/check_mock_boundaries.py (AC-BI-009): parses scripts/approved-mock-boundaries.yaml
     "ruff==0.17.6",
     "vulture==2.16",
 ]
@@ -268,7 +268,7 @@ exclude = [
     "**/__pycache__",
     "spikes",                 # nested git repo, no .py, in .gitignore (basedpyright does NOT respect .gitignore, so this line is load-bearing)
 ]
-enableTypeIgnoreComments = false  # `# type: ignore` suppresses nothing, so the ban in level2-python-instructions.md holds under this gate; an unavoidable suppression is `# pyright: ignore[<rule>]  # <reason>`
+enableTypeIgnoreComments = false  # `# type: ignore` suppresses nothing, so the ban in the Python standard holds under this gate; an unavoidable suppression is `# pyright: ignore[<rule>]  # <reason>`
 reportMissingTypeStubs = false  # falkordb / litellm ship no py.typed. This is a stub-AVAILABILITY signal, not a type-correctness downgrade — kept as the single commented global key (AC-BI-003 permits it; verifier confirms it is the only global report* override).
 
 # --- Per-library relaxation (AC-BI-003: commented, per-library, NOT a global rule downgrade) ---

@@ -216,7 +216,7 @@ def test_no_doc_or_source_mentions_the_audit_events_missing_exit() -> None:
         _VALREF,
         _CA,
         _SA,
-        _REPO / "CONTRIBUTING.md",
+        _REPO / "docs" / "content" / "development" / "setup" / "index.md",
         _REPO / "charts" / "policy-system" / "values.yaml",
         _REPO / "charts" / "policy-system" / "templates" / "ps-state-provision-job.yaml",
         _REPO / "ps-service" / "src" / "ps_service" / "graph_gateway" / "provision.py",

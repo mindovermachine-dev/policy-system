@@ -25,7 +25,7 @@ in test (d) because the module-scoped server from (a)/(b) was still bound).
 Two spawn helpers, empirically justified:
 
 - `_spawn_via_documented_command` runs the *literal* `uv run python -m
-  ps_service` from `CONTRIBUTING.md`, used only by `running_server` (tests
+  ps_service` from the development setup page, used only by `running_server` (tests
   (a)/(b)) since the tests must prove that exact documented command
   works. Empirically confirmed (manual `ps`/`lsof` inspection during test
   development): `uv run` does NOT `exec`-replace itself — it forks a real
@@ -134,7 +134,7 @@ def _build_env(log_dir: Path, extra_env: dict[str, str] | None) -> dict[str, str
 def _spawn_via_documented_command(
     log_dir: Path, *, extra_env: dict[str, str] | None = None
 ) -> subprocess.Popen[bytes]:
-    """Spawn the exact documented local-run command from `CONTRIBUTING.md`:
+    """Spawn the exact documented local-run command from the development setup page:
     `uv run python -m ps_service`.
 
     Used where the point is proving that literal

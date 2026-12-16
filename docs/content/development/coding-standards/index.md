@@ -1,15 +1,14 @@
-<!-- © 2026 Cartman ApS. All rights reserved. -->
-# Level 1: Universal Coding Principles
-
-These principles apply to ALL code regardless of language or framework.
-They are enforced during code implementation and impact assessment.
-
 ---
+title: Coding principles
+description: The rules for all code in Policy System, in any language.
+---
+
+These rules apply to all code. [Python standard](./python/) adds the rules for Python. Where the two differ, the Python standard applies.
 
 ## Single Responsibility
 
-- A function/method does ONE thing. If it needs an "and" to describe it, split it.
-- A class/module has ONE reason to change.
+- A function/method does one thing. If it needs an "and" to describe it, split it.
+- A class/module has one reason to change.
 - Refactor to meet this — do not leave multi-purpose functions.
 
 ## Clarity Over Cleverness
@@ -31,7 +30,7 @@ They are enforced during code implementation and impact assessment.
 - Names must be pronounceable and searchable — no acronym soup or single-letter
   names outside tight loop counters.
 - Do not encode type information in names (`accountList` → `accounts`, no Hungarian notation).
-- One word per concept, used consistently: pick `fetch` OR `get` OR `retrieve`
+- One word per concept, used consistently: pick `fetch`, `get` or `retrieve`
   — not all three in the same codebase.
 - Use the project's domain vocabulary (ontology/ubiquitous language) in code.
   If a domain term exists, use it — do not invent synonyms.
@@ -41,7 +40,7 @@ They are enforced during code implementation and impact assessment.
   descriptive names for module-level or public API symbols.
 - Abbreviation policy: only universally understood abbreviations are allowed
   (`URL`, `HTTP`, `ID`, `DNS`, `API`, `SQL`, `HTML`, `CSS`).
-  If in doubt, spell it out. Casing rules for abbreviations are defined in L2 per language.
+  If in doubt, spell it out. The standard of each language sets the casing.
 
 ## Fail Fast at Boundaries
 
@@ -72,7 +71,7 @@ They are enforced during code implementation and impact assessment.
 
 - Write tests that verify behavior, not implementation.
 - Each test should have a single reason to fail.
-- Test names describe the scenario and expected outcome — specific naming conventions are defined in L2 per language.
+- Test names describe the scenario and expected outcome — the standard of each language sets the form.
 - Default to Detroit-style (classicist) unit tests: exercise real collaborators and assert on resulting state/output. Reserve mocks/stubs for true boundaries the test can't run for real (network, external services, clock, randomness) — not for internal collaborators of the unit under test. Don't assert on interactions (call counts/args) unless the interaction itself is the behavior being specified.
 
 ## Immutability by Default

@@ -13,8 +13,8 @@ MCP + REST interfaces) and **FalkorDB** (graph database). Clients: `ps-cli`, the
 
 - `uv` workspace at the repo root; members `ps-service/` and `ps-cli/`, each with its
   own `pyproject.toml` and `src/` layout. No shared internal package between them.
-- Coding standards: [`docs/coding-standards/level1-coding-principles.md`](../docs/coding-standards/level1-coding-principles.md)
-  and [`level2-python-instructions.md`](../docs/coding-standards/level2-python-instructions.md).
+- Coding standards: [coding principles](../docs/content/development/coding-standards/index.md)
+  and [Python standard](../docs/content/development/coding-standards/python/index.md).
 
 ## Quality Gates
 
@@ -34,8 +34,8 @@ MCP + REST interfaces) and **FalkorDB** (graph database). Clients: `ps-cli`, the
 ## Contribution Workflow
 
 - Issue-branch workflow via `devx-cafe/gh-tt` (`gh tt workon`, `gh tt wrapup`, `gh tt
-deliver`) — see [CONTRIBUTING.md](../CONTRIBUTING.md) for the full flow, local dev
-  setup (devcontainer or local venv + FalkorDB), and the release process.
+deliver`) — see [CONTRIBUTING.md](../CONTRIBUTING.md) for the flow. Setup,
+  testing, checks and the release process are under [docs/content/development/](../docs/content/development).
 
 ## CI And Pipeline Notes
 

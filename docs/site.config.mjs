@@ -74,7 +74,22 @@ export default {
     },
     {
       label: "Development",
-      items: [{ autogenerate: { directory: "development" } }],
+      items: [
+        "development",
+        "development/setup",
+        "development/testing",
+        "development/checks",
+        "development/coding-standards",
+        "development/coding-standards/python",
+        "development/triage",
+        "development/releasing",
+        "development/dependencies",
+        "development/falkordb-image",
+        "development/backup-verification",
+        "development/evaluator-verification",
+        "development/authentik-blueprint",
+        "development/security-test",
+      ],
     },
   ],
 };

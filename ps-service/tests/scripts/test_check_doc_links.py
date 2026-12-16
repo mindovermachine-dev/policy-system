@@ -198,7 +198,6 @@ def test_repeated_headings_get_numbered_anchors(
     [
         "docs/audits/report.md",
         "docs/regulations/rule.md",
-        "docs/templates/template.md",
         "test-data/sample.md",
         ".claude/skills/demo/assets/example.md",
     ],
@@ -223,9 +222,9 @@ def test_listed_files_are_checked_without_git(
 def test_listed_file_in_an_excluded_location_is_skipped(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    _write(tmp_path, "docs/templates/t.md", "[gone](missing.md)\n")
+    _write(tmp_path, "docs/audits/t.md", "[gone](missing.md)\n")
 
-    assert links.main(["--root", str(tmp_path), "docs/templates/t.md"]) == 0
+    assert links.main(["--root", str(tmp_path), "docs/audits/t.md"]) == 0
     assert capsys.readouterr().out == ""
 
 
@@ -243,7 +242,9 @@ def test_failure_line_has_the_documented_shape(
     _, out = _add_and_run(repo, capsys, "docs/bad.md", "[gone](missing.md)\n")
 
     assert out.startswith("check_doc_links.py: RULE doc-link-missing: ")
-    assert out.rstrip().endswith("See CONTRIBUTING.md#automated-guardrails.")
+    assert out.rstrip().endswith(
+        "See https://docs.mindovermachine.dev/policy-system/development/checks/#fix-a-failure."
+    )
 
 
 def test_tracked_documents_of_the_checked_out_tree_have_no_broken_references(

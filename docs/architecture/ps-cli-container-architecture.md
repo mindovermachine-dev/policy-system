@@ -335,7 +335,7 @@ The Solution Architecture's NFR Realization table holds no NFR for this containe
 
 ## Implementation Guide
 
-Implementation details (packages, error handling, testing infrastructure) live in the project's L2 coding standards — [`docs/coding-standards/level2-python-instructions.md`](../coding-standards/level2-python-instructions.md) — not here. This document records WHAT components exist and HOW they interact; the L2 document records HOW to build them.
+Implementation details (packages, error handling, testing infrastructure) live in the project's [Python standard](../content/development/coding-standards/python/index.md) — not here. This document records WHAT components exist and HOW they interact; the Python standardument records HOW to build them.
 
 ---
 

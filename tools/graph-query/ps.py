@@ -2,7 +2,7 @@
 # `env python3`, not a hardcoded interpreter path -- run this script
 # directly (`tools/graph-query/ps.py cypher ...`), not via `python3
 # tools/graph-query/ps.py`, so it resolves whatever python3 is first on
-# PATH (the project .venv, once activated per CONTRIBUTING.md). Running it
+# PATH (the project .venv, once activated). Running it
 # directly also lets the harness allow-tool the script itself
 # (`shell(tools/graph-query/ps.py:*)`) rather than a python interpreter --
 # an allowed `python3:*` would let an agent freelance raw Cypher via

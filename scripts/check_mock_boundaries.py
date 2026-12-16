@@ -5,7 +5,7 @@ Walks Python test files and flags two kinds of violations of the Detroit-style t
 
 1. A `mock.patch(...)`/`@patch(...)`/`mock.patch.object(...)`/`monkeypatch.setattr(...)` call
    or decorator whose resolved dotted target is not listed in
-   `docs/coding-standards/approved-mock-boundaries.yaml` and carries no
+   `scripts/approved-mock-boundaries.yaml` and carries no
    `# detroit-exception: <reason>` suppression comment.
 2. A bare `Mock()`/`MagicMock()`/`AsyncMock()` construction that is not directly consumed (or,
    within the same function, traced via a simple variable) by an already-approved-boundary
@@ -33,7 +33,7 @@ import yaml
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-DEFAULT_BOUNDARY_FILE = Path("docs/coding-standards/approved-mock-boundaries.yaml")
+DEFAULT_BOUNDARY_FILE = Path("scripts/approved-mock-boundaries.yaml")
 DEFAULT_SCAN_ROOTS = ("ps-service/tests", "ps-cli/tests")
 _EXCEPTION_MARKER = "# detroit-exception:"
 _MOCK_CONSTRUCTOR_NAMES = frozenset({"Mock", "MagicMock", "AsyncMock"})

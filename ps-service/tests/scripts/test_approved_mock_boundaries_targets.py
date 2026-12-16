@@ -18,7 +18,7 @@ import pytest
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _SCRIPT = _REPO_ROOT / "scripts" / "check_mock_boundaries.py"
-_YAML = _REPO_ROOT / "docs" / "coding-standards" / "approved-mock-boundaries.yaml"
+_YAML = _REPO_ROOT / "scripts" / "approved-mock-boundaries.yaml"
 _PREFIX = "ps_service.mcp_interface."
 
 

@@ -1,0 +1,152 @@
+---
+title: Checks
+description: The automatic checks, when they run, how to run them yourself and how to fix a failure.
+---
+
+Every check is defined once, in `.insitu.yml`. Checks are grouped in waves.
+
+## When the checks run
+
+| When | What runs |
+| --- | --- |
+| Every commit | `trunk-worthy`, in the Git hook `.githooks/pre-commit` |
+| Every push to an issue branch (`on_dev.yml`) | `trunk-worthy` and `test-changed`, side by side. A new push cancels the older run. |
+| `gh tt deliver` (`on_ready.yml`) | All checks, on several machines. The change merges only if all pass. |
+
+| Wave | Contents |
+| --- | --- |
+| `trunk-worthy` | The short checks: formatting, linting, documentation, the chart and the [rules below](#rules-of-the-short-checks) |
+| `test` | The default pytest suite and basedpyright |
+| `audit` | pip-audit and the check that action references exist |
+| `test-changed` | The tests of the changed areas, and always `ps-service/tests/scripts` |
+
+`on_ready.yml` splits the work into `trunk-worthy types audit`, `test-eval-script`, `test-deploy`, `test-service` and `test-rest`. The
+last four are the default pytest suite in four parts. `test-rest` runs everything that the other three leave out, so a new test
+directory needs no change. It also [checks the Authentik blueprint](../authentik-blueprint/) when a related file changed, which takes
+about four minutes.
+
+## Run the checks yourself
+
+The short checks, as the commit hook runs them:
+
+```bash
+gh insitu run trunk-worthy
+```
+
+All checks, for example to reproduce a failure in `on_ready.yml`:
+
+```bash
+uv sync --group dev
+gh insitu run trunk-worthy test audit
+```
+
+You do not need this before `gh tt deliver`, because `on_ready.yml` runs the same checks. The waves run in order, and a failing wave
+stops the later ones.
+
+To correct formatting and simple lint errors, run `gh insitu run fix-all`.
+
+The hook checks the working tree, not only what is staged. A commit can therefore fail on a change that you left out with
+`git add -p`.
+
+## Rules of the short checks
+
+A failing script prints `RULE <rule-id>: <file>:<line>: <what>. How to fix: <one line>`. Other tools print their own message.
+
+| Check in `.insitu.yml` | What it enforces | Command |
+| --- | --- | --- |
+| `unused-symbols` | No unused functions, variables, arguments or imports in production code (vulture, confidence 80) | `uv run vulture` |
+| `import-layering` | The layers between packages, set in `[tool.importlinter]` | `uv run lint-imports` |
+| `config-drift` | `env-var-unlisted`, `helm-value-unused`, `helm-prod-orphan`, `helm-value-undocumented` | `uv run python scripts/check_config_drift.py` |
+| `doc-links` | `doc-link-missing`, `doc-link-anchor`, `doc-path-missing` | `uv run python scripts/check_doc_links.py --tracked` |
+| `repo-hygiene` | `tracked-backup-file`, `exec-without-shebang`, `tracked-but-ignored`, `duplicate-gitignore-rule`, `readme-layout-missing-row` | `uv run python scripts/check_repo_hygiene.py` |
+| `docstring-provenance` | No issue, acceptance criterion or plan references in Python docstrings and comments | `uv run python scripts/check_docstring_provenance.py --tracked` |
+| `mock-boundary-guardrail` | Mocks only at the boundaries listed in `scripts/approved-mock-boundaries.yaml` | `uv run python scripts/check_mock_boundaries.py ps-service/tests ps-cli/tests` |
+| `ruff-check` | The lint rules, including no `print` in service code (`T201`) | `uv run ruff check .` |
+
+## Guard tests
+
+These tests are part of the default pytest suite. They need no live service. They fail, and never skip, when `helm` or the Authentik
+chart is missing. Each exemption is given with its reason at the top of the test file.
+
+### Chart workloads
+
+- **Enforces:** The main containers of a `Deployment`, `StatefulSet` or `DaemonSet` declare a `readinessProbe`. They declare a
+  `startupProbe` if, and only if, they declare a `livenessProbe`. These containers, and those of a `Job` or `CronJob`, set
+  `requests.cpu`, `requests.memory` and `limits.memory`.
+- **Exempt:** Jobs from the probe rule, and plain init containers from both rules. An init container with `restartPolicy: Always`
+  counts as a main container.
+- **Rendered with:** The default values, and `authentik.enabled=true`.
+- **Run:** `uv run pytest ps-service/tests/guardrails/test_chart_workloads.py`
+- **Fix in:** The chart templates and values
+
+### Migration coverage
+
+- **Enforces:** Every directory of `NNNN_*.sql` files under `ps-service/src/ps_service` has an entry. The entry names its database, its
+  newest migration, and the `postgres_live` tests that apply the migrations to an empty database and upgrade from the previous version.
+- **Run:** `uv run pytest ps-service/tests/guardrails/test_migration_coverage.py`
+- **Fix in:** `ps-service/tests/guardrails/migration_registry.py`
+
+### Verifier tables
+
+- **Enforces:** The backup and restore verifier fills every table that a `ps_state` or `ps_signing` migration creates, or the table is
+  on `SEED_EMPTY_EXCEPTIONS`. No list names a table that no migration creates.
+- **Run:** `uv run pytest ps-service/tests/guardrails/test_verifier_tables.py`
+- **Fix in:** `ps-service/tests/guardrails/verifier_seeding.py` and `scripts/verify-backup-restore.sh`
+
+### Script comments
+
+- **Enforces:** No comment in `scripts/deploy-ps-eval.sh`, `scripts/deploy-ps-prod.sh` or `scripts/lib/authentik-owner.sh` has an
+  acceptance criterion id or an issue number. Strings that the code needs are not comments.
+- **Run:** `uv run pytest ps-service/tests/guardrails/test_script_comment_provenance.py`
+- **Fix in:** The comments of those scripts
+
+### Install page values
+
+- **Enforces:** The example `values.yaml` on [Install with Helm](../../install/server/) renders with the release name of the page. It
+  uses the default storage class, no Azure disks, the example host and the Secrets that the page creates.
+- **Run:** `uv run pytest ps-service/tests/guardrails/test_install_page_values.py`
+- **Fix in:** `docs/content/install/server/index.md`
+
+### Site links
+
+- **Enforces:** Every address of this site in a tracked file names a page and heading that exist. So does every link on a page of this
+  site to another page, or to a document on GitHub.
+- **Run:** `uv run pytest ps-service/tests/guardrails/test_site_links.py`
+- **Fix in:** `docs/content/`
+
+## Fix a failure
+
+Fix the cause first. Add an exception only when the code is correct as it is.
+
+| Check | Exception or fix |
+| --- | --- |
+| Unused symbol that a fixed signature needs | `# noqa: V107` for an argument or `# noqa: V104` for an import, on the line, with the reason after it. There is no global list of names. |
+| Import layering | An entry in `ignore_imports` of the `entry-layer` contract, with a comment that names the open issue that removes it. Do not add one for new code. |
+| Config drift | Document the value or variable where the rule points. The only exceptions are in `PROD_ORPHAN_BASELINE` in `scripts/check_config_drift.py`, each with a reason. |
+| Broken link after a file was moved or deleted | Change the files that link to it. |
+
+### Update the API snapshot
+
+`ps-service/tests/api/test_no_drift_surface.py` fails when the REST or MCP interface differs from the snapshot in
+`ps-service/tests/fixtures/api-surface/`. If you changed the interface on purpose, create the snapshot again and format it:
+
+```bash
+UV_NO_SYNC=1 uv run python -c "import json, sys; sys.path.insert(0, 'ps-service/tests/api'); import test_no_drift_surface as t; t._SNAPSHOT.write_text(json.dumps(t._current_surface(), indent=2, sort_keys=True) + chr(10), encoding='utf-8')"
+npx --no-install prettier --write ps-service/tests/fixtures/api-surface/service-surface-before-drift-detector.json
+```
+
+## What reviewers check
+
+No tool checks these rules:
+
+- **Design:** the size of components, new dependencies between packages, names, changes to public contracts, and whether a new test adds
+  value.
+- **Security:** authorization of new routes and tools, limits on input, and how secrets are handled.
+- **Logging:** no secrets or personal data in log entries, and one set of outcome labels.
+- **Database:** the registered migration tests pass against a live Postgres (`uv run pytest -m postgres_live`). CI does not run them.
+- **Deployment:** probe timings and resource sizes fit the workload, images are pinned, and shell scripts pass shellcheck.
+- **Dependencies:** direct imports are declared, licences are allowed, and advisories are triaged.
+- **Documentation:** component documents match the solution architecture, and removed symbols appear nowhere. To prove a removal, search
+  without the audits: `git grep -n <symbol> -- . ':!docs/audits'`.
+- **Provenance:** no issue or plan references in the comments of YAML and TOML files.
+- **Tests:** no duplicated test bodies.

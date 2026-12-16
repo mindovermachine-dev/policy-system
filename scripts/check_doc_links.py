@@ -44,7 +44,6 @@ GIT_TIMEOUT_SECONDS = 30.0
 EXCLUDED_PREFIXES = (
     "docs/audits/",
     "docs/regulations/",
-    "docs/templates/",
     "test-data/",
     "node_modules/",
     ".venv/",
@@ -62,7 +61,7 @@ _LINK_PATTERN = re.compile(r"\]\(([^)\s]+)")
 _ABSOLUTE_PATTERN = re.compile(r"(?:https?|mailto):")
 _PATH_PATTERN = re.compile(rf"`((?:{PATH_ROOTS})/[\w./\-*<>]+)`")
 _HEADING_PATTERN = re.compile(r"#{1,6}\s+(.*)")
-_GUIDE = "See CONTRIBUTING.md#automated-guardrails."
+_GUIDE = "See https://docs.mindovermachine.dev/policy-system/development/checks/#fix-a-failure."
 
 
 class EnvironmentFailureError(Exception):

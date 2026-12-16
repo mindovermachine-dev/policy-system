@@ -494,10 +494,11 @@ is genuinely cross-cutting).
 ### Step 3: Classify
 
 **Goal:** Give the issue a Group, Priority (P) and Severity (S) at creation, as
-[the triage policy](../../../docs/policy/triage-policy.md) section 5 requires. The
+[the triage policy](../../../docs/content/development/triage/index.md) section 5 requires. The
 policy holds the definitions; do not restate or paraphrase them in the issue.
 
-1. **Group** — propose one of `group:1`, `group:2a`, `group:2b`, `group:3` using
+1. **Group** — propose one of `1-Prod-Impact`, `2a-Toil-Debt-Hygiene`,
+   `2b-CustOps-Hygiene`, `3-Backlog-Feature` using
    policy section 1.1 (and section 7 for edge categories).
 2. **P and S** — propose one of `P0`–`P3` and `S0`–`S3`. Use the scales that match the
    Group: policy sections 1.2 and 1.3 for Group 1 and 2b; the **2a scales in section 1.4**
@@ -602,10 +603,10 @@ or a note that the user proceeded without a strong justification (Phase 1 Step 3
      --title "<title>" \
      --body-file <temp-file> \
      --assignee @me \
-     --label "<group:*>" --label "<P*>" --label "<S*>"
+     --label "<Group label>" --label "<P*>" --label "<S*>"
    ```
 
-   Pass exactly one `group:*`, one `P*` and one `S*` label, and no `needs-triage`, when
+   Pass exactly one Group label, one `P*` and one `S*` label, and no `needs-triage`, when
    all three were confirmed. If any is unresolved, pass `--label needs-triage` plus the
    labels for the values that were resolved — never a label for an unresolved value.
 
@@ -640,4 +641,4 @@ Execution should be silent unless:
 10. **Name what is removed** — refactor and replacement issues must list superseded
     code, tests, config and docs, and carry a removal AC for each (Cleanup perspective)
 11. **Classify at creation** — every issue gets Group, P and S (Phase 3 Step 3) or
-    `needs-triage`; definitions live in `docs/policy/triage-policy.md`, never copied here
+    `needs-triage`; definitions live in `docs/content/development/triage/index.md`, never copied here

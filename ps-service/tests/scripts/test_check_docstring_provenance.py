@@ -27,7 +27,9 @@ if TYPE_CHECKING:
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SCRIPT_PATH = REPO_ROOT / "scripts" / "check_docstring_provenance.py"
 THIS_FILE = Path(__file__).resolve()
-GUIDANCE_FILES = (REPO_ROOT / "docs" / "coding-standards" / "level2-python-instructions.md",)
+GUIDANCE_FILES = (
+    REPO_ROOT / "docs" / "content" / "development" / "coding-standards" / "python" / "index.md",
+)
 GIT_TIMEOUT_SECONDS = 30
 
 

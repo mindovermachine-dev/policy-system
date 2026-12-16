@@ -11,7 +11,8 @@ isProductionProfile: false
 falkordb:
   image:
     repository: falkordb/falkordb
-    # Pinned tag; the bump procedure is in CONTRIBUTING.md.
+    # Pinned tag; to change it, see
+    # https://docs.mindovermachine.dev/policy-system/development/falkordb-image/
     tag: 6.0.3
   # The startup probe holds readiness and liveness off until the first PONG, which bounds
   # the time FalkorDB may take to load its RDB (90 x 10s = 15 min; raise

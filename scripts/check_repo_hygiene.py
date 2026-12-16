@@ -43,7 +43,7 @@ EXECUTABLE_MODE = "100755"
 SHEBANG = b"#!"
 README = "README.md"
 _ROW_PATTERN = re.compile(r"^\|\s*`([^`]+)`", re.MULTILINE)
-_GUIDE = "See CONTRIBUTING.md#automated-guardrails."
+_GUIDE = "See https://docs.mindovermachine.dev/policy-system/development/checks/#fix-a-failure."
 
 
 class EnvironmentFailureError(Exception):
