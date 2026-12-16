@@ -180,8 +180,7 @@ is not configured, or the gateway could not be created at startup. There is no d
 | Graph Cleanup, when an approval is signed | No `503`. The Compliance Officer is told that the edit could not be completed. | The edit was not made. The audit trail has an `applied` row and then a `failed` row. Read the outcome with `check-cleanup-approval`, and preview again after the restart. |
 | Regulatory Change Monitor: `POST /change-checks`, including a `finalize` or link-only re-ingest | `503`, before any graph is opened | Nothing was written. |
 | Regulatory Change Monitor: the `check-regulations` tool | `error: ...` with the same text | Nothing was written. |
-| Export: `POST /exports` | `503` | Nothing was written. Export needs the gateway to store missing embeddings. |
-| Export: `tools/curated-export/export_instrument.py` (`curated-export`) | It creates its own gateway. | It also needs the PS state database. |
+| Export: `POST /exports` | `503` | Nothing was written. Export needs the gateway to store missing embeddings, and the PS state database. |
 
 If an approval is signed while the graph is behind its log, it is settled when the graph has caught up. Until then,
 `check-cleanup-approval` gives no outcome.
@@ -224,8 +223,7 @@ Check the `ps_signing` database. When it works again, request a new approval.
 
 ### An export is refused
 
-`ps-cli export instrument` or `POST /exports` fails with HTTP 409, or `tools/curated-export/export_instrument.py` exits
-with 1.
+`ps-cli export instrument` or `POST /exports` fails with HTTP 409.
 
 | Error | Cause | Fix |
 | --- | --- | --- |
@@ -253,5 +251,4 @@ The review threshold must not be higher than the merge threshold, or PS Service 
 merged automatically.
 
 The default for Capabilities is just below the lowest score of a known duplicate (0.4359). That set has only 10 true pairs,
-so lower the value if a real duplicate is missing. To choose a value, use
-`tools/company-merge/company_merge_similarity_sweep.py` and its `--floor` check.
+so lower the value if a real duplicate is missing.

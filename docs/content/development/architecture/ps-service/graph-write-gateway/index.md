@@ -214,7 +214,7 @@ A test-side harness (`ps-service/tests/graph_gateway/equivalence_harness.py`) co
 
 ### Access to FalkorDB
 
-- **Gateway-only graph access:** no module outside the gateway package imports the FalkorDB driver or the Redis client (beyond its exception types), builds a client, or imports the gateway's write-capable connection factory. `ps-service/tests/graph_gateway/test_gateway_only_graph_access.py` scans every service module, one test per module, so a failure names the module. There is no allow-list and no per-package exemption, and the per-package write-path guards use the same scan. Test code, the disposable container fixtures, `tools/` and `spikes/` lie outside the scanned tree. The curated-export CLI `tools/curated-export/export_instrument.py` keeps its own FalkorDB use by specification.
+- **Gateway-only graph access:** no module outside the gateway package imports the FalkorDB driver or the Redis client (beyond its exception types), builds a client, or imports the gateway's write-capable connection factory. `ps-service/tests/graph_gateway/test_gateway_only_graph_access.py` scans every service module, one test per module, so a failure names the module. There is no allow-list and no per-package exemption, and the per-package write-path guards use the same scan. Test code, the disposable container fixtures, `scripts/` and `spikes/` lie outside the scanned tree.
 - **Read-only reads:** every read of a compliance graph outside the gateway is sent by a handle whose only query call is the server's read-only call (`GRAPH.RO_QUERY`). The server therefore refuses a write even if one passes the textual write-clause guard. A missing graph reads as an empty result and is not created.
 
 ### Mutation log store

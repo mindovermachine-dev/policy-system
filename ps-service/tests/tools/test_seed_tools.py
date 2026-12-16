@@ -1,4 +1,4 @@
-"""Tests for the `tools/backup-restore-verify` seed helpers.
+"""Tests for the `scripts/backup-restore-verify` seed helpers.
 
 The helpers run for real inside the ps-service pod; here only their pure parts are exercised,
 with the access-role store seam and the restore callable injected.
@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 
     from ps_service.authz.models import AccessRole
 
-_TOOLS = Path(__file__).resolve().parents[3] / "tools" / "backup-restore-verify"
+_TOOLS = Path(__file__).resolve().parents[3] / "scripts" / "backup-restore-verify"
 
 
 def _load(name: str) -> ModuleType:

@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 r"""Seed graph content so a backup and restore round trip has data to verify.
 
 Run inside the ps-service pod (it uses the service's own configuration, gateway and

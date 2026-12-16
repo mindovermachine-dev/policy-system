@@ -39,7 +39,7 @@ Always use an exact tag, never `latest`. Tags of the 4.x line start with `v` (`v
 With a local kind cluster, run:
 
 ```bash
-tools/falkordb-upgrade-proof/run_on_kind.sh --from-tag <previous-tag>
+scripts/falkordb-upgrade-proof/run_on_kind.sh --from-tag <previous-tag>
 ```
 
 The script creates a known graph with the old version, opens it with the new version, and opens it again with the old version. It exits

@@ -42,7 +42,6 @@ EXIT_ERROR = 2
 
 GIT_TIMEOUT_SECONDS = 30.0
 EXCLUDED_PREFIXES = (
-    "test-data/",
     "node_modules/",
     ".venv/",
     ".orchestrator/",
@@ -51,7 +50,7 @@ EXCLUDED_PREFIXES = (
 MARKDOWN_SUFFIXES = (".md", ".mdx")
 SKILL_ASSET_MARKER = "/assets/"
 PATH_ROOTS = (
-    "docs|ps-service|ps-cli|ps-skills|charts|scripts|tools|deploy|curated-content"
+    "docs|ps-service|ps-cli|ps-skills|charts|scripts|deploy|curated-content"
     "|internal-sources|ps-test-support|ps-test-plugin|\\.github"
 )
 

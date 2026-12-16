@@ -1,6 +1,6 @@
-"""Tests for `tools/backup-restore-verify/graph_digests.py`.
+"""Tests for `scripts/backup-restore-verify/graph_digests.py`.
 
-The tool is loaded by file path (`tools/` is not a package). Its only seam is the FalkorDB
+The tool is loaded by file path (`scripts/` is not a package). Its only seam is the FalkorDB
 driver connection (`open_read_only_database(connect=...)`): the fake driver below answers the
 digest scans from the gateway rig's in-memory graphs, so every digest asserted here is the real
 `canonical_digest` of real graph content.
@@ -24,7 +24,7 @@ if TYPE_CHECKING:
     from types import ModuleType
 
 _TOOL_PATH = (
-    Path(__file__).resolve().parents[3] / "tools" / "backup-restore-verify" / "graph_digests.py"
+    Path(__file__).resolve().parents[3] / "scripts" / "backup-restore-verify" / "graph_digests.py"
 )
 _AUDIT_EVENT_ID = "3f2b8c1e-5d4a-4b7e-9a61-0c2d7e8f9a10"
 

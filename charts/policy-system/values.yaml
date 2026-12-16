@@ -108,8 +108,8 @@ psService:
     capabilityMergeThreshold: 0.59
     # Similarity at or above which a Capability near miss is raised for review; pairs below it are
     # not. Must not exceed capabilityMergeThreshold. 0.0 raises every near miss. 0.43 is at or
-    # below the lowest labelled true duplicate (0.4359, tools/company-merge/company_merge_similarity_sweep.py
-    # --floor 0.43 PASS), so no known duplicate is hidden (#349).
+    # below the lowest labelled true duplicate (0.4359, measured in a one-time
+    # calibration), so no known duplicate is hidden (#349).
     capabilityReviewThreshold: 0.43
     # Similarity at or above which a Role near miss (two Roles of one instrument) is raised for
     # review; pairs below it are not. Roles are review-only and never merged automatically, so

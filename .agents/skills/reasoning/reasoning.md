@@ -65,18 +65,19 @@ For proposals, complex problems, or when multiple valid approaches exist:
 These are forced pause points — when a trigger fires, STOP and verify BEFORE
 proceeding. Do not rely on memory; verify against the actual artifacts.
 
-| Trigger | Verification Required | DP/WF |
-|---------|----------------------|-------|
-| User approves a proposal ("yes", "proceed", "do it") | Verify 3P algorithm was applied if the proposal involved multiple options or complex trade-offs. If 3P was skipped, apply it now before acting. | DP-003 |
-| Generating a list of items that may be referenced later | Verify IDs are assigned (AC-001, DP-001, Option A, etc.) | DP-002 |
-| Stating how an artifact, skill, or template works | Verify by reading the actual file — do not rely on mental model | DP-001 |
-| Proposing to add/skip/modify a process step | Calculate counter-cost: cost of doing AND cost of not doing | DP-004 |
-| Modifying a template or skill instruction | Verify the target template has a structural slot for any mapped data | DP-001 |
-| Evaluating competing approaches | Identify applicable standards and check alignment | DP-005 |
-| Starting skill execution | Validate prerequisites from prior workflow phases exist and are complete | WF-009 |
-| Test failures during implementation | STOP. Run full test suite. Categorize all failures by root cause before fixing any single failure. Fix root causes in order of impact (highest first). Do not reactively fix one error at a time. | DP-003 |
+| Trigger                                                 | Verification Required                                                                                                                                                                             | DP/WF  |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| User approves a proposal ("yes", "proceed", "do it")    | Verify 3P algorithm was applied if the proposal involved multiple options or complex trade-offs. If 3P was skipped, apply it now before acting.                                                   | DP-003 |
+| Generating a list of items that may be referenced later | Verify IDs are assigned (AC-001, DP-001, Option A, etc.)                                                                                                                                          | DP-002 |
+| Stating how an artifact, skill, or template works       | Verify by reading the actual file — do not rely on mental model                                                                                                                                   | DP-001 |
+| Proposing to add/skip/modify a process step             | Calculate counter-cost: cost of doing AND cost of not doing                                                                                                                                       | DP-004 |
+| Modifying a template or skill instruction               | Verify the target template has a structural slot for any mapped data                                                                                                                              | DP-001 |
+| Evaluating competing approaches                         | Identify applicable standards and check alignment                                                                                                                                                 | DP-005 |
+| Starting skill execution                                | Validate prerequisites from prior workflow phases exist and are complete                                                                                                                          | WF-009 |
+| Test failures during implementation                     | STOP. Run full test suite. Categorize all failures by root cause before fixing any single failure. Fix root causes in order of impact (highest first). Do not reactively fix one error at a time. | DP-003 |
 
 **If a trigger fires and verification fails:**
+
 - STOP and inform the user which verification failed
 - Offer to remediate before proceeding
 - Do NOT proceed without either passing verification or explicit user override

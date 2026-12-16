@@ -1,6 +1,6 @@
 """Tests that no operator-facing `--help` screen of a tool or script carries provenance.
 
-The `tools/` and `scripts/` entry points feed `--help` from argparse literals and module
+The `scripts/` entry points feed `--help` from argparse literals and module
 docstrings. The static provenance check cannot see ordinary string literals, so this test renders
 every entry point's help (and every subcommand's help) in a subprocess and applies the same
 patterns to the whitespace-normalised output.
@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 _REPO = Path(__file__).resolve().parents[3]
 _SCRIPT = _REPO / "scripts" / "check_docstring_provenance.py"
 _RENDER_TIMEOUT_SECONDS = 120
-_MIN_SCREENS = 19
+_MIN_SCREENS = 10
 _URL = re.compile(r"(?:https?://|www\.)\S+", re.IGNORECASE)
 _SUBCOMMAND_SECTION = re.compile(r"^  \{([\w,.-]+)\}", re.MULTILINE)
 _EXTRA_PATTERNS: tuple[re.Pattern[str], ...] = (
@@ -34,19 +34,10 @@ _EXTRA_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"\bslice\s*[A-Z0-9]\b", re.IGNORECASE),
 )
 ENTRY_POINTS: tuple[str, ...] = (
-    "tools/company-merge/check_baseline_preconditions.py",
-    "tools/company-merge/run_live_merge.py",
-    "tools/company-merge/company_merge_similarity_sweep.py",
-    "tools/curated-export/export_instrument.py",
-    "tools/domain-mapper/exclusion_audit.py",
-    "tools/graph-ingestion/find_capability_duplicates.py",
-    "tools/graph-ingestion/load_graph.py",
-    "tools/graph-ingestion/merge_capabilities.py",
-    "tools/graph-query/ps.py",
-    "tools/backup-restore-verify/graph_digests.py",
-    "tools/backup-restore-verify/seed_content.py",
-    "tools/backup-restore-verify/seed_grants.py",
-    "tools/backup-restore-verify/seed_state.py",
+    "scripts/backup-restore-verify/graph_digests.py",
+    "scripts/backup-restore-verify/seed_content.py",
+    "scripts/backup-restore-verify/seed_grants.py",
+    "scripts/backup-restore-verify/seed_state.py",
     "scripts/check_mock_boundaries.py",
     "scripts/grant_access_role_client.py",
     "scripts/measure_skills.py",
@@ -143,13 +134,12 @@ def test_entry_point_exists_and_help_is_provenance_free(
 def test_every_entry_point_and_subcommand_screen_is_rendered(
     screens: dict[tuple[str, ...], str],
 ) -> None:
-    """The walk covers all entry points plus the subcommand screens of graph_digests and ps."""
+    """The walk covers all entry points plus the subcommand screens of graph_digests."""
     assert len(screens) >= _MIN_SCREENS
     keys = set(screens)
-    digests = "tools/backup-restore-verify/graph_digests.py"
+    digests = "scripts/backup-restore-verify/graph_digests.py"
     assert (digests, "snapshot") in keys
     assert (digests, "compare") in keys
-    assert ("tools/graph-query/ps.py", "cypher") in keys
 
 
 def test_matcher_flags_each_provenance_shape_including_wrapped_text() -> None:

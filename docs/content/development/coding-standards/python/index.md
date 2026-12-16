@@ -57,8 +57,8 @@ A rule for PS Service or ps-cli replaces a common rule about the same subject.
 - Max cyclomatic complexity: 8 (`ruff`'s `mccabe` check), per the [cyclomatic complexity](../#cyclomatic-complexity) principle — enforced via `[tool.ruff.lint.mccabe] max-complexity = 8`; `[tool.ruff.lint.pylint] max-args = 8` matches it.
 - Absolute imports only, no relative imports (`[tool.ruff.lint.flake8-tidy-imports] ban-relative-imports = "all"`) — clearer with the `src/` layout's nested packages.
 - DRY: don't duplicate logic across modules — extract a shared function/class within the same package once a pattern repeats a third time.
-- Docstrings required on public functions/classes and anything crossing a component boundary, written against the [documentation rubric](../#documentation) and its mandatory rows (see Documentation below); the MCP tool-docstring rule under ps-service is a stricter special case of the Documentation rubric, not a separate rule. Presence is enforced by `pydocstyle` (`google` convention); tests and `tools/` are exempted from docstring rules via `per-file-ignores` — but `tools/` and `docs/**.py` are still type-checked by basedpyright.
-- Scope: config is workspace-wide from the root `pyproject.toml`, applied uniformly to `ps-service`, `ps-cli`, `tools/`, and `docs/**.py`. `spikes/` (nested git repo) contains no `.py` today and is excluded; bring it into scope when it gains Python code.
+- Docstrings required on public functions/classes and anything crossing a component boundary, written against the [documentation rubric](../#documentation) and its mandatory rows (see Documentation below); the MCP tool-docstring rule under ps-service is a stricter special case of the Documentation rubric, not a separate rule. Presence is enforced by `pydocstyle` (`google` convention); tests are exempted from docstring rules via `per-file-ignores` — but `scripts/` and `docs/**.py` are still type-checked by basedpyright.
+- Scope: config is workspace-wide from the root `pyproject.toml`, applied uniformly to `ps-service`, `ps-cli`, `scripts/`, and `docs/**.py`. `spikes/` (nested git repo) contains no `.py` today and is excluded; bring it into scope when it gains Python code.
 
 ### Documentation
 
@@ -132,8 +132,8 @@ def apply_discount(total: Decimal, rate: Decimal) -> Decimal:
 
 ### Query Safety
 
-- Parameterize Cypher queries: pass values via `params={...}`, never interpolate them into the query string — follow the existing precedent in `tools/graph-ingestion/merge_capabilities.py`'s `graph.query(query, params={"id": ...})`.
-- The one exception is labels/relationship types, which Cypher cannot parameterize (see `load_graph.py`'s `f"MATCH (n:{label})"`) — validate against the allow-list of known schema labels (`ps-service/src/ps_service/domain_schema/definition.py`) before interpolating; never interpolate a raw user- or LLM-supplied string there.
+- Parameterize Cypher queries: pass values via `params={...}`, never interpolate them into the query string — follow the existing precedent in `ps-service/src/ps_service/api/export_orchestration.py`'s `baseline_graph.query(_EXISTENCE_QUERY, params={"id": instrument_id})`.
+- The one exception is labels/relationship types, which Cypher cannot parameterize (see `f"MATCH (n:{label}) ..."` in `ps-service/src/ps_service/company_merge/graph_writer.py`) — validate against the allow-list of known schema labels (`ps-service/src/ps_service/domain_schema/definition.py`) before interpolating; never interpolate a raw user- or LLM-supplied string there.
 - The write-clause regex guard (`query_engine/cypher_query.py`'s `_WRITE_CLAUSE`) is defense-in-depth, not the boundary — the real boundary is the FalkorDB connection's own privileges: the read-only query surface (Query Engine, MCP Interface) must connect as a database user/role restricted to read-only operations.
 - Bound query cost: both a query execution timeout and a result-size cap are enforced in the read-only query surface (Query Engine / MCP Interface) — the timeout via `graph.query`'s native `timeout=` kwarg (FalkorDB aborts server-side), the row cap via caller-side Python truncation of the returned rows (never FalkorDB's global `RESULTSET_SIZE`/`GRAPH.CONFIG SET`, which is instance-wide).
 
@@ -186,7 +186,7 @@ def apply_discount(total: Decimal, rate: Decimal) -> Decimal:
 
 ### Configuration & Secrets
 
-- Environment variable convention: `PS_<COMPONENT>_<SETTING>`, e.g. `PS_FALKORDB_HOST`, `PS_FALKORDB_PORT`, `PS_FALKORDB_GRAPH` — matches the existing precedent in `tools/graph-query/ps.py`, which `mcp_interface` inherits from.
+- Environment variable convention: `PS_<COMPONENT>_<SETTING>`, e.g. `PS_FALKORDB_HOST`, `PS_FALKORDB_PORT`, `PS_FALKORDB_GRAPH` — as read in `ps-service/src/ps_service/config.py`.
 - LLM Interface routing config: `PS_LLMINTERFACE_MODEL` (chat model for `RouteCompletion`), `PS_LLMINTERFACE_EMBED_MODEL` (embedding model for `RouteEmbedding`) — plain model-name strings passed directly to `litellm.completion(model=...)`/`litellm.embedding(model=...)`, no router/fallback config. Both are new fields on the same `ServiceConfig` (`ps_service/config.py`), resolved by the same `load_config()` call as `PS_SERVICE_*`/`PS_LOGGING_DIR` — no separate config module. Provider credentials are never part of this config; LiteLLM resolves them from its own provider-specific env vars per the Common section's Configuration & Secrets rule above.
 
 ---

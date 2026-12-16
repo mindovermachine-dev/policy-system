@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Proves a FalkorDB image change keeps the data on a real PersistentVolumeClaim.
 #
-#   tools/falkordb-upgrade-proof/run_on_kind.sh --from-tag <tag> [--context kind-policy-system]
+#   scripts/falkordb-upgrade-proof/run_on_kind.sh --from-tag <tag> [--context kind-policy-system]
 #                                               [--out-dir DIR]
 #
 # Renders the chart's FalkorDB PVC, Deployment and Service (and nothing else) into a scratch

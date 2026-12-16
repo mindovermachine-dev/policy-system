@@ -1195,7 +1195,6 @@ def test_operations_guide_503_row_names_the_amendment_check_and_exports() -> Non
         "Export",
         "`POST /exports`",
         "PS state database",
-        "curated-export",
     ):
         assert needle in section, needle
 
@@ -1469,7 +1468,6 @@ def test_architecture_states_gateway_only_graph_access_and_read_only_reads() -> 
     assert "reads stay direct" not in gateway
     assert "test_gateway_only_graph_access.py" in gateway
     assert "no allow-list" in gateway
-    assert "tools/curated-export/export_instrument.py" in gateway
     assert "Every writer requests a digest checkpoint" in gateway
 
 

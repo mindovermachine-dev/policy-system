@@ -1,6 +1,6 @@
 """Curation export: turn an ingested baseline/native graph pair into a curated instrument.
 
-`export_instrument` is the one function the maintainer-only `tools/curated-export/` scripts call
+`export_instrument` is the one function the `POST /exports` orchestration calls
 to turn an already-ingested `{short}_baseline`/`{short}_native` FalkorDB graph pair into one
 curated instrument directory (`curated-content/{instrument_id}/`) plus a regenerated
 `catalog.json`. The order is fixed: embeddings are backfilled onto the live baseline graph first,

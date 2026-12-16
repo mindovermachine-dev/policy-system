@@ -9,8 +9,6 @@
     "!**/dist/**",
     "!**/spikes/**",
     "!**/docs/**",
-    "!**/tools/**",
-    "!**/test-data/**",
     "!**/.venv/**",
     "!**/.orchestrator/**",
     "!CLAUDE.md",

@@ -1,6 +1,6 @@
 """Which backup-restore seed tool fills each table the migrations create.
 
-The seed tools in `tools/backup-restore-verify` write through the service's own stores and the
+The seed tools in `scripts/backup-restore-verify` write through the service's own stores and the
 graph gateway, so their code never names a table. This declaration maps each
 `<database>.<schema>.<table>` a migration creates to the seed tool whose run leaves it non-empty.
 The verifier table guard (`test_verifier_tables.py`) requires every created table here or on
@@ -37,4 +37,4 @@ SEEDED_TABLES: Mapping[str, str] = MappingProxyType(
         "ps_signing.public.signing_credentials": "seed_state.py",
     }
 )
-"""Table to the seed tool file name (in `tools/backup-restore-verify`) that fills it."""
+"""Table to the seed tool file name (in `scripts/backup-restore-verify`) that fills it."""
