@@ -61,7 +61,7 @@ proceeding against it. From here on, "the PS Service connector" means the `ps-mc
   (one scored criterion / one section per field: `scope_in`/`scope_out`,
   `normative_commitments`, `review_cadence`, `exception_pathway`,
   `measurable_outcomes`, `capability_grouping_rationale`, per
-  `docs/artifacts/ps-domain-concepts.md`'s Policy properties table) and any
+  https://docs.mindovermachine.dev/policy-system/reference/domain-model/#policy) and any
   `Standard`/`Control` children it will need against
   `standard-rubric.md`/`standard-template.md` and
   `control-rubric.md`/`control-template.md` — `create-policy-draft` accepts

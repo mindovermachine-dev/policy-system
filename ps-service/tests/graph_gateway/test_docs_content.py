@@ -469,7 +469,9 @@ def test_architecture_component_row_and_sequence_state_the_implemented_behaviour
 
 # --- replay, digest, checkpoints, the startup gate, the harness -----------------------
 
-_DOMAIN_CONCEPTS = _REPO / "docs" / "artifacts" / "ps-domain-concepts.md"
+_DOMAIN_CONCEPTS = (
+    _REPO / "ps-service" / "src" / "ps_service" / "mcp_interface" / "ps-domain-concepts.md"
+)
 _PROCESS_HARNESS_HEADING = "### Process Harness"
 
 
@@ -636,12 +638,6 @@ def test_domain_concepts_state_the_relationship_identity_and_the_system_audit_ro
     ):
         assert needle in section, needle
     assert "Target design (not yet implemented" not in section
-
-
-def test_the_mcp_copy_of_the_domain_concepts_is_the_documented_one() -> None:
-    copy = _REPO / "ps-service" / "src" / "ps_service" / "mcp_interface" / "ps-domain-concepts.md"
-
-    assert _read(copy) == _read(_DOMAIN_CONCEPTS)
 
 
 def test_operations_guide_documents_the_503_when_the_gateway_is_not_running() -> None:
@@ -870,13 +866,6 @@ def test_solution_architecture_and_domain_concepts_name_policy_lifecycle_as_a_ga
     )
 
 
-def test_both_copies_of_the_domain_concepts_are_identical() -> None:
-    copy = _REPO / "ps-service" / "src" / "ps_service" / "mcp_interface" / "ps-domain-concepts.md"
-
-    assert _read(copy) == _read(_DOMAIN_CONCEPTS)
-    assert "since #211" in _read(copy)
-
-
 def test_operations_guide_says_draft_and_transition_tools_answer_an_error_without_a_gateway() -> (
     None
 ):
@@ -989,9 +978,6 @@ def test_solution_architecture_and_domain_concepts_name_graph_cleanup_as_a_gatew
 
     assert "Graph Cleanup" in sa.split("Cypher: read knowledge graph")[1].split("\n")[0]
     assert "Graph Cleanup (merge, release and unmerge) since #212" in section
-    assert "since #212" in _read(
-        _REPO / "ps-service" / "src" / "ps_service" / "mcp_interface" / "ps-domain-concepts.md"
-    )
 
 
 def test_operations_guide_says_graph_cleanup_without_a_gateway_records_a_failed_row() -> None:
@@ -1045,7 +1031,6 @@ def test_no_cleanup_source_or_doc_describes_a_direct_cleanup_write() -> None:
 # --- Change Monitor and Export write through the gateway -----------------------------
 
 _CURATED_README = _REPO / "curated-content" / "README.md"
-_MCP_COPY = _REPO / "ps-service" / "src" / "ps_service" / "mcp_interface" / "ps-domain-concepts.md"
 
 
 def _export_guidance() -> str:
@@ -1203,7 +1188,6 @@ def test_domain_concepts_name_restore_as_a_gateway_writer_since_214() -> None:
     assert "Restore" in section.split("since #213")[1].split("\n")[0]
     assert "since #214" in section
     assert "until then its direct writes are not in the log" not in section
-    assert _read(_MCP_COPY) == _read(_DOMAIN_CONCEPTS)
 
 
 def test_operations_guide_503_row_names_the_amendment_check_and_exports() -> None:
@@ -1342,7 +1326,6 @@ def test_domain_concepts_say_a_transaction_group_may_span_graphs() -> None:
     section = _section(_read(_DOMAIN_CONCEPTS), "### Transaction group")
 
     assert "more than one graph" in section
-    assert _read(_MCP_COPY) == _read(_DOMAIN_CONCEPTS)
 
 
 def test_architecture_restore_registration_lists_the_primitive_builders_and_they_exist() -> None:

@@ -1,9 +1,8 @@
 """The code-defined PS domain schema: the only place schema facts are typed in.
 
 `DOMAIN_SCHEMA` lists every node label (with properties, types and presence) and every edge type
-(with endpoints and cardinality) of the compliance graph. Facts are transcribed from
-`docs/artifacts/ps-domain-concepts.md`; notes are one-line summaries (the long prose stays in
-the document).
+(with endpoints and cardinality) of the compliance graph. Notes are one-line summaries; the long
+prose is in the packaged `ps-domain-concepts.md` and on the documentation site.
 """
 
 from __future__ import annotations
@@ -33,8 +32,7 @@ _SHORT_SUMMARY_NOTE = (
     "below hold the substantive content."
 )
 _GOVERNANCE_STATUS_NOTE = (
-    "Governance status, independent of implementation_status; cascades from "
-    "the parent Policy (see Policy Lifecycle, issue #134)."
+    "Governance status, independent of implementation_status; cascades from the parent Policy."
 )
 
 _REGULATORY_INSTRUMENT = Node(

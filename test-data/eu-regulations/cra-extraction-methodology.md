@@ -2,7 +2,7 @@
 
 How `cra.json` was derived from `docs/regulations/CRA.md`. This documents the actual
 determination criteria applied during extraction — the judgment calls, not just the target
-schema (that's in `docs/artifacts/ps-domain-concepts.md`). Written after a first pass under-
+schema (that's in `ps-service/src/ps_service/mcp_interface/ps-domain-concepts.md`). Written after a first pass under-
 extracted (18 requirements) by clustering distinct duties together; the criteria below are what
 replaced that pass and produced the current 74/78 requirement/obligation count.
 

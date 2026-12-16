@@ -3,6 +3,7 @@ title: Reference
 description: Commands, configuration and schemas.
 ---
 
+- [Domain model](./domain-model/): every node, property and relationship of the compliance graph.
 - [Status and metrics](./status-and-metrics/): the status endpoint, the probes and the Prometheus metrics.
 - [Service limits and timeouts](./service-limits/): timeouts, request limits and approval addresses.
 - [Evaluator security](./evaluator-security/): what the evaluator exposes and the risks that remain.

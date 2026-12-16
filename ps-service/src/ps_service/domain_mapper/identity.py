@@ -1,6 +1,6 @@
 """Pure identity functions for `ps_service.domain_mapper`.
 
-Implements the identity formulas from `docs/artifacts/ps-domain-concepts.md`. Every function is
+Implements the identity formulas from `ps-domain-concepts.md`. Every function is
 deterministic and side-effect free: the same inputs always yield the same node id, which is
 what lets re-runs `MERGE` onto existing nodes instead of duplicating them.
 

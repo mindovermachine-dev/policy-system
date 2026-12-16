@@ -2,8 +2,7 @@
 
 How `nis2.json` was derived from `docs/regulations/NIS2.md`, per the scope in `nis2-prompt.md`
 (Art. 3(1)-(4), 20, 21, 23 only). Written after the fact, like `cra-extraction-methodology.md`, to
-record the judgment calls actually applied — not just the target schema (`docs/artifacts/
-ps-domain-concepts.md`). Backfilled once GDPR extraction raised the question of whether every
+record the judgment calls actually applied — not just the target schema (`ps-service/src/ps_service/mcp_interface/ps-domain-concepts.md`). Backfilled once GDPR extraction raised the question of whether every
 regulation should get one; CRA's is the model this follows.
 
 ---

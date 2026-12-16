@@ -129,7 +129,7 @@ def apply_discount(total: Decimal, rate: Decimal) -> Decimal:
 
 ### Data Modeling
 
-- Use **Pydantic** for fixed-shape domain entities that cross component boundaries — the PS Conceptual Model types (Role, Requirement, Obligation, Capability, Policy, Standard, Control; see `docs/artifacts/ps-domain-concepts.md`) — and for any REST/MCP API request/response payloads.
+- Use **Pydantic** for fixed-shape domain entities that cross component boundaries — the PS Conceptual Model types (Role, Requirement, Obligation, Capability, Policy, Standard, Control; see `ps-service/src/ps_service/domain_schema/definition.py`) — and for any REST/MCP API request/response payloads.
 - Pydantic is also the default for LLM-structured-extraction outputs (LLM Interface, Domain Mapper) — pass a Pydantic model as the response schema rather than hand-parsing LLM text.
 - Do **not** model raw Cypher query results as per-entity Pydantic models — their shape depends on the query. Use a single generic envelope instead: `QueryResult(columns: list[str], rows: list[list[Any]], row_count: int)`, matching the shape `ps_service.query_engine` returns.
 - At a trust boundary (MCP tool args, REST payloads), a Pydantic model is a validation control, not just a modeling convenience — use `Field()` constraints (`min_length`, `pattern`, etc.) on anything that flows into query construction, file paths, or a further LLM call. Static typing (see Types Handling) catches shape mismatches at dev-time; it does not validate values at runtime.
@@ -137,7 +137,7 @@ def apply_discount(total: Decimal, rate: Decimal) -> Decimal:
 ### Query Safety
 
 - Parameterize Cypher queries: pass values via `params={...}`, never interpolate them into the query string — follow the existing precedent in `tools/graph-ingestion/merge_capabilities.py`'s `graph.query(query, params={"id": ...})`.
-- The one exception is labels/relationship types, which Cypher cannot parameterize (see `load_graph.py`'s `f"MATCH (n:{label})"`) — validate against the allow-list of known schema labels (`docs/artifacts/ps-domain-concepts.md`) before interpolating; never interpolate a raw user- or LLM-supplied string there.
+- The one exception is labels/relationship types, which Cypher cannot parameterize (see `load_graph.py`'s `f"MATCH (n:{label})"`) — validate against the allow-list of known schema labels (`ps-service/src/ps_service/domain_schema/definition.py`) before interpolating; never interpolate a raw user- or LLM-supplied string there.
 - The write-clause regex guard (`query_engine/cypher_query.py`'s `_WRITE_CLAUSE`) is defense-in-depth, not the boundary — the real boundary is the FalkorDB connection's own privileges: the read-only query surface (Query Engine, MCP Interface) must connect as a database user/role restricted to read-only operations.
 - Bound query cost: both a query execution timeout and a result-size cap are enforced in the read-only query surface (Query Engine / MCP Interface) — the timeout via `graph.query`'s native `timeout=` kwarg (FalkorDB aborts server-side), the row cap via caller-side Python truncation of the returned rows (never FalkorDB's global `RESULTSET_SIZE`/`GRAPH.CONFIG SET`, which is instance-wide).
 

@@ -22,7 +22,7 @@ import pytest
 _REPO = Path(__file__).resolve().parents[3]
 _CA = _REPO / "docs" / "architecture" / "ps-service-container-architecture.md"
 _SA = _REPO / "docs" / "architecture" / "ps-solution-architecture.md"
-_DC_DOCS = _REPO / "docs" / "artifacts" / "ps-domain-concepts.md"
+_DUPLICATES = _REPO / "docs" / "content" / "concepts" / "duplicates" / "index.md"
 _DC_PACKAGED = (
     _REPO / "ps-service" / "src" / "ps_service" / "mcp_interface" / "ps-domain-concepts.md"
 )
@@ -60,8 +60,8 @@ _PASSAGES = [
     pytest.param(_CA, "**Readers need no merge filter:**", id="ca-readers"),
     pytest.param(_CA, "**operational labels:**", id="ca-operational-labels"),
     pytest.param(_SA, "| Company Merge | Dedupes and merges", id="sa-company-merge"),
-    pytest.param(_DC_DOCS, _CAPABILITY_LIFECYCLE, id="domain-concepts-docs"),
     pytest.param(_DC_PACKAGED, _CAPABILITY_LIFECYCLE, id="domain-concepts-packaged"),
+    pytest.param(_DUPLICATES, "Markers can form a chain", id="site-duplicates"),
     pytest.param(_USER_GUIDE, "**Merged duplicates and raw Cypher.**", id="user-guide"),
     pytest.param(_QNA, "A `MergedCapability` node", id="ps-qna-skill"),
     pytest.param(_UNMERGE, "It takes only `merged_id`", id="ps-graph-cleanup-unmerge"),

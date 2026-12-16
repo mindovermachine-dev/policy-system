@@ -28,7 +28,6 @@ TRUNK_WORTHY_CHECKS = [
     "cspell",
     "markdownlint",
     "prettier",
-    "verify-domain-concepts-doc",
     "verify-domain-schema-freshness",
     "actionlint",
     "ruff-check",

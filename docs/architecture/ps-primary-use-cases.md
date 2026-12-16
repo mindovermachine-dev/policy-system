@@ -34,7 +34,7 @@ adding a regulation never modifies or deletes existing customer data.
 
 Internal regulations (e.g. an Engineering Practices standard) use the same
 domain model as external ones (`source_type: internal` — see
-[ps-domain-concepts.md](../artifacts/ps-domain-concepts.md)). Unlike external regulations, Domain
+the [Domain model](https://docs.mindovermachine.dev/policy-system/reference/domain-model/)). Unlike external regulations, Domain
 Mapper is not invoked at all for internal sources: the entire compliance spine — Role,
 Requirement, Obligation, and Capability, exactly as much as Policy, Standard, and Control — is
 **authored directly by the Policy Manager** in that same submission and minted (canonical id

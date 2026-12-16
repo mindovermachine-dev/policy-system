@@ -14,9 +14,9 @@ standards, or SoPs (e.g. an Engineering Practices standard) for ingestion into t
 compliance knowledge graph via `ps-cli ingest document`. This document tells you — or the
 AI assistant you use to do the extraction — exactly what JSON to produce.
 
-This format is deliberately independent of `docs/artifacts/ps-domain-concepts.md`, which is
-our own internal reference for the graph's ontology and identity-hashing rules. You do not
-need to read that document or reproduce its id formats. Your JSON uses **your own arbitrary
+This format is deliberately independent of the [Domain model](https://docs.mindovermachine.dev/policy-system/reference/domain-model/), the
+reference for the graph's nodes and id patterns. You do not need to read that page or reproduce
+its id formats. Your JSON uses **your own arbitrary
 local ids**; PS Service mints the real canonical ids when it ingests your file.
 
 ## Using this document with an AI assistant
@@ -396,7 +396,7 @@ new version number.
 
 ## See also
 
-- [`ps-domain-concepts.md`](./ps-domain-concepts.md) — the full internal ontology this format
-  is a customer-facing subset of, for anyone who wants the underlying rationale.
+- [The compliance graph](https://docs.mindovermachine.dev/policy-system/concepts/compliance-graph/) — the full model that this format is a
+  subset of, for anyone who wants the underlying rationale.
 - [`user-guide.md`](./user-guide.md) — end-to-end `ps-cli` usage, including how to point
   `ps-cli` at the right environment before running `ingest document`.

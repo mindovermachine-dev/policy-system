@@ -4,7 +4,8 @@
 Generic over the JSON's node/edge shape -- it needs no per-concept insert
 functions. Each node is addressed by (label, id) and MERGEd on that key; each
 edge is MERGEd between the two endpoint nodes it names. This mirrors
-docs/artifacts/ps-domain-concepts.md directly: node properties in the JSON come
+ps-service/src/ps_service/mcp_interface/ps-domain-concepts.md directly: node
+properties in the JSON come
 from each concept's Properties table, edge properties come from its
 Relationships table (e.g. `source_ref` on DEFINES/EXPRESSES), so the
 loader needs no per-label logic to place a fact on the right side of a node/edge

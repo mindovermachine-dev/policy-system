@@ -22,7 +22,7 @@ from __future__ import annotations
 import asyncio
 import inspect
 from importlib import resources
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from mcp.server.lowlevel.helper_types import ReadResourceContents
@@ -33,8 +33,10 @@ from mcp_interface._environment import build_test_server
 from ps_service.mcp_interface import cypher_tools as mcp_server
 from ps_service.mcp_interface.errors import McpResourceUnavailableError
 
+if TYPE_CHECKING:
+    from pathlib import Path
+
 _KNOWN_MARKDOWN = "# PS domain concepts\n\nRegulation → Obligation -- café ✅\n"
-_REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
 @pytest.fixture(autouse=True)
@@ -84,25 +86,6 @@ def test_domain_concepts_path_is_absolute_and_fixed() -> None:
         resources.as_file(package_root) as concrete_root,
     ):
         assert concrete_path.resolve().is_relative_to(concrete_root.resolve())
-
-
-def test_packaged_copy_matches_docs_artifacts_source() -> None:
-    """Anti-drift guard: the packaged copy is byte-identical to the source.
-
-    `docs/artifacts/ps-domain-concepts.md` is the checkout-relative canonical
-    source -- safe to reference here since tests always run inside a
-    checkout, unlike the runtime `_domain_concepts_path()` helper.
-    """
-    mcp_server._domain_concepts_path.cache_clear()  # pyright: ignore[reportPrivateUsage]  # test reaches into a module-internal cached helper by design
-
-    packaged_content = mcp_server._domain_concepts_path().read_text(  # pyright: ignore[reportPrivateUsage]  # test invokes the real module-internal path helper
-        encoding="utf-8"
-    )
-    source_content = (_REPO_ROOT / "docs" / "artifacts" / "ps-domain-concepts.md").read_text(
-        encoding="utf-8"
-    )
-
-    assert packaged_content == source_content
 
 
 def test_load_raises_domain_error_on_missing_file(
@@ -179,7 +162,7 @@ def test_read_resource_via_server_missing_file_error_is_clean(
 
 
 def test_resource_returns_the_real_packaged_document_byte_for_byte() -> None:
-    """No monkeypatching; the resource is the packaged file, equal to the docs copy."""
+    """No monkeypatching; the resource is the packaged file."""
     raw = asyncio.run(build_test_server().read_resource("psdomain://concepts"))
     [content] = [c for c in raw if isinstance(c, ReadResourceContents)]
     packaged = (
@@ -187,12 +170,8 @@ def test_resource_returns_the_real_packaged_document_byte_for_byte() -> None:
         .joinpath("ps-domain-concepts.md")
         .read_text(encoding="utf-8")
     )
-    source = (_REPO_ROOT / "docs" / "artifacts" / "ps-domain-concepts.md").read_text(
-        encoding="utf-8"
-    )
 
     assert content.content == packaged
-    assert content.content == source
 
 
 def _tool_text() -> str:

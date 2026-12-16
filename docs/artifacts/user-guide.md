@@ -555,9 +555,9 @@ Desktop. Read the audit trail with [Review the audit trail](#review-the-audit-tr
 
 ## Glossary
 
-[`docs/artifacts/ps-domain-concepts.md`](./ps-domain-concepts.md) defines the entities,
-the relationships, and the vocabulary that this guide uses (Regulatory
-Instrument, Obligation, Capability, Control, and others).
+[The compliance graph](https://docs.mindovermachine.dev/policy-system/concepts/compliance-graph/) explains the vocabulary that this guide uses (Regulatory
+Instrument, Obligation, Capability, Control, and others). The [Domain model](https://docs.mindovermachine.dev/policy-system/reference/domain-model/) lists every
+property and relationship.
 
 ---
 
