@@ -1,7 +1,7 @@
 """ps_service.graph_gateway -- the Graph Write Gateway and its mutation log.
 
 Domain path: `ps.service.graphgateway`
-(`docs/architecture/ps-solution-architecture.md`). Two halves live here:
+(`docs/content/development/architecture/components/index.md`). Two halves live here:
 
 - The store: the owner-protected, insert-only `graph_log` tables in the PS state Postgres and
   the privileged provisioning path that creates them

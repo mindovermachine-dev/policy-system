@@ -7,11 +7,10 @@ from pathlib import Path
 
 import pytest
 
-from ps_test_support.architecture_pages import all_pages, component_page
+from ps_test_support.architecture_pages import all_pages, component_page, system_page
 
 ROOT = Path(__file__).resolve().parents[3]
 DOCS = ROOT / "docs"
-SOLUTION_DOC = DOCS / "architecture" / "ps-solution-architecture.md"
 METRICS_SOURCE = ROOT / "ps-service" / "src" / "ps_service" / "metrics"
 _EXCLUDED_TREES = ("policy",)
 _NO_METRICS_CLAIMS = (
@@ -76,10 +75,10 @@ def test_the_process_harness_documents_the_metrics_route() -> None:
 
 
 def test_the_solution_architecture_lists_the_metrics_component_with_the_same_domain_path() -> None:
-    solution = SOLUTION_DOC.read_text(encoding="utf-8")
+    solution = system_page("components")
     container = all_pages()
 
-    assert "| Metrics |" in solution
+    assert "| [Metrics](../ps-service/metrics/) |" in solution
     assert "ps.service.metrics" in solution
     assert "ps.service.metrics" in container
     assert "operational metrics" in solution

@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-from ps_test_support.architecture_pages import component_path
+from ps_test_support.architecture_pages import component_path, system_path
 
 _REPO = Path(__file__).resolve().parents[3]
 _COMPANY_MERGE = component_path("Company Merge")
@@ -27,7 +27,7 @@ _EXPORT = component_path("Export")
 _RESTORE = component_path("Restore")
 _GRAPH_CLEANUP = component_path("Graph Cleanup")
 _GRAPH_WRITE_GATEWAY = component_path("Graph Write Gateway")
-_SA = _REPO / "docs" / "architecture" / "ps-solution-architecture.md"
+_COMPONENTS = system_path("components")
 _DUPLICATES = _REPO / "docs" / "content" / "concepts" / "duplicates" / "index.md"
 _DC_PACKAGED = (
     _REPO / "ps-service" / "src" / "ps_service" / "mcp_interface" / "ps-domain-concepts.md"
@@ -77,7 +77,7 @@ _PASSAGES = [
     pytest.param(_GRAPH_CLEANUP, "**Curated content and restore:**", id="ca-curated-content"),
     pytest.param(_GRAPH_CLEANUP, "**Readers need no merge filter:**", id="ca-readers"),
     pytest.param(_GRAPH_WRITE_GATEWAY, "**operational labels:**", id="ca-operational-labels"),
-    pytest.param(_SA, "| Company Merge | Dedupes and merges", id="sa-company-merge"),
+    pytest.param(_COMPONENTS, "| [Company Merge](", id="components-company-merge"),
     pytest.param(_DC_PACKAGED, _CAPABILITY_LIFECYCLE, id="domain-concepts-packaged"),
     pytest.param(_DUPLICATES, "Markers can form a chain", id="site-duplicates"),
     pytest.param(_USER_GUIDE, "**Merged duplicates and raw Cypher.**", id="user-guide"),

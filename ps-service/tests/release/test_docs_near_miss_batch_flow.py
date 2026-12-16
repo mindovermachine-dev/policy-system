@@ -11,14 +11,14 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from ps_test_support.architecture_pages import all_pages
+from ps_test_support.architecture_pages import all_pages, system_path
 
 _REPO = Path(__file__).resolve().parents[3]
 _USER_GUIDE = _REPO / "docs" / "artifacts" / "user-guide.md"
 _TROUBLESHOOTING = _REPO / "docs" / "content" / "operate" / "troubleshooting" / "index.md"
 _README = _REPO / "README.md"
 _SKILLS_README = _REPO / "ps-skills" / "readme.md"
-_CUC_06 = _REPO / "docs" / "architecture" / "ps-client-use-cases" / "cuc-06-resolve-a-near-miss.md"
+_CUC_06 = system_path("ps-client/use-cases/resolve-near-miss")
 _EMIT = _REPO / "ps-service" / "src" / "ps_service" / "audit" / "emit.py"
 
 

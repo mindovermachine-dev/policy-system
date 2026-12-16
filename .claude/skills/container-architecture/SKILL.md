@@ -26,7 +26,9 @@ has its own Container Architecture document.
 - `system-config.md` — project configuration and artifact paths
 - Domain Terms — canonical vocabulary
 - Domain Concepts — entities, relationships
-- Solution Architecture — containers, domain paths
+- Solution Architecture — containers, domain paths. In this repository:
+  `docs/content/development/architecture/index.md` (system, containers) and `components/index.md`
+  beside it (every component with its domain path)
 - User Requirements — use cases
 
 ## Outputs
@@ -34,7 +36,8 @@ has its own Container Architecture document.
 - Container Architecture document (`${SystemName}-${ContainerName}-container-architecture.md`)
 - In this repository, PS Service is a set of pages on the documentation site instead of one document:
   `docs/content/development/architecture/ps-service/index.md` (components, diagram, domain concepts,
-  use cases) and one `<component>/index.md` per component beside it
+  use cases) and one `<component>/index.md` per component beside it. PS-Cli is one page:
+  `docs/content/development/architecture/ps-cli/index.md`
 
 ## Validation
 

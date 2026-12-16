@@ -4,8 +4,8 @@ Creates Authentik invitations on behalf of the `invite_user` MCP tool, and the f
 link for the operator command `ps_service.invitations.owner_link`. Both use PS Service's own
 configured service credential (`PS_AUTHENTIK_API_TOKEN`/`PS_AUTHENTIK_BASE_URL`) -- never a
 caller-supplied token. Named for what the component does, not the vendor it calls; see the
-`ps.service.invitations` row of the Component table in
-`docs/architecture/ps-solution-architecture.md`.
+`ps.service.invitations` row of the component list in
+`docs/content/development/architecture/components/index.md`.
 
 Re-exports the audited orchestration (`invite_user_audited`), the raw call (`create_invitation`,
 `InvitationResult`, `AuthentikTransport`), the audit action (`USER_INVITE_ACTION`,

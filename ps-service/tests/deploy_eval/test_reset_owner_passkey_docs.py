@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from ps_test_support.architecture_pages import SERVICE_PAGES, component_page
+from ps_test_support.architecture_pages import SERVICE_PAGES, component_page, system_path
 
 _REPO = Path(__file__).resolve().parents[3]
 _ARTIFACTS = _REPO / "docs" / "artifacts"
@@ -31,7 +31,7 @@ _EVAL_CLIENT = _SITE / "get-started" / "evaluate" / "client" / "index.mdx"
 _EVAL_SECURITY = _SITE / "reference" / "evaluator-security" / "index.md"
 _EVAL_SCRIPT = _SITE / "reference" / "evaluator-script" / "index.md"
 _EVAL_PAGES = (_EVAL_OVERVIEW, _EVAL_SERVER, _EVAL_CLIENT, _EVAL_SECURITY, _EVAL_SCRIPT)
-_AZURE = _REPO / "docs" / "architecture" / "customer-azure-deployment.md"
+_AZURE = system_path("azure-deployment")
 
 _FLAG = "--reset-owner-passkey"
 _RESET_HEADING = "## Replace the owner's passkeys"
@@ -211,7 +211,7 @@ def test_azure_deployment_lists_the_release_version_check_among_the_preflight_ch
 
 _PRE_UPGRADE_LINK_LOCATIONS = {
     "install-guide-upgrade": (_INSTALL, "## Upgrading an existing install"),
-    "azure-authentik": (_AZURE, "### Authentik"),
+    "azure-authentik": (_AZURE, "## Authentik"),
 }
 
 

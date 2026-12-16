@@ -16,7 +16,14 @@ from pathlib import Path
 
 import pytest
 
-from ps_test_support.architecture_pages import SERVICE_PAGES, all_pages, component_page
+from ps_test_support.architecture_pages import (
+    SERVICE_PAGES,
+    all_pages,
+    all_system_pages,
+    component_page,
+    system_page,
+    system_paths,
+)
 
 _REPO = Path(__file__).resolve().parents[3]
 _SITE = _REPO / "docs" / "content"
@@ -40,7 +47,6 @@ _INSTALL = _REPO / "docs" / "artifacts" / "installation-guide.md"
 _EVAL_SERVER = _REPO / "docs" / "content" / "get-started" / "evaluate" / "server" / "index.mdx"
 _VALREF = _REPO / "docs" / "content" / "reference" / "helm-values" / "index.md"
 _LANGUAGE_MODEL = _REPO / "docs" / "content" / "install" / "language-model" / "index.md"
-_SA = _REPO / "docs" / "architecture" / "ps-solution-architecture.md"
 _PROVISION_COMMAND = "python -m ps_service.graph_gateway.provision"
 _MISSING_MIGRATION = "graph_gateway/0001_graph_mutation_log.sql"
 _BACKUP_COMMAND = (
@@ -196,9 +202,10 @@ def test_ca_states_the_command_link_is_optional_at_the_store_and_the_gateway() -
 def test_solution_architecture_persistence_row_mentions_privileged_provisioning(
     needle: str,
 ) -> None:
-    sa = _read(_SA)
+    components = system_page("components")
+    row = next(line for line in components.splitlines() if line.startswith("| [Persistence]("))
 
-    assert needle in sa
+    assert needle in row
 
 
 _RETIRED_PHRASES = (
@@ -215,7 +222,7 @@ def test_no_doc_or_source_mentions_the_audit_events_missing_exit() -> None:
         _INSTALL,
         _VALREF,
         *sorted(SERVICE_PAGES.rglob("*.md")),
-        _SA,
+        *system_paths(),
         _REPO / "docs" / "content" / "development" / "setup" / "index.md",
         _REPO / "charts" / "policy-system" / "values.yaml",
         _REPO / "charts" / "policy-system" / "templates" / "ps-state-provision-job.yaml",
@@ -710,7 +717,7 @@ def test_architecture_restore_registration_lists_no_deleted_interim_module() -> 
 
 def test_no_target_design_marker_of_issue_214_is_left_in_the_architecture_documents() -> None:
     ca = all_pages()
-    sa = _read(_SA)
+    sa = all_system_pages()
 
     assert "(target design, #214)" not in ca
     assert "#214 target design" not in ca
@@ -850,7 +857,7 @@ def test_architecture_audit_event_id_is_optional_on_a_mutation_group() -> None:
 def test_solution_architecture_and_domain_concepts_name_policy_lifecycle_as_a_gateway_writer() -> (
     None
 ):
-    sa = _read(_SA)
+    sa = all_system_pages()
     section = _section(_read(_DOMAIN_CONCEPTS), "## Graph Write Gateway and Mutation Log")
 
     writer_edge = sa.split("Cypher: read knowledge graph")[1].split("\n")[0]
@@ -969,7 +976,7 @@ def test_architecture_graph_cleanup_actions_submit_one_gateway_group() -> None:
 
 
 def test_solution_architecture_and_domain_concepts_name_graph_cleanup_as_a_gateway_writer() -> None:
-    sa = _read(_SA)
+    sa = all_system_pages()
     section = _section(_read(_DOMAIN_CONCEPTS), "## Graph Write Gateway and Mutation Log")
 
     assert "Graph Cleanup" in sa.split("Cypher: read knowledge graph")[1].split("\n")[0]
@@ -1159,7 +1166,7 @@ def test_architecture_check_regulations_row_says_link_only_runs_write_the_audit_
 
 def test_architecture_names_change_monitor_and_export_as_gateway_writers() -> None:
     gateway = component_page("Graph Write Gateway")
-    sa = _read(_SA)
+    sa = all_system_pages()
 
     assert "Regulatory Change Monitor (re-ingest succession) is its sixth" in gateway
     assert "Export (embedding backfill) is its seventh" in gateway
@@ -1714,7 +1721,7 @@ def test_no_old_backup_statements() -> None:
     assert "Reload the FalkorDB data" not in install
     assert "operate/restore/" in _collapse(_read(_EVAL_SERVER))
 
-    sa = _collapse(_read(_SA))
+    sa = _collapse(all_system_pages())
     for absent in ("(target)", "mutation log, target)"):
         assert absent not in sa, absent
 
@@ -1757,7 +1764,7 @@ def test_operations_guide_restore_says_the_gated_check_needs_a_ready_token() -> 
 
 def test_architecture_documents_state_the_probe_and_anonymous_status_carry_no_names() -> None:
     ca = _collapsed(all_pages())
-    sa = _collapsed(_read(_SA))
+    sa = _collapsed(all_system_pages())
 
     assert 'the `/readyz` body is `{"status": "ready" | "not_ready"}` for every caller' in ca
     assert "never answered `401`" in ca

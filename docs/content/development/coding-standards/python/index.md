@@ -117,7 +117,7 @@ def apply_discount(total: Decimal, rate: Decimal) -> Decimal:
 
 ### Project Structure
 
-- Component module names under `ps_service/` must match the "Domain path" column of the [solution architecture](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/architecture/ps-solution-architecture.md), via a mechanical transform: take the domain path's last segment and insert underscores at word boundaries (`ps.service.domainmapper` → `ps_service/domain_mapper/`). If a module is renamed, update the domain path in the architecture doc in the same change — they must never drift apart.
+- Component module names under `ps_service/` must match the "Domain path" column of the [component list](../../architecture/components/), via a mechanical transform: take the domain path's last segment and insert underscores at word boundaries (`ps.service.domainmapper` → `ps_service/domain_mapper/`). If a module is renamed, update the domain path in the component list in the same change — they must never drift apart.
 
 ### Naming Conventions
 

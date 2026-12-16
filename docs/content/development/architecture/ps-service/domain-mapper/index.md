@@ -225,8 +225,8 @@ Each stage submits one group:
 
 **Adversarial source text.** The text of the regulation is sent in the user message, between `<regulation_text>` tags, and is
 never put in the system prompt. There is no other mitigation: the extraction prompt does not tell the model to treat the text
-as data, and misleading output is not detected. See the Risks & Concerns of
-`docs/architecture/ps-solution-architecture.md`.
+as data, and misleading output is not detected. See
+[Risks and open questions](../../risks/#regulation-text-can-influence-the-language-model).
 
 **Extraction is not deterministic.** A retried run can word the same source text differently. The id of an Obligation, a Role
 or a Capability is a hash of its text, so the same meaning can get a second id and is not caught as a duplicate. A

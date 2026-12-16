@@ -16,7 +16,8 @@ if TYPE_CHECKING:
     from conftest import DeployPsFixture
 
 VALID_CONFIG = """# scripts/ps-defaults.conf — evaluator-tunable Azure customer-tenant deployment
-# defaults (issue #111). No secrets. See docs/architecture/customer-azure-deployment.md.
+# defaults (issue #111). No secrets.
+# See docs/content/development/architecture/azure-deployment/index.md.
 
 LLM_REGION_CANDIDATES=(swedencentral francecentral westeurope germanywestcentral)
 LLM_CHAT_MODEL_NAME="gpt-5.4-mini"

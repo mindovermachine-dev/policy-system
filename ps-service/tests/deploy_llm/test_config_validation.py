@@ -19,7 +19,8 @@ CONFIG_DISPLAY_PATH = "scripts/llm-defaults.conf"
 BASH_SHEBANG = "#!/usr/bin/env bash"
 
 VALID_CONFIG = """# scripts/llm-defaults.conf — evaluator-tunable Azure LLM bootstrap defaults
-# (issue #105). No secrets. See docs/architecture/customer-azure-llm-bootstrap.md.
+# (issue #105). No secrets.
+# See docs/content/development/architecture/azure-language-model/index.md.
 
 LLM_REGION=swedencentral
 LLM_REGION_CANDIDATES=(swedencentral francecentral westeurope germanywestcentral)

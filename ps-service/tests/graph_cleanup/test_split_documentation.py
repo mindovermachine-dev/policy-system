@@ -14,20 +14,14 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from ps_test_support.architecture_pages import all_pages
+from ps_test_support.architecture_pages import all_pages, system_path
 
 _REPO = Path(__file__).resolve().parents[3]
 _USER_GUIDE = _REPO / "docs" / "artifacts" / "user-guide.md"
 _DOMAIN_CONCEPTS = (
     _REPO / "ps-service" / "src" / "ps_service" / "mcp_interface" / "ps-domain-concepts.md"
 )
-_CLEANUP_USE_CASE = (
-    _REPO
-    / "docs"
-    / "architecture"
-    / "ps-client-use-cases"
-    / "cuc-07-merge-duplicate-capabilities-obligations.md"
-)
+_CLEANUP_USE_CASE = system_path("ps-client/use-cases/merge-duplicates")
 _SKILL_ERROR_REFERENCE = (
     _REPO
     / "ps-skills"

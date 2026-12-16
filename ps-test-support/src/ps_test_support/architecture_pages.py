@@ -61,3 +61,45 @@ def all_pages() -> str:
     """
     components = sorted(SERVICE_PAGES.glob("*/index.md"))
     return "\n".join([index_page(), *(page.read_text(encoding="utf-8") for page in components)])
+
+
+def system_page(name: str = "") -> str:
+    """Read one page about the whole system.
+
+    Args:
+        name: Folder of the page, for example `components`. Empty for the architecture page itself.
+
+    Returns:
+        The page text.
+    """
+    return system_path(name).read_text(encoding="utf-8")
+
+
+def system_path(name: str = "") -> Path:
+    """Locate one page about the whole system.
+
+    Args:
+        name: Folder of the page, for example `components`. Empty for the architecture page itself.
+
+    Returns:
+        The path of the page.
+    """
+    return SERVICE_PAGES.parent / name / "index.md"
+
+
+def system_paths() -> tuple[Path, ...]:
+    """Locate every page about the whole system.
+
+    Returns:
+        The paths of the architecture page and of the component, use case and risk pages.
+    """
+    return tuple(system_path(name) for name in ("", "components", "use-cases", "risks"))
+
+
+def all_system_pages() -> str:
+    """Read every page about the whole system.
+
+    Returns:
+        The text of the pages, the architecture page first.
+    """
+    return "\n".join(path.read_text(encoding="utf-8") for path in system_paths())

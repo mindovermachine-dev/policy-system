@@ -2,8 +2,7 @@
 # Shared naming helpers for scripts/deploy-llm.sh, scripts/sync-llm-secrets-to-kind.sh
 # (issue #105), and scripts/deploy-ps-prod.sh (issue #111) -- all three scripts compute the same
 # subscription-hash-derived resource names
-# (docs/architecture/customer-azure-llm-bootstrap.md#naming--idempotency;
-# docs/architecture/customer-azure-deployment.md for deploy-ps-prod.sh's own additions below).
+# (the section "Names" in docs/content/development/architecture/azure-deployment/index.md).
 #
 # Sourced, never executed (mode 100644):
 #   source "$script_dir/lib/deploy-llm-common.sh"

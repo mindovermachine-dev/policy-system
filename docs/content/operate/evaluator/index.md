@@ -139,7 +139,10 @@ cluster has a new Authentik.
 
 ## Replace the Azure API key
 
-1. Create a new value for the API key that is not active in Key Vault:
+The Azure account has two keys. Replace both, so that no old key stays valid and a later run of `scripts/deploy-llm.sh` cannot
+bring one back. PS Service cannot call the models from the second run in step 1 until you finish step 3.
+
+1. Run this command twice. Each run creates a new value for the key that is not in Key Vault, and writes it to Key Vault.
 
    ```bash
    scripts/deploy-llm.sh --rotate-key
@@ -149,6 +152,12 @@ cluster has a new Authentik.
 
    ```bash
    scripts/sync-llm-secrets-to-kind.sh
+   ```
+
+3. Restart PS Service, which reads the key only when it starts:
+
+   ```bash
+   kubectl rollout restart deployment/policy-system-ps-service
    ```
 
 ## Remove the Azure resources

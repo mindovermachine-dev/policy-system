@@ -14,11 +14,11 @@ import ast
 import re
 from pathlib import Path
 
-from ps_test_support.architecture_pages import all_pages, component_path
+from ps_test_support.architecture_pages import all_pages, component_path, system_path
 
 _REPO = Path(__file__).resolve().parents[2]
-_SOLUTION = _REPO / "docs" / "architecture" / "ps-solution-architecture.md"
-_CLI_ARCH = _REPO / "docs" / "architecture" / "ps-cli-container-architecture.md"
+_COMPONENTS = system_path("components")
+_CLI_ARCH = _REPO / "docs" / "content" / "development" / "architecture" / "ps-cli" / "index.md"
 _SITE = _REPO / "docs" / "content"
 _LIMITS = _SITE / "reference" / "service-limits" / "index.md"
 _TROUBLESHOOTING = _SITE / "operate" / "troubleshooting" / "index.md"
@@ -108,7 +108,7 @@ def test_removed_retry_symbols_are_gone_from_the_service_and_docs() -> None:
     names = ("_retry_gating_dependencies", "_graph_replay_probe", "ready_retry")
     roots = (
         _REPO / "ps-service",
-        _REPO / "docs" / "architecture",
+        _REPO / "docs" / "research",
         _REPO / "docs" / "artifacts",
         _SITE,
     )
@@ -141,7 +141,7 @@ def test_the_mid_run_recovery_test_never_marks_the_dependency_healthy_itself() -
 
 
 def test_architecture_docs_name_status_as_the_only_client_status_surface() -> None:
-    for path in (component_path("Process Harness"), _SOLUTION, _CLI_ARCH):
+    for path in (component_path("Process Harness"), _COMPONENTS, _CLI_ARCH):
         text = _collapsed(path.read_text(encoding="utf-8"))
         assert "`/status` is the only client-facing status surface" in text, path.name
         assert "`/livez` and `/readyz` are orchestrator-only and in-cluster" in text, path.name
