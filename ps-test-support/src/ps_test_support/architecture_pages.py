@@ -85,21 +85,3 @@ def system_path(name: str = "") -> Path:
         The path of the page.
     """
     return SERVICE_PAGES.parent / name / "index.md"
-
-
-def system_paths() -> tuple[Path, ...]:
-    """Locate every page about the whole system.
-
-    Returns:
-        The paths of the architecture page and of the component, use case and risk pages.
-    """
-    return tuple(system_path(name) for name in ("", "components", "use-cases", "risks"))
-
-
-def all_system_pages() -> str:
-    """Read every page about the whole system.
-
-    Returns:
-        The text of the pages, the architecture page first.
-    """
-    return "\n".join(path.read_text(encoding="utf-8") for path in system_paths())
