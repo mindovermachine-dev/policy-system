@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Seed access-role grants so a backup and restore round trip has authorization data to verify.
 
 Run inside the ps-service pod (it reads the service's own configuration from the environment):

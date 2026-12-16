@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 r"""Digest snapshots of FalkorDB graphs for verifying a backup and restore round trip.
 
     graph_digests.py snapshot --graph NAME [--graph NAME ...] --out FILE [--host H] [--port P]

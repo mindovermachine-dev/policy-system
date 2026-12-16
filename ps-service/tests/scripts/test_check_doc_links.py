@@ -196,7 +196,7 @@ def test_repeated_headings_get_numbered_anchors(
 @pytest.mark.parametrize(
     "excluded",
     [
-        "test-data/sample.md",
+        "spikes/sample.md",
         ".claude/skills/demo/assets/example.md",
     ],
 )
@@ -220,9 +220,9 @@ def test_listed_files_are_checked_without_git(
 def test_listed_file_in_an_excluded_location_is_skipped(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    _write(tmp_path, "test-data/t.md", "[gone](missing.md)\n")
+    _write(tmp_path, "spikes/t.md", "[gone](missing.md)\n")
 
-    assert links.main(["--root", str(tmp_path), "test-data/t.md"]) == 0
+    assert links.main(["--root", str(tmp_path), "spikes/t.md"]) == 0
     assert capsys.readouterr().out == ""
 
 

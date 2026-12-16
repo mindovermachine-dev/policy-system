@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Seed one synthetic row in each state table a backup and restore round trip must preserve.
 
 Run inside the ps-service pod (it reads the service's own configuration from the environment):

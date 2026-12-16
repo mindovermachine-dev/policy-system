@@ -1,8 +1,6 @@
 tmp/**
 docs/**
-test-data/**
 spikes/**
-tools/**
 charts/**/templates/**
 # Holds tables that `python -m ps_service.domain_schema write-docs` generates and checks byte for
 # byte, so it can't be independently formatted.

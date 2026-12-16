@@ -9,9 +9,8 @@ handle. One test per module, so a failure names the module (`<dotted module>: <f
 There is no allow-list and no per-package exemption: the connection helpers of the components are
 read-only delegates and the per-package guards (`test_no_graph_write_path.py`) use this same scan.
 Excluded by construction (they lie outside the scanned tree): test code and the disposable
-container fixtures under `ps-service/tests`, `tools/` (the curated-export CLI keeps its own
-FalkorDB use by specification) and the spike directories. The only package excluded inside the
-tree is `graph_gateway/` itself.
+container fixtures under `ps-service/tests`, `scripts/` and the spike directories. The only package
+excluded inside the tree is `graph_gateway/` itself.
 
 The guard walks the tree with the same `iter_service_modules` helper as the Cypher vocabulary scan
 (`domain_schema/test_cypher_vocabulary_scan.py`), so the two cannot diverge.

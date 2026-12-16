@@ -28,7 +28,6 @@ _EXCLUDED_PREFIXES = ("spikes/",)
 _MUST_BE_SCANNED = (
     ".devcontainer/docker-compose.yml",
     "docs/content/reference/helm-values/index.md",
-    "tools/graph-ingestion/load_graph.py",
     "charts/policy-system/tests/falkordb-deployment_test.yaml",
     "ps-service/tests/test_container_image.py",
 )

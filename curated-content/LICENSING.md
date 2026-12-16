@@ -23,8 +23,7 @@ acknowledging the source, not distorting the original meaning or wording, and no
 holding the EU institutions liable for how the reused content is subsequently used,
 unless a specific document states an exception. Neither of the instruments curated
 here (CRA, `32024R2847`; GDPR, `32016R0679`) carries such an exception, nor does NIS2
-(`32022L2555`), whose frozen baseline is kept as test data under
-`test-data/similarity-corpus/` — each was individually checked (EUR-Lex's own legal
+(`32022L2555`), which is not curated here — each was individually checked (EUR-Lex's own legal
 notice) and found to state only the standard Commission Decision 2011/833/EU reuse
 terms, with no instrument-specific restriction. Verbatim EU legal-act text exported into this folder's
 `{instrument_id}/` artifacts (baseline and native structural graphs alike) is

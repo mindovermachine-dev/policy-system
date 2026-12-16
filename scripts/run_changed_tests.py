@@ -57,7 +57,7 @@ AREAS: dict[str, tuple[str, ...]] = {
     "scripts/lib/deploy-llm-common.sh": (f"{SERVICE_TESTS}/deploy_llm",),
     "scripts/release/": (f"{SERVICE_TESTS}/release",),
     "scripts/sync-llm-secrets-to-kind.sh": (f"{SERVICE_TESTS}/deploy_llm",),
-    "tools/": (f"{SERVICE_TESTS}/tools",),
+    "scripts/backup-restore-verify/": (f"{SERVICE_TESTS}/tools",),
 }
 
 

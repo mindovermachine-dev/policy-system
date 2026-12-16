@@ -9,8 +9,6 @@ from __future__ import annotations
 
 import base64
 import dataclasses
-import importlib.util
-import sys
 from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
@@ -436,60 +434,6 @@ def test_the_restore_keeps_the_graph_name_resolved_at_load(
     )
 
     assert names == ["first_name"]
-
-
-_LIVE_MERGE_SCRIPT = (
-    Path(__file__).resolve().parents[2] / "tools" / "company-merge" / "run_live_merge.py"
-)
-
-
-class _ProviderReachedError(Exception):
-    """Raised by the graph provider once the approval gate let the run through."""
-
-
-def test_the_live_merge_approval_gate_keeps_the_graph_name_resolved_at_load(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """The approval is checked against the name `load_config()` resolved, not a later one."""
-    monkeypatch.setenv(_VARIABLE, "first_name")
-    config = dataclasses.replace(
-        load_config(),
-        llm_interface_embed_model="azure/embed",
-        company_merge_capability_merge_threshold=0.83,
-        company_merge_capability_review_threshold=0.5,
-        company_merge_role_review_threshold=0.5,
-    )
-    monkeypatch.setenv(_VARIABLE, "second_name")
-    approval = tmp_path / "approval.md"
-    approval.write_text(
-        "approved_by: operator\n"
-        "approved_at: 2026-09-13T10:00:00Z\n"
-        "scope: CRA-1.0,GDPR-1.0,NIS2-1.0\n"
-        "target_graph: first_name\n"
-        "precondition_check_result: cra_baseline: 0 violations - GO\n"
-        "confirmation_phrase: I APPROVE THE LIVE MERGE INTO policy_system\n",
-        encoding="utf-8",
-    )
-    spec = importlib.util.spec_from_file_location("_live_merge_guard", _LIVE_MERGE_SCRIPT)
-    assert spec is not None
-    assert spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    monkeypatch.setitem(sys.modules, "_live_merge_guard", module)
-    spec.loader.exec_module(module)
-    provider_calls: list[str] = []
-
-    def provider(graph_name: str) -> object:
-        provider_calls.append(graph_name)
-        raise _ProviderReachedError
-
-    exit_code = module.main(
-        ["--approval-file", str(approval), "--run-kind", "initial"],
-        graph_provider=provider,
-        load_service_config=lambda: config,
-    )
-
-    assert exit_code == 1
-    assert provider_calls != []
 
 
 def test_the_mcp_graph_keeps_the_graph_name_resolved_at_load(

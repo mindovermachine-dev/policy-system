@@ -2,7 +2,7 @@
 
 `scripts/verify-backup-restore.sh` counts every table of `ps_state` and `ps_signing` and fails a
 round trip whose seeded cluster leaves a table empty, unless `SEED_EMPTY_EXCEPTIONS` lists it with
-a reason. The seed tools in `tools/backup-restore-verify` write through the service's stores, so
+a reason. The seed tools in `scripts/backup-restore-verify` write through the service's stores, so
 their code never names a table; `guardrails/verifier_seeding.py` declares which tool fills each
 one. This guard holds the declaration, the exception list and the migrations to each other: a new
 table must be declared or excepted, and neither list may name a table no migration creates. The
@@ -34,7 +34,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 SCRIPT = REPO_ROOT / "scripts" / "verify-backup-restore.sh"
-TOOLS_DIR = REPO_ROOT / "tools" / "backup-restore-verify"
+TOOLS_DIR = REPO_ROOT / "scripts" / "backup-restore-verify"
 
 SUBPROCESS_TIMEOUT_SECONDS = 30.0
 
@@ -137,8 +137,8 @@ def _declaration_problems(
             )
         if not (tools_dir / tool).is_file():
             problems.append(
-                f"{table}: declared seeded by {tool}, which is not in tools/backup-restore-verify."
-                " How to fix: name an existing seed tool"
+                f"{table}: declared seeded by {tool}, which is not in "
+                "scripts/backup-restore-verify. How to fix: name an existing seed tool"
             )
         elif tool not in run_tools:
             problems.append(
@@ -166,7 +166,7 @@ def _verifier_table_problems(
     excepted = {entry.partition("|")[0] for entry in exceptions}
     problems = [
         f"{table}: created by a migration but neither seeded by a tool in "
-        "tools/backup-restore-verify nor on SEED_EMPTY_EXCEPTIONS in "
+        "scripts/backup-restore-verify nor on SEED_EMPTY_EXCEPTIONS in "
         "scripts/verify-backup-restore.sh. How to fix: declare its seed tool in "
         "guardrails/verifier_seeding.py, or add `<table>|<reason>` to SEED_EMPTY_EXCEPTIONS"
         for table in sorted(created)
@@ -232,7 +232,7 @@ def test_a_migration_table_neither_seeded_nor_excepted_is_reported(tools_dir: Pa
     assert _check(tools_dir, seeded={}) == [
         (
             "ps_state.public.widgets: created by a migration but neither seeded by a tool in "
-            "tools/backup-restore-verify nor on SEED_EMPTY_EXCEPTIONS in "
+            "scripts/backup-restore-verify nor on SEED_EMPTY_EXCEPTIONS in "
             "scripts/verify-backup-restore.sh. How to fix: declare its seed tool in "
             "guardrails/verifier_seeding.py, or add `<table>|<reason>` to SEED_EMPTY_EXCEPTIONS"
         )
@@ -290,7 +290,7 @@ def test_a_seeding_tool_missing_from_the_tools_directory_is_reported(tools_dir: 
     assert _check(tools_dir) == [
         (
             "ps_state.public.widgets: declared seeded by seed_widgets.py, which is not in "
-            "tools/backup-restore-verify. How to fix: name an existing seed tool"
+            "scripts/backup-restore-verify. How to fix: name an existing seed tool"
         )
     ]
 

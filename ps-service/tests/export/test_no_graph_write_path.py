@@ -6,9 +6,7 @@ apply machinery, or pass write Cypher to a graph handle. The scan is
 `graph_gateway.write_path_scan` (an AST walk of the literals passed to `query` and its siblings,
 never docstrings or prose). No module is
 exempt: `falkordb_connection.py` is a read-only handle over the gateway and is scanned like the
-others. The REST orchestration (`api/export_orchestration.py`) is scanned too, and the maintainer
-CLI shim (`tools/curated-export/export_instrument.py`) is checked for write Cypher only: its own
-read connection stays outside the architecture guard by specification.
+others. The REST orchestration (`api/export_orchestration.py`) is scanned too.
 
 Positive half: the backfill reaches the gateway sink `submit_or_raise`, `export_instrument`
 reaches the backfill, and `run_export` hands the gateway and the audit row to the delegate.
@@ -33,7 +31,6 @@ import ps_service.export as export_package
 _ROOT = Path(export_package.__file__).parent
 _API = Path(api_package.__file__).parent
 _TESTS = Path(__file__).parent
-_CLI = Path(__file__).resolve().parents[3] / "tools" / "curated-export" / "export_instrument.py"
 _GATEWAY_SINK = "submit_or_raise"
 _REMOVED_SYMBOLS = re.compile(r"\b_write_embedding\b")
 _THIS_FILE = Path(__file__).name
@@ -68,15 +65,6 @@ def test_the_rest_orchestration_is_clean_under_the_shared_scan() -> None:
     assert scan_source((_API / "export_orchestration.py").read_text(encoding="utf-8")) == []
 
 
-def test_the_cli_shim_passes_no_write_cypher() -> None:
-    # The shim is a script-level composition root with its own read connection, outside the
-    # architecture guard by specification (it is not part of the service tree). It must still
-    # issue no write Cypher and name no apply machinery.
-    findings = scan_source(_CLI.read_text(encoding="utf-8"))
-
-    assert [f for f in findings if "imports falkordb" not in f and "calls FalkorDB" not in f] == []
-
-
 def test_the_backfill_reaches_the_gateway_sink() -> None:
     source = (_ROOT / "embeddings.py").read_text(encoding="utf-8")
 
@@ -105,7 +93,6 @@ def test_no_removed_symbol_is_named_in_the_source_or_the_tests() -> None:
         *_modules(),
         *(p for p in _TESTS.rglob("*.py") if p.name != _THIS_FILE),
         *_API.glob("export*.py"),
-        _CLI,
     ]
 
     hits = [

@@ -65,7 +65,7 @@
 #         ENGPRAC-1.0 and CRA-1.0, the first imports draft Policy/Standard/Control nodes) through
 #         the restore path, grants access roles through the access-role store and writes one
 #         synthetic row to each of the runtime-config, ingestion-run, pending-approval and
-#         signing-credential tables, by piping tools/backup-restore-verify/seed_content.py,
+#         signing-credential tables, by piping scripts/backup-restore-verify/seed_content.py,
 #         seed_grants.py and seed_state.py into the ps-service pod. It then logs the counts and
 #         exits 1, naming each table, if any table of `ps_state` or `ps_signing` still holds no
 #         row, unless SEED_EMPTY_EXCEPTIONS lists it with a reason (the list is empty).
@@ -85,7 +85,7 @@
 # Refuses to run unless the active kubectl context is kind-* or named by --allow-context.
 # Semantic log lines (event=<name> key=value ...) go to stderr; stdout carries only results.
 #
-# The digest tool runs inside the ps-service pod with the read-only FalkorDB handle (tools/
+# The digest tool runs inside the ps-service pod with the read-only FalkorDB handle (scripts/
 # backup-restore-verify/graph_digests.py); the compare of two snapshots runs on this machine
 # through `uv run`.
 #
@@ -133,7 +133,7 @@ readonly START_TIMEOUT="300s"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 readonly SCRIPT_DIR REPO_ROOT
-readonly TOOLS_DIR="${REPO_ROOT}/tools/backup-restore-verify"
+readonly TOOLS_DIR="${REPO_ROOT}/scripts/backup-restore-verify"
 readonly USAGE="Usage: scripts/verify-backup-restore.sh {backup [--out-dir DIR]|counts|retain-secrets [--chart REF] [--chart-version V]|restore --artifact FILE [--chart REF] [--chart-version V] [--yes]|verify-provision|wait-ready [--interval S] [--timeout S]|seed [--instrument ID ...]|e2e [--out-dir DIR] [--instrument ID ...] [--yes] [--skip-restore]} [--allow-context CTX]"
 
 KUBE_CONTEXT=""
@@ -626,7 +626,7 @@ run_restore() {
   log_event restore_complete "context=${KUBE_CONTEXT}"
 }
 
-# pipe_tool runs one tools/backup-restore-verify script inside the ps-service pod, with its own
+# pipe_tool runs one scripts/backup-restore-verify script inside the ps-service pod, with its own
 # arguments, reading the script from stdin; the pod carries the service's configuration and code.
 pipe_tool() {
   local tool="$1"

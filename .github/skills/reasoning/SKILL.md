@@ -9,7 +9,7 @@ metadata:
   copyright: "© 2026 Cartman ApS. All rights reserved."
 ---
 
-Read `tools/skills/reasoning.md` in full before doing anything else — it is
+Read `.agents/skills/reasoning/reasoning.md` in full before doing anything else — it is
 this skill's complete instructions (Principles, Quick Reasoning, 3P
 Algorithm, Compliance Triggers). This file exists only so this skill is
 discoverable here; do not duplicate, paraphrase, or fall back to a

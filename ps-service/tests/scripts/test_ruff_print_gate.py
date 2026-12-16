@@ -17,7 +17,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[3]
 RUFF_TIMEOUT_SECONDS = 60
 PRINT_SOURCE = "print(1)\n"
-EXPECTED_PRINT_ALLOWED = {"ps-cli/src/**", "tools/**"}
+EXPECTED_PRINT_ALLOWED = {"ps-cli/src/**"}
 
 
 def _ruff_t201(stdin_filename: str) -> subprocess.CompletedProcess[str]:
@@ -57,9 +57,8 @@ def test_print_in_service_and_script_code_fails_naming_the_rule(path: str) -> No
     assert "T201" in result.stdout
 
 
-@pytest.mark.parametrize("path", ["ps-cli/src/ps_cli/x.py", "tools/x.py"])
-def test_print_in_cli_and_tools_is_allowed(path: str) -> None:
-    result = _ruff_t201(path)
+def test_print_in_cli_is_allowed() -> None:
+    result = _ruff_t201("ps-cli/src/ps_cli/x.py")
 
     assert result.returncode == 0
 

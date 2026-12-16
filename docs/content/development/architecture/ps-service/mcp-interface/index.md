@@ -18,7 +18,6 @@ None — transport layer; it may serve read-only reference content (e.g. the dom
 **Implementation Guidance:**
 - Tools hold no business logic. They delegate in-process to the owning component; for example, Query Engine owns the write-clause guard, and it is not repeated here.
 - The Policy System Plugin (`ps-plugin`) and its `ps-mcp` connector are the only supported client path.
-- `tools/graph-query/ps.py` is a local development tool that talks directly to a local FalkorDB. It is not part of this interface.
 
 ### Transport
 

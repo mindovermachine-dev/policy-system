@@ -21,7 +21,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = REPO_ROOT / "scripts" / "verify-backup-restore.sh"
-TOOLS = REPO_ROOT / "tools" / "backup-restore-verify"
+TOOLS = REPO_ROOT / "scripts" / "backup-restore-verify"
 
 SUBPROCESS_TIMEOUT_SECONDS = 120.0
 READY_OK = '200 {"status":"ready","version":"0.0.0","unhealthy_dependencies":[],"gated_graphs":[]}'

@@ -100,8 +100,7 @@ ignore = [
     "TD003",    # missing-todo-link — not every TODO gets an issue; the ones that matter do
     "FIX002",   # line-contains-todo — a TODO comment is allowed to exist
     # --- executable-bit checks: unreliable on drvfs/9p checkouts (e.g. WSL2 mounting a Windows path) ---
-    # where every file's live permission bits read as executable regardless of git's tracked mode; see
-    # the pre-existing "tools/**" EXE001 per-file-ignore below for the same rationale.
+    # where every file's live permission bits read as executable regardless of git's tracked mode.
     "EXE002",   # shebang-missing — chmod state not tracked reliably; a missing shebang isn't meaningful signal here
 ]
 
@@ -225,6 +224,9 @@ runtime-evaluated-decorators = ["ps_service.mcp_interface.tool_core.declared_too
     "A002", "A006",  # builtin-shadowing — test params mirror the SUT's param names (e.g. `id`). NOTE: `input` in tests/llm_interface is renamed by B7b, not ignored here.
     "PERF401",  # manual-list-comprehension — explicit loops are clearer in test arrange blocks
 ]
+"scripts/backup-restore-verify/*.py" = [
+    "INP001",   # implicit-namespace-package — standalone scripts, not an importable package
+]
 "ps-cli/src/**" = [
     "T201",     # print — a CLI IS its stdout interface
 ]
@@ -232,14 +234,6 @@ runtime-evaluated-decorators = ["ps_service.mcp_interface.tool_core.declared_too
     "D100",     # undocumented-module — AC-BI-005's literal proof (test_cli.py's AST test) asserts
                 # this file's body is *exactly* an ImportFrom + a conditional call to main(); a
                 # module docstring would be a third top-level statement and fail that structural test.
-]
-"tools/**" = [
-    "T201",     # print — operator CLI scripts; stdout IS the interface (~36 occurrences)
-    "INP001",   # implicit-namespace-package — standalone scripts, not an importable package
-    "EXE001",   # shebang-not-executable — chmod state not tracked reliably; shebang is documentation
-    "D100", "D101", "D102", "D103", "D104",  # undocumented-* — internal one-off maintenance scripts
-    "ANN001", "ANN201", "ANN202",  # missing-*-type — ruff-side only; basedpyright DOES type-check tools/ (D-1) — see §A.3
-    "PLR2004",  # magic-value-comparison — one occurrence, `== 2` in a dup-finder
 ]
 
 [tool.basedpyright]
@@ -255,7 +249,6 @@ include = [
     "ps-cli/tests",            # dir does not exist yet; harmless, future-proofs
     "ps-test-support/src",
     "ps-test-support/tests",
-    "tools",                   # D-1: tools/ is IN strict scope (238 errors → B21, required, last priority)
     "scripts",                 # issue #163 Slice B: check_mock_boundaries.py is a permanent guardrail, IN strict scope (no per-file-ignores carve-out)
 ]
 exclude = [
