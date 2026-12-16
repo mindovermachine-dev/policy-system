@@ -1,0 +1,282 @@
+---
+title: Install the evaluator server
+description: Install Policy System on one computer with macOS, Linux or WSL2.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Do these steps once, on the computer that will run Policy System. On Windows, run every command on
+this page inside a Linux distribution on WSL2.
+
+## 1. Install the tools
+
+| Tool | Used for |
+| --- | --- |
+| [Podman](https://podman.io/docs/installation) (or Docker) | Runs the containers of the cluster |
+| [kind](https://kind.sigs.k8s.io/docs/user/quick-start/#installation) | Runs a Kubernetes cluster in containers |
+| [kubectl](https://kubernetes.io/docs/tasks/tools/) | Talks to the cluster |
+| [Helm](https://helm.sh/docs/intro/install/) | Installs the Policy System chart |
+| [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli) | Creates the AI models in Azure |
+| [jq](https://jqlang.org/download/) | Used by the Azure scripts and the deploy script |
+| [openssl](https://www.openssl.org/) | Creates the local certificates |
+| [curl](https://curl.se/) | Calls the Authentik API |
+
+<Tabs>
+<TabItem label="macOS">
+
+Install the tools with [Homebrew](https://brew.sh). `openssl` and `curl` come with macOS.
+
+```bash
+brew install podman kind kubectl helm jq
+brew install --cask azure-cli
+```
+
+Create the Podman machine. 4 CPUs and 8 GB is the
+[tested minimum](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/operations-guide.md#measuring-the-ingress-controller-footprint-evaluator).
+
+```bash
+podman machine init --cpus 4 --memory 8192
+```
+
+Start it, and check that it runs:
+
+```bash
+podman machine start
+podman info
+```
+
+</TabItem>
+<TabItem label="Linux and WSL2">
+
+On WSL2, install the tools inside the Linux distribution, not on Windows.
+
+These commands are for Ubuntu and Debian. On another distribution, use the links in the table.
+
+Install Podman, jq, openssl and curl:
+
+```bash
+sudo apt-get update
+sudo apt-get install -y podman jq openssl curl
+```
+
+Install kind and kubectl:
+
+```bash
+arch="$(dpkg --print-architecture)"
+curl -fsSLo kind "https://github.com/kubernetes-sigs/kind/releases/latest/download/kind-linux-$arch"
+curl -fsSLo kubectl "https://dl.k8s.io/release/$(curl -fsSL https://dl.k8s.io/release/stable.txt)/bin/linux/$arch/kubectl"
+sudo install -m 0755 kind kubectl /usr/local/bin/
+rm kind kubectl
+```
+
+Install Helm and the Azure CLI with their official install scripts:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-4 | bash
+curl -fsSL https://aka.ms/InstallAzureCLIDeb | sudo bash
+```
+
+Podman runs natively on Linux, so you do not need `podman machine`. If you use rootless Podman, read
+[the extra requirements of kind](https://kind.sigs.k8s.io/docs/user/rootless/) before you create the
+cluster.
+
+</TabItem>
+</Tabs>
+
+## 2. Download the deploy bundle
+
+The bundle holds the cluster configuration and the scripts. You do not need git. Go to the folder
+where you want the bundle, then download and unpack it:
+
+```bash
+curl -fsSL https://github.com/mindovermachine-dev/policy-system/releases/latest/download/ps-deploy-bundle.tgz | tar xz
+```
+
+Go to the bundle folder. Run all the remaining commands on this page from there.
+
+```bash
+cd policy-system-deploy
+```
+
+## 3. Check that the machine is safe to expose
+
+The cluster opens port `30443` on every network interface of the machine. Before you create it, check
+that the machine has no public address:
+
+```bash
+scripts/deploy-ps-eval.sh --check-exposure
+```
+
+If every address is private, the script prints `Exposure check passed`. If not, it names each public
+address. A VPN address, such as Tailscale's `100.64.0.0/10`, and a global IPv6 address count as public.
+
+If the check fails, disconnect or firewall that interface and run the check again. If you accept the
+exposure, add `--allow-public-host` to this command and to the deploy script in step 6.
+
+See [what the evaluator exposes](../../../reference/evaluator-security/).
+
+## 4. Create the cluster
+
+If you already have an evaluator, do not create a new cluster.
+[Upgrade the existing evaluator](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/operations-guide.md#upgrading-an-existing-evaluator)
+instead.
+
+Tell kind to use Podman. Skip this if you use Docker.
+
+```bash
+export KIND_EXPERIMENTAL_PROVIDER=podman
+```
+
+:::danger[Deleting an older cluster destroys its data]
+Delete an existing `policy-system` cluster only if it was created without port `30443`, or if you do not
+need its data. This destroys the graph and both Postgres databases in that cluster. To keep the data,
+first [take a backup](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/operations-guide.md#take-a-backup)
+and [keep its three credential Secrets](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/operations-guide.md#before-you-start).
+
+```bash
+kind delete cluster --name policy-system
+```
+
+Then do the exposure check in step 3 again, and continue from there. Afterwards,
+[restore the PS Postgres backup](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/operations-guide.md#restore)
+or [load the content again](https://github.com/mindovermachine-dev/policy-system/blob/main/docs/artifacts/user-guide.md#load-curated-content).
+:::
+
+Create the cluster:
+
+```bash
+kind create cluster --config deploy/kind/cluster.yaml --name policy-system
+```
+
+Install the ingress controller, which receives all traffic on port `30443`, and wait until it is ready:
+
+```bash
+kubectl apply -f deploy/kind/ingress-nginx.yaml
+kubectl wait --namespace ingress-nginx --for=condition=ready pod \
+  --selector=app.kubernetes.io/component=controller --timeout=180s
+```
+
+Check that the cluster runs:
+
+```bash
+kubectl cluster-info --context kind-policy-system
+```
+
+## 5. Create the AI models in Azure
+
+This step creates an Azure Cognitive Services account, two model deployments and a Key Vault in your
+subscription. You need the `Owner` or `Contributor` role for the whole subscription. You can run both
+scripts again safely.
+
+Sign in to Azure:
+
+```bash
+az login
+```
+
+Create the models. The script shows the values from `scripts/llm-defaults.conf` and asks
+`Proceed with these values? [Y/n]`.
+
+```bash
+scripts/deploy-llm.sh
+```
+
+Copy the credentials into the cluster:
+
+```bash
+scripts/sync-llm-secrets-to-kind.sh
+```
+
+## 6. Run the deploy script
+
+The script only runs when your current kubectl context is the kind cluster and step 5 has copied the
+credentials into it.
+
+Read the notes for your system first:
+
+<Tabs syncKey="server-os">
+<TabItem label="macOS">
+
+If you also work on this computer, add `--apply-host-setup`. The script then adds the hosts line and
+trusts the certificate authority (CA), both with `sudo`, without asking. Without the option, the script asks first when
+you run it in a terminal.
+
+</TabItem>
+<TabItem label="Linux">
+
+Use `--apply-host-setup` only if this computer is also a client. The script then adds the hosts line
+with `sudo`, without asking. It never trusts the certificate authority (CA) on Linux. Without the
+option, the script asks first when you run it in a terminal. Answer `N` if this computer is not a client.
+
+The [client steps](../client/) cover macOS and Windows only.
+
+</TabItem>
+<TabItem label="WSL2">
+
+Do not use `--apply-host-setup`. It changes the hosts file of the Linux distribution, not the one that
+Windows uses. If the script asks to run the `sudo` steps, answer `N`. You do those steps on Windows
+later.
+
+</TabItem>
+</Tabs>
+
+Run the script with the email address of the owner:
+
+```bash
+scripts/deploy-ps-eval.sh --owner-email <owner address>
+```
+
+The owner becomes the first `SystemOwner` and the Authentik administrator. If you leave the email out,
+the script asks for it.
+
+Add these options if you need them:
+
+| Option | When |
+| --- | --- |
+| `--allow-public-host` | Step 3 needed it. |
+| `--lan-address <ip>` | The script cannot tell which address of this machine clients reach, or picks the wrong one. |
+
+Keep the three things that the script prints at the end:
+
+- **The hosts line**, `<address> ps.test`.
+- **The path of `ca.pem`**, by default `~/.config/policy-system/eval-tls/ca.pem`.
+- **The owner's link**, printed last.
+
+:::caution[Never share the owner's link]
+Only the owner may have it: anyone who opens it can register as the owner. It works once and expires
+after 30 minutes. If it expires, run the script again with the same options to get a new one.
+:::
+
+See [what the script does](../../../reference/evaluator-script/).
+
+## 7. Let other computers connect
+
+Skip this step if this computer is the only client.
+
+:::caution[Not working with a server on WSL2]
+A Windows client on another computer cannot connect to a server on WSL2. It fails in this step or in
+the client steps, and the cause is not known.
+:::
+
+Other computers reach the server on `https://ps.test:30443`.
+
+1. Allow connections from the LAN to port `30443` in the firewall of this machine.
+2. Check that the address in the hosts line is one that the other computers can reach. If it is not,
+   run the deploy script again with the same options and `--lan-address <ip>`.
+3. Reserve this machine's address in your router's DHCP settings. A new address breaks every client
+   until its hosts line is updated.
+
+If the server runs Linux, check from another computer on the LAN that the port answers. That computer
+does not trust the certificate yet, so `-k` skips the certificate check. In Windows PowerShell, use `curl.exe` instead of `curl`.
+
+```bash
+curl -k https://<server address>:30443
+```
+
+A `404 Not Found` page means that the port is reachable. The server only serves content on the name
+`ps.test`.
+
+## Next step
+
+[Connect a computer](../client/) now, starting with the owner's. The owner's link expires after 30
+minutes.

@@ -26,6 +26,7 @@ OWNER_EMAIL = "owner@example.com"
 INGRESS_ALIAS_IP = "10.96.0.42"
 TOKEN = "s3cr3t-authentik-token-value"
 HOST = "ps.test"
+SITE = "https://docs.mindovermachine.dev/policy-system/"
 LAN = "192.168.1.5"
 MACOS_TRUST = (
     "sudo security add-trusted-cert -d -r trustRoot -p ssl -k /Library/Keychains/System.keychain"
@@ -432,7 +433,7 @@ def test_missing_tools_are_reported_together_with_hints_before_any_change(
 
     assert "openssl" in run.stderr
     assert "jq" in run.stderr
-    assert "installation-guide" in run.stderr
+    assert f"{SITE}get-started/evaluate/server/#1-install-the-tools" in run.stderr
     assert _mutations(eval_fixture) == []
 
 
@@ -559,6 +560,7 @@ def test_a_missing_llm_secret_points_at_the_guide_step(eval_fixture: EvalFixture
 
     assert "policy-system-llm-credentials" in run.stderr
     assert "sync-llm-secrets-to-kind.sh" in run.stderr
+    assert f"{SITE}get-started/evaluate/server/#5-create-the-ai-models-in-azure" in run.stderr
     assert _mutations(eval_fixture) == []
 
 
@@ -972,6 +974,7 @@ REMOVED_OUTPUT = (
     "already up to date",
     "sudo ",
     "installation-guide",
+    SITE,
 )
 LINK_LINE = f"{AUTH_BASE}/if/flow/ps-passkey-recovery/?flow_token="
 
@@ -1980,6 +1983,7 @@ def test_every_offending_address_is_named(eval_fixture: EvalFixture) -> None:
 
     for address in (PUBLIC_ADDRESS, "198.51.100.4", "2001:db8::5"):
         assert address in run.stderr
+    assert f"{SITE}reference/evaluator-security/#the-exposure-check" in run.stderr
 
 
 def test_allow_public_host_flag_lets_the_preflight_pass(eval_fixture: EvalFixture) -> None:

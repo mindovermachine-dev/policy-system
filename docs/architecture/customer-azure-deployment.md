@@ -331,8 +331,9 @@ Ingress keeps Kubernetes `Prefix` matching, and PS Service's own Ingress lists o
 (`charts/policy-system/files/ps-service-public-paths.txt`) with no catch-all, so a request outside
 both lists matches no rule at the Ingress controller and gets 404, never reaching Authentik. PS Service's pod trusts the local CA through `SSL_CERT_FILE`; `ps-cli` instead
 verifies against the operating-system trust store (via `truststore`), which the host setup adds
-the CA to. The exposure of each profile is stated in the installation guide's "What is exposed"
-sections.
+the CA to. The exposure of each profile is stated in
+[What is exposed](https://docs.mindovermachine.dev/policy-system/reference/evaluator-security/#what-is-exposed) (evaluator) and in the installation guide's
+"What is exposed (production)" section.
 
 **Secret provisioning and rotation (Helm-native, no Key Vault).** Authentik's Django
 `secret_key` and its own Postgres password have no external (Azure) source of truth to re-derive

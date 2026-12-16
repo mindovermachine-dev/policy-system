@@ -1,4 +1,4 @@
-"""The evaluator installation guide's exposure table agrees with `deploy/kind/cluster.yaml`.
+"""The evaluator security page's exposure table agrees with `deploy/kind/cluster.yaml`.
 
 Reads the real files off disk; no fakes. A row counts as off-loopback when its address cell says
 `all interfaces` or `0.0.0.0`, and as loopback when it names `127.0.0.1:<port>`.
@@ -12,16 +12,16 @@ from pathlib import Path
 import yaml
 
 _REPO = Path(__file__).resolve().parents[3]
-_INSTALL = _REPO / "docs" / "artifacts" / "evaluator-installation-guide.md"
+_SECURITY = _REPO / "docs" / "content" / "reference" / "evaluator-security" / "index.md"
 _CLUSTER = _REPO / "deploy" / "kind" / "cluster.yaml"
-_HEADING = "### What is exposed"
+_HEADING = "## What is exposed"
 _LOOPBACK_ADDRESS = re.compile(r"`127\.0\.0\.1:(\d+)`")
 _HOST_PORT = re.compile(r"[Hh]ost port `(\d+)`")
 
 
 def _table_rows() -> list[list[str]]:
-    text = _INSTALL.read_text()
-    section = text.split(_HEADING, 1)[1].split("\n### ", 1)[0]
+    text = _SECURITY.read_text()
+    section = text.split(_HEADING, 1)[1].split("\n## ", 1)[0]
     rows = [line for line in section.splitlines() if line.startswith("| ")]
     cells = [[c.strip() for c in row.strip().strip("|").split("|")] for row in rows]
     return [r for r in cells if r[0] != "Listener" and not set(r[0]) <= {"-", " "}]

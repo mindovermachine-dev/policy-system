@@ -28,8 +28,8 @@ This guide shows how to **deploy** Policy System to production and how to set up
 use it.
 
 > [!NOTE]
-> **To install an evaluator on your own computer or LAN, use the [Evaluator Installation
-> Guide](./evaluator-installation-guide.md).** This guide covers the production path only.
+> **To install an evaluator on your own computer or LAN, see [Try Policy
+> System](https://docs.mindovermachine.dev/policy-system/get-started/evaluate/).** This guide covers the production path only.
 
 It has two parts:
 
@@ -37,8 +37,8 @@ It has two parts:
   in Azure with [`scripts/deploy-ps-prod.sh`](../../scripts/deploy-ps-prod.sh).
 - **Part B: Client install.** Every person who uses the deployment does it on their own computer.
   Part B describes the `ps-cli` and plugin setup for a production deployment. The evaluator's
-  client steps are in the [Evaluator Installation
-  Guide](./evaluator-installation-guide.md#part-2-install-the-client).
+  client steps are in [Connect a computer to the
+  evaluator](https://docs.mindovermachine.dev/policy-system/get-started/evaluate/client/).
 
 The production script does these three things (the evaluator script does the same):
 
@@ -377,8 +377,8 @@ see the [Helm Chart Values Reference](./helm-chart-values-reference.md).
 # Part B: Client install
 
 Do Part B on **every machine that uses the deployment**. For an evaluator, the hosts line, the CA
-and the plugin are in [Part 2 of the Evaluator Installation
-Guide](./evaluator-installation-guide.md#part-2-install-the-client). Do those first, then B1 and the
+and the plugin are in [Connect a computer to the
+evaluator](https://docs.mindovermachine.dev/policy-system/get-started/evaluate/client/). Do those first, then B1 and the
 steps you need here.
 
 Get these values from the operator first:
@@ -386,10 +386,10 @@ Get these values from the operator first:
 | Value | Evaluator | Production |
 | --- | --- | --- |
 | Service URL | `https://ps.test:30443` (or the `--hostname` the operator chose) | `https://<label>.<region>.cloudapp.azure.com`, printed by [production step 3](#3-run-scriptsdeploy-ps-prodsh) |
-| Hosts line and `ca.pem` | Needed. See the [Evaluator Installation Guide](./evaluator-installation-guide.md#part-2-install-the-client) | Not needed. A Let's Encrypt certificate serves the host |
+| Hosts line and `ca.pem` | Needed. See [Add the hosts line](https://docs.mindovermachine.dev/policy-system/get-started/evaluate/client/#1-add-the-hosts-line) | Not needed. A Let's Encrypt certificate serves the host |
 | `ps-cli` context | `eval` | `prod` |
 | `PS_MCP_URL` | `<service URL>/mcp/` | `<service URL>/mcp/` |
-| Your account | The owner's passkey (see the [Evaluator Installation Guide](./evaluator-installation-guide.md#step-3-register-the-passkey-owner-only)), or an invitation | The owner's passkey ([step 5](#5-enrol-the-owners-passkey)), or an invitation |
+| Your account | The owner's passkey (see [Register your passkey](https://docs.mindovermachine.dev/policy-system/get-started/evaluate/client/#4-register-your-passkey)), or an invitation | The owner's passkey ([step 5](#5-enrol-the-owners-passkey)), or an invitation |
 
 ## B1. Install Claude Desktop
 
@@ -543,10 +543,10 @@ ps-cli get health
 ```
 
 If `auth login` reports that it could not verify the TLS certificate, this machine does not trust
-the CA. Do [Part 2 of the Evaluator Installation Guide](./evaluator-installation-guide.md#part-2-install-the-client).
+the CA. See [Trust the certificate authority](https://docs.mindovermachine.dev/policy-system/get-started/evaluate/client/#2-trust-the-certificate-authority).
 
 > **Why no environment variable:** `ps-cli` checks the Authentik certificate against the
-> operating system trust store. Trusting the local CA (Part 2 of the Evaluator Installation Guide) adds it to that store. On Linux, `SSL_CERT_FILE` or
+> operating system trust store. Trusting the local CA adds it to that store. On Linux, `SSL_CERT_FILE` or
 > `SSL_CERT_DIR` also work. On macOS and Windows, `ps-cli` ignores them.
 
 For what each command does, see [User Guide: Set up ps-cli](./user-guide.md#set-up-ps-cli). For
@@ -609,8 +609,7 @@ Add the marketplace first. Then install the plugin from it.
    This is the evaluator value. Use the production URL for a production deployment.
 
    - Evaluator: the ingress controller serves PS Service on port `30443`, so the URL is
-     `https://<hostname>:30443/mcp/` (`https://ps.test:30443/mcp/` by default). The script prints
-     this value as `PS_MCP_URL=...` in its closing summary.
+     `https://<hostname>:30443/mcp/` (`https://ps.test:30443/mcp/` by default).
    - Production: the service URL with `/mcp/` added, for example
      `https://<label>.<region>.cloudapp.azure.com/mcp/`.
    - The trailing slash is part of the URL.
@@ -651,7 +650,7 @@ To ask a question, see the [User Guide](./user-guide.md#using-claude-desktop---c
 Claude Chat and Cowork call a remote connector from Anthropic's cloud. So they can only reach a
 PS Service and an Authentik that are public on the internet. Claude Code runs on your machine,
 so it connects from there. The evaluator is a non-public deployment (local `kind`, Authentik on
-the LAN only). See [What is exposed](./evaluator-installation-guide.md#what-is-exposed) in the Evaluator Installation Guide. A production
+the LAN only). See [What is exposed](https://docs.mindovermachine.dev/policy-system/reference/evaluator-security/#what-is-exposed) by the evaluator. A production
 deployment has a public hostname. See [What is exposed (production)](#what-is-exposed-production).
 
 | Surface | Public deployment | Non-public deployment | Status |
@@ -707,14 +706,14 @@ The first authenticated caller whose `(sub, iss)` matches those two values gets 
 exactly once. Anyone else who reaches an empty instance first gets nothing. PS Service audits
 that attempt as `access_role.bootstrap_rejected`.
 
-This applies to both the [Evaluator](./evaluator-installation-guide.md) and the
+This applies to both the [Evaluator](https://docs.mindovermachine.dev/policy-system/get-started/evaluate/) and the
 [Production](#3-run-scriptsdeploy-ps-prodsh) installation. Only the script and the Authentik
 base URL are different.
 
 To become `SystemOwner`:
 
 1. **Register a passkey** from the link that the script printed
-   ([evaluator](./evaluator-installation-guide.md#step-3-register-the-passkey-owner-only),
+   ([evaluator](https://docs.mindovermachine.dev/policy-system/get-started/evaluate/client/#4-register-your-passkey),
    [production](#5-enrol-the-owners-passkey)).
 2. **Log in with `ps-cli`** (`ps-cli auth login`). Claude Desktop plugin sign-in is separate.
    See [B4](#b4-install-the-policy-system-plugin).
@@ -836,7 +835,7 @@ To fix it:
 again.
 
 **Cluster with the old plain-HTTP port mapping:** you must recreate it in all cases. See the
-warning in [step 3](./evaluator-installation-guide.md#step-3-create-the-cluster).
+warning in [Create the cluster](https://docs.mindovermachine.dev/policy-system/get-started/evaluate/server/#4-create-the-cluster).
 
 **Graph mutation log.** Upgrading to a version with the graph mutation log also runs a
 provisioning Job. The Job applies the ordinary `ps_state` migrations. It also creates the
@@ -849,8 +848,8 @@ log](./operations-guide.md#upgrading-to-the-graph-mutation-log).
 This section lists what the flows above were verified against, and what they were not. Read it
 before you rely on a claim for a real deployment.
 
-- **Evaluator path: see the evaluator guide.** What is verified for each scenario is in the
-  [Supported scenarios](./evaluator-installation-guide.md#supported-scenarios) table. The older evidence
+- **Evaluator path: see the evaluator pages.** What is verified for each scenario is in the
+  [Supported scenarios](https://docs.mindovermachine.dev/policy-system/get-started/evaluate/#supported-scenarios) table. The older evidence
   record is in the [Operations Guide](./operations-guide.md#evaluator-verification-history).
 - **Production path: verified on `kind`, not on AKS.** The real `deploy-ps-prod.sh` and
   `values-prod.yaml` ran against `kind`. The run used `ingress-nginx` and a stand-in Azure CLI.

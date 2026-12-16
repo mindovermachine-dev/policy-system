@@ -59,13 +59,13 @@
 
 This guide is for administrators **operating an already-deployed** Policy System
 instance — rotating credentials, upgrading, backing up/restoring, tearing down, or
-diagnosing an issue. For first-time deployment, see the [Evaluator Installation
-Guide](./evaluator-installation-guide.md) or the [Installation Guide](./installation-guide.md)
+diagnosing an issue. For first-time deployment, see [Try Policy
+System](https://docs.mindovermachine.dev/policy-system/get-started/evaluate/) (evaluator) or the [Installation Guide](./installation-guide.md)
 (production). For day-to-day usage (`ps-cli`, Claude Desktop), see
 the [User Guide](./user-guide.md).
 
 Run the `scripts/` commands in this guide from the folder you unpacked the deploy bundle into
-(see [Evaluator Installation Guide: Install the tools and download the bundle](./evaluator-installation-guide.md#step-1-install-the-tools-and-download-the-bundle)),
+(see [Download the deploy bundle](https://docs.mindovermachine.dev/policy-system/get-started/evaluate/server/#2-download-the-deploy-bundle)),
 or from the repo root if you cloned it. Download the bundle again before an upgrade: the scripts
 in it install the chart of their own release. The bundle holds `ps-upgrade.sh`,
 `ps-reset-data.sh`, `grant-access-role.sh` and `ps-aks.sh`. It does not hold
@@ -76,8 +76,7 @@ in it install the chart of their own release. The bundle holds `ps-upgrade.sh`,
 
 ## Evaluator (local-test) operations
 
-These apply to an instance deployed via the [Evaluator Installation
-Guide](./evaluator-installation-guide.md).
+These apply to an instance deployed with the [evaluator installation](https://docs.mindovermachine.dev/policy-system/get-started/evaluate/).
 
 ### Updating to the latest version
 
@@ -167,10 +166,11 @@ email as before:
   device](#resetting-the-owners-passkeys-after-a-lost-or-stolen-device)); the signing passkey is
   re-enrolled at the next approval.
 - **Certificate renewal**: the script regenerates the local certificate when it is within 30 days
-  of expiry or the hostname changed (the certificate lasts 397 days; the local CA 10 years). It
+  of expiry or the hostname changed (the certificate lasts 397 days; the local CA 730 days). It
   then makes Authentik serve the new certificate by re-applying its certificate blueprint, with no
   manual restart, and restarts PS Service only if it had to. Browsers already trust the same CA,
-  so nothing changes for users; a CA that expires is not renewed automatically.
+  so nothing changes for users. The script also replaces the CA when it has less than 30 days left.
+  Every client must then trust the new `ca.pem`.
 - **Hostname change** (for example away from a `.local` name, which Claude Code cannot resolve):
   see [Moving an existing evaluator off a .local
   hostname](#moving-an-existing-evaluator-off-a-local-hostname).
@@ -271,6 +271,9 @@ created earlier exposes:
 - Authentik no longer serves the local certificate. If its keypair `ps-local-tls` is still
   registered, the script prints how to remove it from the admin UI (System > Brands, then
   System > Certificates).
+- An evaluator that ran the older reverse proxy keeps its cluster: run
+  `kubectl apply -f deploy/kind/ingress-nginx.yaml` once, then the deploy script. The script deletes
+  the old proxy Service, which held port `30443`, and its Helm upgrade removes the proxy workload.
 - A cluster created earlier keeps its `127.0.0.1:8000` host mapping. Nothing listens behind it
   any more, and the evaluator is no longer reached on `http://127.0.0.1:8000`: use
   `https://<hostname>:30443`, also on the evaluator machine.
@@ -288,7 +291,7 @@ even when `/etc/hosts` maps the name. The evaluator name is `ps.test`, and
 `deploy-ps-eval.sh` rejects any `--hostname` that ends in `.local`. The hostname is also the
 issuer and the WebAuthn relying-party ID, so moving an install changes all three. The steps:
 
-1. Download the bundle of the release that contains this change ([Install the tools and download the bundle](./evaluator-installation-guide.md#step-1-install-the-tools-and-download-the-bundle)), or pull it if you
+1. Download the bundle of the release that contains this change ([Download the deploy bundle](https://docs.mindovermachine.dev/policy-system/get-started/evaluate/server/#2-download-the-deploy-bundle)), or pull it if you
    cloned the repo.
 2. Run `scripts/deploy-ps-eval.sh --owner-email <same email>`. Before it touches the cluster, it
    prints what this machine still needs and the reset command in step 5 below. Read it first.
@@ -365,7 +368,7 @@ announces the move before it changes the cluster. The steps:
    - Fedora/RHEL: `sudo rm /etc/pki/ca-trust/source/anchors/ps-local-ca.pem && sudo update-ca-trust`
 
    Then trust the new `ca.pem` for TLS server authentication with the commands in
-   [Evaluator Installation Guide: Trust the CA](./evaluator-installation-guide.md#step-2-trust-the-ca).
+   [Trust the certificate authority](https://docs.mindovermachine.dev/policy-system/get-started/evaluate/client/#2-trust-the-certificate-authority).
 3. Fix the hosts file. The script lists the lines it found for the old name, and you remove the
    lines that map `authentik.test`. Add `<LAN address> ps.test` (the script prints the exact line). The
    script never edits an existing hosts line. Its `--apply-host-setup` only appends the new line
@@ -417,7 +420,7 @@ Nothing in this guide may claim a verified result for this change until that is 
    [Moving an existing evaluator to ps.test](#moving-an-existing-evaluator-from-authentiktest-to-pstest).
    Record whether the owner got an enrolment link, registered a new passkey, and still holds
    `SystemOwner`. Prove `SystemOwner` with an owner-only call. Record the command and result.
-6. Client install (Part 2 of the [Evaluator Installation Guide](./evaluator-installation-guide.md#part-2-install-the-client)): follow only Part 2, on each of the four machines below. Record the result in
+6. Client install: follow only [Connect a computer to the evaluator](https://docs.mindovermachine.dev/policy-system/get-started/evaluate/client/), on each of the four machines below. Record the result in
    the matrix. Use a clean machine for each cell.
 7. Fill in the template below and keep it with your deployment records.
 
@@ -432,7 +435,7 @@ Evaluator hostname:               ps.test
 5. ps-cli auth login result:
 6. Migration rehearsal: owner enrolment link issued (yes/no), new passkey registered (yes/no),
    SystemOwner confirmed by an owner-only call (command and result):
-7. Client install matrix (Part 2). For each cell, record the OS and version. Then record one
+7. Client install matrix. For each cell, record the OS and version. Then record one
    result per check: `ps-cli get health` after login; Claude Code (CLI) connected to the plugin
    server; Desktop Code tab connected to the plugin server:
    macOS, same machine as the server:
@@ -445,8 +448,8 @@ Evaluator hostname:               ps.test
 
 ### Evaluator verification history
 
-This is the record of what was verified for the evaluator before the [Evaluator Installation
-Guide](./evaluator-installation-guide.md) and its scenario table. Read it as history: the scenario
+This is the record of what was verified for the evaluator before the
+[evaluator installation pages](https://docs.mindovermachine.dev/policy-system/get-started/evaluate/#supported-scenarios) and their scenario table. Read it as history: the scenario
 table is the current status.
 
 - **Evaluator path: verified live** on a clean `kind` cluster (Podman) with the real script.
@@ -512,8 +515,8 @@ table is the current status.
 ### Reaching the Authentik admin UI (evaluator)
 
 The Ingress does not route the admin UI. You reach it with a port-forward that runs on the
-**Server**, the machine with the kind cluster (the backend machine of the [Evaluator Installation
-Guide](./evaluator-installation-guide.md#supported-scenarios)). A **Client** is any other machine
+**Server**, the machine with the kind cluster (see [Supported
+scenarios](https://docs.mindovermachine.dev/policy-system/get-started/evaluate/#supported-scenarios)). A **Client** is any other machine
 you use as the owner. In the single-laptop scenarios (1 and 2) the Server and the Client are the
 same machine.
 
@@ -558,13 +561,26 @@ token you create there is not removed by an owner reset:
    redirects to `http://localhost:9000/flows/-/default/authentication/`, which is missing the
    `/auth` prefix, and the browser shows a 404.
 
-When you are done, stop both terminals with Ctrl+C. See [Evaluator Installation Guide: What is
-exposed](./evaluator-installation-guide.md#what-is-exposed).
+When you are done, stop both terminals with Ctrl+C. See [What is
+exposed](https://docs.mindovermachine.dev/policy-system/reference/evaluator-security/#what-is-exposed).
 
 ### Measuring the ingress controller footprint (evaluator)
 
-The ingress controller's measured memory and CPU use, and the minimum host size, are in
-[Evaluator Installation Guide](./evaluator-installation-guide.md#step-1-install-the-tools-and-download-the-bundle).
+This sizing note records the minimum host size and the ingress controller's measured memory and CPU
+use:
+
+> **Why 4 CPUs and 8 GB:** kind under Podman needs enough headroom to run a control plane and
+> both Policy System containers. 4 CPUs and 8 GB is the tested minimum.
+>
+> **Footprint: measured.** The evaluator runs one ingress controller (ingress-nginx controller
+> v1.15.1) in front of PS Service and Authentik. It was measured on its own on 2026-10-24, on a
+> Podman machine with 4 CPUs and 8 GiB (macOS, arm64), with a stub backend behind it and without
+> the rest of the Policy System stack. It used 60 MiB of memory and 4m CPU idle (120 seconds), and
+> 77 MiB and 760m CPU while 8 clients requested the liveness probe over HTTPS for 60 seconds. The full stack
+> was not run with it, so the minimum above is not re-validated for the full stack; the controller
+> is heavier than the reverse proxy it replaced, and the controller's declared request is 100m CPU
+> and 90Mi memory with no limits. The memory and CPU figures are the controller's cgroup readings.
+
 The controller in `deploy/kind/ingress-nginx.yaml` declares a request of 100m CPU and 90Mi
 memory and no limits; those are declared values, not measurements. Run this procedure on a
 running evaluator to reproduce or update the measurement. It only reads the cluster.
@@ -586,10 +602,10 @@ running evaluator to reproduce or update the measurement. It only reads the clus
    kubectl -n ingress-nginx exec "$pod" -- sh -c 'cat /sys/fs/cgroup/memory.current; grep usage_usec /sys/fs/cgroup/cpu.stat'
    ```
 
-4. Repeat the read while 8 clients request `https://<hostname>:30443/health` in a loop (use
+4. Repeat the read while 8 clients request `https://<hostname>:30443/status` in a loop (use
    `curl --cacert <ca.pem>`) for 60 seconds.
 5. Keep the figures with the date, the host size and the controller image tag. Record a new
-   measurement in the installation guide's sizing note when the controller image or its load
+   measurement in the sizing note above when the controller image or its load
    changes.
 
 ### Allowed approval origins
@@ -619,7 +635,8 @@ See [Helm Chart Values Reference](./helm-chart-values-reference.md).
 `deploy/kind/cluster.yaml`'s port mappings are fixed when a cluster is created. A `policy-system`
 cluster created before Authentik was served over HTTPS lacks the `30443` mapping (it had a
 plain-HTTP `30080` one), so it must be deleted and recreated — `kind delete cluster --name
-policy-system`, then step 3 of the installation guide again: first `scripts/deploy-ps-eval.sh
+policy-system`, then the server installation again from
+[the exposure check](https://docs.mindovermachine.dev/policy-system/get-started/evaluate/server/#3-check-that-the-machine-is-safe-to-expose): first `scripts/deploy-ps-eval.sh
 --check-exposure` (add `--allow-public-host` only if you accept a public address on this machine),
 then the `kind create cluster` command. This destroys
 the cluster's PVC data (FalkorDB graph, PS Postgres, Authentik's Postgres), so load curated
@@ -1994,8 +2011,8 @@ decision and not part of this procedure.
 | Ingestion fails at the first stage with a Cellar/ELI error | The EU publication service is unreachable or returned an unparseable document. `cellar_eli` can appear in `unhealthy_dependencies`; readiness is unaffected. Retry later. |
 | A pod restarts repeatedly with `OOMKilled` (`ps-service`, FalkorDB, PS Postgres, authentik Postgres) or the `ps-state-provision` Job fails with it | The container exceeded its memory limit. Raise the limit of the affected workload in the chart values: `psService.resources`, `falkordb.resources`, `psPostgres.resources`, `authentik.postgres.resources`, or `psPostgres.provisioning.resources` for the Job (see [Helm Chart Values Reference](./helm-chart-values-reference.md)). A FalkorDB restart loses no data: the graph is rebuilt from the mutation log in PS Postgres, but a large graph needs a higher `falkordb.resources` memory limit. |
 | `ingest document`, or an `ingest-regulation` / `start-ingestion` / `check-regulations` tool call, fails immediately with "LLM Interface is unavailable" | PS Service's LLM Interface is unreachable — `ps-cli`'s pre-flight check caught it before any pipeline call; check PS Service's `/status` endpoint with a valid access token (`ps-cli get health` while logged in) and its LLM provider configuration. |
-| `ps-cli auth login` against the evaluator reports "Could not verify the TLS certificate of ..." | The issuer is HTTPS with a locally issued certificate and the CA is not in the OS trust store, which `ps-cli` verifies against. Trust the CA there (`scripts/deploy-ps-eval.sh --apply-host-setup` does this on the evaluator's own machine). A plain "Could not reach ..." means the host is unreachable instead. See [Evaluator Installation Guide, Part 2](./evaluator-installation-guide.md#part-2-install-the-client). |
-| A browser shows a certificate warning, or passkey registration is refused, on the evaluator | The browser does not trust the local CA, or the hostname is not mapped in `/etc/hosts` on that machine. Passkeys need a trusted HTTPS origin. Trust `ca.pem` and map the hostname (see [Evaluator Installation Guide, Part 2](./evaluator-installation-guide.md#part-2-install-the-client)). |
+| `ps-cli auth login` against the evaluator reports "Could not verify the TLS certificate of ..." | The issuer is HTTPS with a locally issued certificate and the CA is not in the OS trust store, which `ps-cli` verifies against. Trust the CA there (`scripts/deploy-ps-eval.sh --apply-host-setup` does this on the evaluator's own machine). A plain "Could not reach ..." means the host is unreachable instead. See [Trust the certificate authority](https://docs.mindovermachine.dev/policy-system/get-started/evaluate/client/#2-trust-the-certificate-authority). |
+| A browser shows a certificate warning, or passkey registration is refused, on the evaluator | The browser does not trust the local CA, or the hostname is not mapped in `/etc/hosts` on that machine. Passkeys need a trusted HTTPS origin. Trust `ca.pem` and map the hostname (see [Connect a computer to the evaluator](https://docs.mindovermachine.dev/policy-system/get-started/evaluate/client/)). |
 | The deploy script stops with "Authentik rejected the shared API token" | Authentik's bootstrap token never rotates and the Secret no longer matches it. See [Installation Guide: Upgrading an existing install](./installation-guide.md#upgrading-an-existing-install). |
 | An owner or invite link says "No recovery flow set" or the script waited for the blueprint | The bundled Authentik blueprint had not applied yet (about a minute on a fresh install). The scripts wait for it; re-run once Authentik's worker is Ready. |
 | Referencing a context that doesn't exist | `ps-cli` exits non-zero and lists valid context names — see [User Guide: ps-cli Troubleshooting](./user-guide.md#troubleshooting). |

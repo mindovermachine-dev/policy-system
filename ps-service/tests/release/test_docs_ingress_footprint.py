@@ -1,8 +1,9 @@
-"""The guides record the ingress controller footprint, or that it is not measured, and the steps.
+"""The operations guide records the ingress controller footprint, or that it is not measured.
 
 Reads the real markdown files off disk; no fakes. The sizing block is in exactly one of two states:
 measured (controller image tag, date, host size, idle and load figures, the minimum host size) or
-the literal marker `Footprint: not measured` with a reason and `minimum not re-validated`.
+the literal marker `Footprint: not measured` with a reason and `minimum not re-validated`. The
+server page of the evaluator states the minimum and links to the block.
 """
 
 from __future__ import annotations
@@ -11,7 +12,7 @@ import re
 from pathlib import Path
 
 _REPO = Path(__file__).resolve().parents[3]
-_INSTALL = _REPO / "docs" / "artifacts" / "evaluator-installation-guide.md"
+_SERVER_PAGE = _REPO / "docs" / "content" / "get-started" / "evaluate" / "server" / "index.mdx"
 _OPERATIONS = _REPO / "docs" / "artifacts" / "operations-guide.md"
 _SIZING_MARKER = "> **Why 4 CPUs and 8 GB:**"
 _PROCEDURE_HEADING = "### Measuring the ingress controller footprint (evaluator)"
@@ -25,14 +26,21 @@ def _flat(text: str) -> str:
     return re.sub(r"\s+", " ", text.replace("> ", " "))
 
 
+def _section() -> str:
+    text = _OPERATIONS.read_text().split(_PROCEDURE_HEADING, 1)[1]
+    return re.split(r"\n#{2,3} ", text, maxsplit=1)[0]
+
+
 def _sizing_block() -> str:
-    text = _INSTALL.read_text().split(_SIZING_MARKER, 1)[1]
-    return _flat(re.split(r"\n#{3,4} ", text, maxsplit=1)[0])
+    section = _section()
+    assert section.count(_SIZING_MARKER) == 1
+    quoted = [line for line in section.splitlines() if line.startswith(">")]
+    return _flat("\n".join(quoted))
 
 
 def _procedure() -> str:
-    text = _OPERATIONS.read_text().split(_PROCEDURE_HEADING, 1)[1]
-    return re.split(r"\n#{2,3} ", text, maxsplit=1)[0]
+    """The measuring section without the sizing block, so neither can stand in for the other."""
+    return "\n".join(line for line in _section().splitlines() if not line.startswith(">"))
 
 
 def _sizing_note() -> str:
@@ -63,7 +71,7 @@ def test_measured_state_names_tag_date_host_and_figures() -> None:
     assert re.search(r"\b20\d{2}-\d{2}-\d{2}\b", note)
     assert re.search(r"\d+ CPUs and \d+(?:\.\d+)? GiB", note)
     assert "idle" in note
-    assert "load" in note
+    assert re.search(r"while \d+ clients requested", note), "no figures under load"
     assert len(_FIGURE.findall(note)) >= 4
     assert "minimum" in note
 
@@ -83,11 +91,13 @@ def test_sizing_block_states_the_minimum_host_size() -> None:
     assert "4 CPUs and 8 GB is the tested minimum" in _sizing_block()
 
 
-def test_sizing_block_links_to_the_procedure() -> None:
-    block = _sizing_block()
+def test_server_page_states_the_minimum_and_links_to_the_sizing_block() -> None:
+    page = _flat(_SERVER_PAGE.read_text())
 
-    assert "operations-guide.md#measuring-the-ingress-controller-footprint-evaluator" in block
-    assert "measure-proxy-footprint" not in block
+    assert "4 CPUs and 8 GB is the [tested minimum]" in page
+    assert "podman machine init --cpus 4 --memory 8192" in page
+    assert "operations-guide.md#measuring-the-ingress-controller-footprint-evaluator" in page
+    assert "measure-proxy-footprint" not in _sizing_block()
 
 
 def test_procedure_uses_only_commands_that_exist() -> None:
@@ -104,8 +114,4 @@ def test_procedure_uses_only_commands_that_exist() -> None:
 def test_procedure_points_at_the_recorded_measurement() -> None:
     procedure = _flat(_procedure())
 
-    assert (
-        "evaluator-installation-guide.md#step-1-install-the-tools-and-download-the-bundle"
-        in procedure
-    )
-    assert "Record a new measurement" in procedure
+    assert "Record a new measurement in the sizing note above" in procedure

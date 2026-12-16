@@ -237,7 +237,8 @@ psService:
   # statically, same posture as ollamaHostGatewayIP above.
   # A human/ps-cli client on the evaluator's own machine adds the same hostname to their own
   # /etc/hosts pointing at 127.0.0.1; a colleague on the same LAN points it at the
-  # evaluator's laptop's LAN IP instead. See docs/artifacts/evaluator-installation-guide.md.
+  # evaluator's laptop's LAN IP instead. See
+  # https://docs.mindovermachine.dev/policy-system/get-started/evaluate/client/
   # The evaluator script uses ps.test; names ending in .local do not work with Claude Code.
   authentikHostname: ""
   authentikHostAliasIP: ""

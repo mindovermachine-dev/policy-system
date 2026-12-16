@@ -151,7 +151,7 @@ def test_docs_name_no_policy_review_kind() -> None:
     offending = [
         f"{path.relative_to(_REPO)}:{number}"
         for root in _DOC_ROOTS
-        for path in sorted(root.rglob("*.md"))
+        for path in sorted([*root.rglob("*.md"), *root.rglob("*.mdx")])
         if not _IGNORED_PARTS & set(path.relative_to(_REPO).parts)
         for number in _doc_hits(path.read_text(encoding="utf-8"))
     ]

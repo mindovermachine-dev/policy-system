@@ -35,7 +35,7 @@ With `ps-cli`, you ingest internal policies and administer an instance.
 
 - For an overview of the project, see [README.md](../../README.md).
 - To build, test, or release the project, see [CONTRIBUTING.md](../../CONTRIBUTING.md).
-- To deploy a new instance, see the [Evaluator Installation Guide](./evaluator-installation-guide.md)
+- To deploy a new instance, see [Try Policy System](https://docs.mindovermachine.dev/policy-system/get-started/evaluate/) (evaluator)
   or, for production, the [Installation Guide](./installation-guide.md).
 - To upgrade, rotate credentials, back up, or tear down an instance, see the
   [Operations Guide](./operations-guide.md).
@@ -221,7 +221,7 @@ System](#role-system).
 The invitee opens the link, enters a username, a name, and an email, and registers a
 passkey. There is no password field, and the account has no password. On the evaluator
 instance, the machine of the invitee needs the hostname mapping and the CA trust (see
-[Evaluator Installation Guide, Part 2](./evaluator-installation-guide.md#part-2-install-the-client)).
+[Connect a computer to the evaluator](https://docs.mindovermachine.dev/policy-system/get-started/evaluate/client/)).
 On production, `invite_url` has the public address only when the deployed PS Service
 release supports `PS_AUTHENTIK_PUBLIC_URL`. See [Installation Guide: Verification
 status](./installation-guide.md#verification-status).
@@ -538,8 +538,9 @@ In addition to that baseline, PS Service enforces four more roles:
 
 Two safety rules apply to each grant or revoke, for all roles:
 
-- **No self-service.** A caller can never grant or revoke their own access
-  roles.
+- **No self-service.** A caller cannot grant or revoke their own access
+  roles. A `SystemOwner` is exempt: they can grant themselves any role, and revoke
+  any role from themselves except `SystemOwner`.
 - **The SystemOwner floor.** The system blocks the revoke of `SystemOwner` if
   it would leave zero active `SystemOwner`s. In practice, the
   sole `SystemOwner` can never revoke themselves. The no-self-service rule
@@ -682,8 +683,8 @@ credential.
 The target PS Service instance decides if login is required. The server implements
 generic OIDC bearer-token validation against any OIDC-compliant provider. It does not
 assume the IdP of one vendor. A deployment enforces this validation when you configure
-it with an issuer and an audience. The evaluator deployment (see the [Evaluator Installation
-Guide](./evaluator-installation-guide.md)) and the
+it with an issuer and an audience. The evaluator deployment (see [Try Policy
+System](https://docs.mindovermachine.dev/policy-system/get-started/evaluate/)) and the
 production deployment both enforce it. Therefore, each `ps-cli` command needs
 `ps-cli auth login` first.
 
@@ -770,8 +771,8 @@ Sometimes `ps-cli auth login` against an evaluator instance fails with `Could no
 <issuer>.` while Authentik is running. The issuer uses HTTPS with a certificate that
 was issued locally, and `ps-cli` verifies it against the operating system trust store.
 If the message says that it could not verify the TLS certificate, the machine does not
-trust the local CA. Trust it as described in [Evaluator Installation Guide,
-Part 2](./evaluator-installation-guide.md#part-2-install-the-client). Then try
+trust the local CA. Trust it as described in [Trust the certificate
+authority](https://docs.mindovermachine.dev/policy-system/get-started/evaluate/client/#2-trust-the-certificate-authority). Then try
 again. A plain `Could not reach` message means that the host is not reachable. It is not
 a certificate problem. On Linux, `SSL_CERT_FILE` or `SSL_CERT_DIR` also work. On macOS
 and Windows, `ps-cli` ignores them.

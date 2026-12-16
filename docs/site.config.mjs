@@ -23,7 +23,7 @@ export default {
         "get-started",
         {
           label: "Evaluate",
-          items: [{ autogenerate: { directory: "get-started/evaluate" } }],
+          items: ["get-started/evaluate", "get-started/evaluate/server", "get-started/evaluate/client"],
         },
       ],
     },
@@ -33,7 +33,7 @@ export default {
     { label: "Concepts", items: [{ autogenerate: { directory: "concepts" } }] },
     {
       label: "Reference",
-      items: [{ autogenerate: { directory: "reference" } }],
+      items: ["reference", "reference/evaluator-security", "reference/evaluator-script"],
     },
     {
       label: "Development",
