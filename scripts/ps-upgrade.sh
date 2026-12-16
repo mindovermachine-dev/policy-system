@@ -83,7 +83,7 @@ upgrade_local_test() {
   helm upgrade --install "$RELEASE_NAME" "$CHART_REF" \
     ${chart_version_args[@]+"${chart_version_args[@]}"} \
     --reset-then-reuse-values \
-    --set llm.existingSecret="$LLM_SECRET" --wait --wait-for-jobs
+    --set llm.existingSecret="$LLM_SECRET" --wait --wait-for-jobs --timeout 15m
 }
 
 upgrade_production() {
@@ -98,7 +98,7 @@ upgrade_production() {
     -f "$PROD_VALUES_FILE" \
     --reset-then-reuse-values \
     --set llm.existingSecret="$LLM_SECRET" \
-    --wait --wait-for-jobs
+    --wait --wait-for-jobs --timeout 15m
 }
 
 verify_pods() {

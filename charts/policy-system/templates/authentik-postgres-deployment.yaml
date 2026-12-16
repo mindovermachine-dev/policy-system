@@ -8,6 +8,15 @@ metadata:
     app.kubernetes.io/component: authentik-postgres
 spec:
   replicas: 1
+  # Stop the old pod before the new one starts: two servers must never share a data directory, and a
+  # disk that attaches to one node cannot move while the old pod holds it. Not `type: Recreate`,
+  # because changing the type of an existing Deployment can be rejected over its defaulted
+  # `rollingUpdate` fields.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
   selector:
     matchLabels:
       {{- include "policy-system.selectorLabels" . | nindent 6 }}
@@ -18,6 +27,10 @@ spec:
         {{- include "policy-system.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/component: authentik-postgres
     spec:
+      {{- with include "policy-system.postgresMajorUpgradeInitContainers" (dict "postgres" .Values.authentik.postgres "user" .Values.authentik.postgres.user "volume" "authentik-postgres-data") | trim }}
+      initContainers:
+        {{- . | nindent 8 }}
+      {{- end }}
       containers:
         - name: authentik-postgres
           image: "{{ .Values.authentik.postgres.image.repository }}:{{ .Values.authentik.postgres.image.tag }}"
@@ -80,4 +93,10 @@ spec:
         - name: authentik-postgres-data
           persistentVolumeClaim:
             claimName: {{ include "policy-system.fullname" . }}-authentik-postgres-data
+        {{- if .Values.authentik.postgres.majorUpgrade.enabled }}
+        - name: postgres-major-upgrade
+          configMap:
+            name: {{ include "policy-system.fullname" . }}-postgres-major-upgrade
+            defaultMode: 0555
+        {{- end }}
 {{- end }}

@@ -7,6 +7,15 @@ metadata:
     app.kubernetes.io/component: ps-postgres
 spec:
   replicas: 1
+  # Stop the old pod before the new one starts: two servers must never share a data directory, and a
+  # disk that attaches to one node cannot move while the old pod holds it. Not `type: Recreate`,
+  # because changing the type of an existing Deployment can be rejected over its defaulted
+  # `rollingUpdate` fields.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
   selector:
     matchLabels:
       {{- include "policy-system.selectorLabels" . | nindent 6 }}
@@ -17,6 +26,10 @@ spec:
         {{- include "policy-system.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/component: ps-postgres
     spec:
+      {{- with include "policy-system.postgresMajorUpgradeInitContainers" (dict "postgres" .Values.psPostgres "user" .Values.psPostgres.admin.user "volume" "ps-postgres-data") | trim }}
+      initContainers:
+        {{- . | nindent 8 }}
+      {{- end }}
       containers:
         - name: ps-postgres
           image: "{{ .Values.psPostgres.image.repository }}:{{ .Values.psPostgres.image.tag }}"
@@ -108,3 +121,9 @@ spec:
           configMap:
             name: {{ include "policy-system.fullname" . }}-ps-postgres-init
             defaultMode: 0555
+        {{- if .Values.psPostgres.majorUpgrade.enabled }}
+        - name: postgres-major-upgrade
+          configMap:
+            name: {{ include "policy-system.fullname" . }}-postgres-major-upgrade
+            defaultMode: 0555
+        {{- end }}

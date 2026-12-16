@@ -784,6 +784,7 @@ def test_smoke_test_step_runs_the_container_image_module_against_the_built_tag()
         "run",
         "pytest",
         "ps-service/tests/test_container_image.py",
+        "ps-service/tests/test_postgres_major_upgrade_image.py",
         "-m",
         "container_image",
         "-q",

@@ -300,6 +300,15 @@ psPostgres:
   image:
     repository: postgres
     tag: "19-alpine"
+  # Upgrades existing data to the major version of `image` before the server starts: two init
+  # containers dump the data with `fromImage` and restore it into a new directory on the same
+  # volume. They do nothing on an empty or current volume. The volume needs free space of about
+  # twice the data. The old directory is kept.
+  majorUpgrade:
+    enabled: true
+    fromImage:
+      repository: postgres
+      tag: "16-alpine"
   # Superuser used only by the Postgres container itself to run the init script;
   # its Secret is never referenced by the ps-service pod.
   admin:
@@ -396,6 +405,15 @@ authentik:
     image:
       repository: postgres
       tag: "19-alpine"
+    # Upgrades existing data to the major version of `image` before the server starts: two init
+    # containers dump the data with `fromImage` and restore it into a new directory on the same
+    # volume. They do nothing on an empty or current volume. The volume needs free space of about
+    # twice the data.
+    majorUpgrade:
+      enabled: true
+      fromImage:
+        repository: postgres
+        tag: "16-alpine"
     database: authentik
     user: authentik
     # Readiness only: `pg_isready` over TCP (`-h 127.0.0.1`), because first-start initdb runs a

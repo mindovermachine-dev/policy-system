@@ -349,7 +349,7 @@ _BARRIER_DEPENDENCY = "llm_interface"
 
 # `GET /catalog` reads the catalog-source override from the PS state Postgres and
 # fails closed without one, so the catalog smoke test runs against a real Postgres sidecar.
-_POSTGRES_IMAGE = "postgres:16-alpine"
+_POSTGRES_IMAGE = "postgres:19-alpine"
 # The sidecar is provisioned like production: the bootstrap superuser is `postgres_admin` (the
 # chart's `psPostgres.admin.user`), and the real init script creates the unprivileged `ps_state`
 # role and database, so no `POSTGRES_DB` is set (the script's `CREATE DATABASE ps_state OWNER
