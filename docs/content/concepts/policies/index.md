@@ -22,9 +22,9 @@ stateDiagram-v2
     approved --> deprecated: a successor is approved
 ```
 
-Only the owner can change or propose a draft, and it needs at least one Standard before it can be proposed. To approve or
-reject it, you must be a `PolicyManager` or above, and you can never decide on a Policy that you own. An approved Policy is
-always the result of two people agreeing.
+The owner, a `SystemOwner` or a `SystemAdmin` can change a draft. Only the owner can propose it, and it needs at least one
+Standard first. To approve or reject it, you must be a `PolicyManager`, and you can never decide on a Policy that you own. An
+approved Policy is always the result of two people agreeing.
 
 A Policy and everything below it change status together. Nobody has to approve a Standard or a Control on its own.
 

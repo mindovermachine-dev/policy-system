@@ -9,7 +9,7 @@ To run it, see [Install on Azure](../../../install/azure/).
 
 It is one Bash script that calls `az`, `kubectl` and `helm` with the operator's own Azure login. There is no pipeline and no state
 file: what exists in Azure and in the cluster is the state. Every step first checks what exists, so a run that stopped can be
-started again, and a run without changes changes nothing.
+started again, and a run without changes changes nothing, except after a [key rotation](#--rotate-key).
 
 The path is experimental. It has been [verified on `kind` only](#not-verified-on-azure).
 
@@ -54,7 +54,7 @@ The Helm release, installed between steps 5 and 6, creates everything in the clu
 | --- | --- |
 | 1. Settings | Reads and checks `scripts/ps-defaults.conf`. Asks for the two email addresses if they are not given |
 | 2. Confirmation | Shows every name and model and asks to continue. `--yes` skips the question. Until here, the only Azure call reads the subscription |
-| 3. Permissions | Requires the role `Owner` or `Contributor` on the subscription. It only reads, and prints the command that grants the role |
+| 3. Permissions | Accepts the role `Owner` or `Contributor` on the subscription, but [step 7 needs `Owner`](#cluster). It only reads, and prints the command that grants the role |
 | 4. Resource providers | Registers the nine providers that the resources need, and waits for them. A new subscription has almost none |
 | 5. Region and quota | [Chooses a region](#region-and-quota) and checks capacity and quota |
 | 6. Language models | Creates the resource group, the `AIServices` account (SKU `S0`), both deployments and the Key Vault, and stores three secrets |

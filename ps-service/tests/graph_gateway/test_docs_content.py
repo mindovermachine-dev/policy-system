@@ -934,7 +934,7 @@ def test_architecture_graph_cleanup_lists_the_observable_differences() -> None:
         "identity-less",
         "collapse",
         "stamp",
-        "logs nothing",
+        "adds nothing to the mutation log",
     ):
         assert needle in differences, needle
 

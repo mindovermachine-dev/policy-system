@@ -77,13 +77,18 @@ stub validates no token. The verifier works in the pod and calls no endpoint tha
 
 ### Start the workflow by hand
 
+Run the verification:
+
 ```bash
 gh workflow run backup-restore-e2e.yml --ref main
-gh workflow run backup-restore-e2e.yml --ref main -f skip_restore=true
 ```
 
-The second command is the negative control. It does not restore the deleted volumes, so the run must fail with `event=e2e_failed`. If it
-passes, the check cannot find a failure.
+To prove that the verification can find a failure, run the negative control. It does not restore the deleted volumes, so the run must
+fail with `event=e2e_failed`. If it passes, the check cannot find a failure.
+
+```bash
+gh workflow run backup-restore-e2e.yml --ref main -f skip_restore=true
+```
 
 ## Run it on your own computer
 

@@ -3,8 +3,9 @@ title: Clean up duplicates
 description: Find duplicate Capabilities, Obligations and Roles, merge them, and undo a merge.
 ---
 
-Use these steps when the graph has the same duty twice. Only a person can decide that two nodes mean the same, so nothing changes
-until you sign with a passkey. For what a merge does to the graph, see [Duplicates and merges](../../concepts/duplicates/).
+Use these steps when the graph has the same duty twice. You decide whether two nodes mean the same, and nothing changes
+until you sign with a passkey. The exception is a Capability that an ingestion
+[replaced automatically](#check-automatic-replacements). For what a merge does to the graph, see [Duplicates and merges](../../concepts/duplicates/).
 
 You need the role `ComplianceOfficer`. `SystemOwner` and `SystemAdmin` do not include it. The skill is `ps-graph-cleanup`.
 
@@ -35,24 +36,26 @@ Roles yourself.
    | None of the two has a Policy | Continue |
    | One has a Policy | Accept that this Policy will govern the survivor. An approved Policy keeps its content and version, but governs another Capability than before. |
    | Both have the same Policy | Continue |
-   | They have different Policies | The merge is refused. First [release one from its Policy](#release-a-capability-from-a-policy). |
+   | They have different Policies, and at least one is a draft | The merge is refused. First [release a Capability from the draft](#release-a-capability-from-a-policy). |
+   | They have different Policies, and none is a draft | You cannot merge them. If one is `proposed`, its owner can first [return it to draft](../policies/#get-a-policy-approved). |
 
 4. Confirm, and [sign the approval](#sign-an-approval).
 5. For Roles, look for duplicate Obligations afterwards. The preview lists the pairs that are now under one Role.
 
 :::note[Two approved Policies]
-You cannot merge two Capabilities that two different approved Policies govern. Only a draft can release a Capability, and a new
+Only a draft can release a Capability, and a new
 version of an approved Policy takes over all its Capabilities.
 :::
 
 ## Sign an approval
 
+Sign the approval yourself. If another person signs with their own passkey, nothing changes and the approval cannot be used again.
+
 1. Open the approval link, and sign with your passkey within 15 minutes.
 2. Ask Claude to check the approval.
 
-Sign it yourself. If another person signs with their own passkey, nothing changes and the approval cannot be used again. The audit
-trail gets a `failed` row with the reason `signer_not_bound_actor`. Ask for a new approval. A signature that does not verify
-leaves no row.
+If another person signed, ask for a new approval. The audit trail gets a `failed` row with the reason `signer_not_bound_actor`. A
+signature that does not verify leaves no row.
 
 If the signing was interrupted, check again more than five minutes after the approval expired. The check then looks for the change
 in the graph, and records it as applied or as failed with the reason `interrupted_no_effect`.

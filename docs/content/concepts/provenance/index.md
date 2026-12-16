@@ -17,13 +17,14 @@ defines *this* Role. The reference can then be corrected without creating a new 
 
 ## Where it is not stored
 
-Obligations and Capabilities have no `source_ref`. You find their source by walking back:
+Obligations and Capabilities have no `source_ref`. You find their source by walking back,
+against the direction of the arrows:
 
 ```mermaid
-graph RL
-    Capability -->|REQUIRES| Obligation
-    Obligation -->|SATISFIED_BY| Requirement
-    Requirement -->|"EXPRESSES (source_ref)"| RegulatoryInstrument
+graph LR
+    RegulatoryInstrument -->|"EXPRESSES (source_ref)"| Requirement
+    Requirement -->|SATISFIED_BY| Obligation
+    Obligation -->|REQUIRES| Capability
 ```
 
 A copy on each node would be quicker to read, but the copies could drift apart, and a Capability that ten duties need has

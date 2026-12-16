@@ -100,7 +100,7 @@ Every decision that depends on graph state is taken before submission, from one 
 - **Missing endpoints:** an edge whose endpoint exists neither in the group nor in the graph is dropped. A classification edge (`COVERS`, `OWNS`, `MITIGATED_BY`, `VERIFIED_BY`) with a missing endpoint raises `CompanyMergePersistenceError` instead, before any edge of the group is written.
 - **Generated values:** `created_at` and embeddings are fixed before submission and carried in the group, so a replay reproduces them.
 
-Adding a regulation adds to the customer's graph. Apart from the instrument refresh above and filling in a missing embedding, it modifies nothing that is already there, and it deletes nothing.
+Adding a regulation adds to the customer's graph, and deletes nothing. It changes what is already there in four cases only: the instrument refresh and the latest `source_ref` above, a missing embedding, and a missing [edge identity](#failures).
 
 ### Convergence
 

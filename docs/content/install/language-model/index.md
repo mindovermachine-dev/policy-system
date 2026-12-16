@@ -43,7 +43,7 @@ Never save a key in a file that you commit.
 1. Create a Secret:
 
    ```bash
-   kubectl create secret generic my-llm-credentials \
+   kubectl create secret generic my-llm-credentials --namespace policy-system \
      --from-literal=AZURE_API_KEY="$AZURE_API_KEY" \
      --from-literal=AZURE_API_BASE="$AZURE_API_BASE" \
      --from-literal=AZURE_API_VERSION="preview"
@@ -99,7 +99,7 @@ Without `psService.ollamaHostGatewayIP`, PS Service cannot reach Ollama.
 A successful installation and the status `ready` do not prove that the models work. When PS Service starts, it calls each model
 once and records the result.
 
-1. Check the names of the models:
+1. Check the names of the models. If you [installed with Helm](../server/), add `--namespace policy-system`.
 
    ```bash
    kubectl exec deploy/policy-system-ps-service -- env | grep '^PS_LLMINTERFACE_'

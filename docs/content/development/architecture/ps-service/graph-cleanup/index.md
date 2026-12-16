@@ -137,7 +137,7 @@ Write behaviour:
 3. A group committed but not yet applied is success.
 4. While the graph is behind its log, the reconciler of interrupted approvals defers: the check returns the row with no outcome and logs `reconcile_cleanup_approval` with `outcome="deferred"`. It therefore never records `interrupted_no_effect` for an edit that is committed but not applied.
 5. A cleanup edit needs the gateway. A signed approval that is executed without a gateway makes no edit: the audit row is `applied` followed by a `failed` row, and the caller gets the write-failed message. The preview, discovery and read-only tools still work.
-6. A guard miss or a read failure logs nothing, not even a stamp. A refused position comes after the legacy-edge stamp, so a stamp group may already be logged under the `applied` row's audit id. It changes no data, and the cleanup group itself is never logged.
+6. A guard miss or a read failure adds nothing to the mutation log, not even a stamp. A refused position comes after the legacy-edge stamp, so a stamp group may already be logged under the `applied` row's audit id. It changes no data, and the cleanup group itself is never logged.
 7. Two parallel identity-less duplicate edges collapse to one identified edge in the group. On unmerge, a survivor edge that was unioned from an absorbed one cannot be attributed.
 8. A value the gateway cannot store (a reserved key, an empty list, a non-finite number) is refused with the persistence error before anything is written.
 

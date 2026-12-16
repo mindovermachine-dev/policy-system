@@ -19,11 +19,12 @@ Ingestion only adds and merges. Adding a regulation never changes or deletes wha
 **A Compliance Officer selects an EU regulation and ingests it, then selects and ingests another. The company graph
 then holds both, merged into one.**
 
-Ingestion runs in three stages:
+An ingestion run has four stages:
 
-1. Ingestion fetches the regulation from Cellar/ELI and stores its structure and text.
-2. Domain Mapper derives the baseline graph of the regulation: Roles, Requirements, Obligations and Capabilities.
-3. Company Merge merges the baseline into the company graph. The result is ready for questions.
+1. **Ingestion** fetches the regulation from Cellar/ELI and stores its structure and text.
+2. **Extraction**, in Domain Mapper, adds the Roles and Requirements to the baseline graph of the regulation.
+3. **Derivation**, also in Domain Mapper, adds the Obligations and Capabilities.
+4. **Merge**, in Company Merge, merges the baseline into the company graph. The result is ready for questions.
 
 A curated instrument needs no language model. PS Service fetches its finished artifact from the curated content source, and
 Restore loads it with the same result: content is added and merged. [Export](../ps-service/export/) made the artifact earlier.

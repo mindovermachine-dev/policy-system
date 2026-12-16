@@ -215,7 +215,7 @@ used for another Obligation only if its description covers the whole duty. Other
 | `REQUIRES` (inbound) | Obligation | 0..\* : 1..* | — | See [Obligation → REQUIRES](#obligation). |
 | `COVERS` (inbound) | PracticeArea | 0..\* : 1..* | — | See [PracticeArea → COVERS](#practicearea). |
 | `MITIGATED_BY` (inbound) | RiskPath | 0..\* : 1..* | — | See [RiskPath → MITIGATED_BY](#riskpath). |
-| `GOVERNED_BY` (outbound) | Policy | 0..* : 0..1 | — | See [Policy → GOVERNED_BY](#policy). A Capability has exactly one governing Policy at any time, including while its Policy is being superseded. |
+| `GOVERNED_BY` (outbound) | Policy | 0..* : 0..1 | — | See [Policy → GOVERNED_BY](#policy). A Capability has at most one governing Policy at any time, including while its Policy is being superseded. |
 
 <!-- END GENERATED relationships:Capability -->
 
@@ -392,7 +392,8 @@ A risk seen across the whole graph, used to find gaps, for example "Secure Build
 
 ## Provenance placement rule
 
-Each relationship falls under one of three cases, which the edge catalog names. For the reasons, see
+Each relationship that has to do with a source falls under one of three cases, which the edge catalog names. The others have
+*n/a* there. For the reasons, see
 [Provenance](../../concepts/provenance/).
 
 | Case | Meaning |

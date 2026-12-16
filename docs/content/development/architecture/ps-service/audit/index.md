@@ -78,7 +78,7 @@ The component reuses `ps_service.persistence.connect_from_config` for its connec
 
 ### Reading the trail
 
-The pagination cursor of `query` is an opaque, base64-encoded `"{occurred_at_iso}|{id}"` token. Callers must never rely on or document its internal shape, only that it round-trips.
+The pagination cursor of `query` is an opaque, base64-encoded `"{occurred_at_iso}|{id}"` token. Callers must only pass it back unchanged, and never rely on its internal shape.
 
 ### Dependency health
 

@@ -38,18 +38,25 @@ the password of the Authentik database to read its backup.
 
 PS Service can keep running.
 
-1. Make the backup:
+1. If you have a clone of the repository, save the number of rows of every table. You compare them after a restore.
+
+   ```bash
+   scripts/verify-backup-restore.sh counts
+   ```
+
+   The script refuses a context that is not `kind-*`, unless `--allow-context <ctx>` names it.
+2. Make the backup:
 
    ```bash
    kubectl exec deploy/policy-system-ps-postgres -- pg_basebackup -U postgres_admin -D - -Ft -X fetch -c fast \
      > "ps-postgres-$(date -u +%Y%m%dT%H%M%SZ).tar"
    ```
 
-2. Check that the exit code of `kubectl exec` is `0`.
-3. Check that the file is not empty.
-4. Check that `tar tf <file> > /dev/null` exits with `0`. This proves that the file is complete and readable.
-5. If a check fails, delete the file and make the backup again.
-6. [Store the file encrypted](#store-the-files).
+3. Check that the exit code of `kubectl exec` is `0`.
+4. Check that the file is not empty.
+5. Check that `tar tf <file> > /dev/null` exits with `0`. This proves that the file is complete and readable.
+6. If a check fails, delete the file and make the backup again.
+7. [Store the file encrypted](#store-the-files).
 
 The command runs `pg_basebackup` in the PS Postgres pod, as the admin role (`psPostgres.admin.user`, by default
 `postgres_admin`). The local socket needs no password.
