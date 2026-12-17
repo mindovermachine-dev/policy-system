@@ -785,6 +785,35 @@ wait_for_rollouts() {
   done
 }
 
+# ps_service_deployed: 0 when the release's PS Service Deployment exists.
+ps_service_deployed() {
+  kubectl -n "$namespace" get deployment "${HELM_RELEASE_NAME}-ps-service" -o name >/dev/null 2>&1
+}
+
+# ps_service_trusts_local_ca: 0 when the running PS Service pod's trust bundle holds the current
+# local CA. PS Service copies ca.crt into that bundle only when a pod starts (the build-ca-bundle
+# init container), so a CA that reached the Secret later, in this run or in an earlier run that
+# stopped before a restart, is not trusted until the pod restarts. A pod whose bundle cannot be
+# read counts as not trusting it.
+ps_service_trusts_local_ca() {
+  local bundle ca
+  ca="$(cat "$(local_tls_state_dir)/ca.pem")"
+  bundle="$(kubectl -n "$namespace" exec "deploy/${HELM_RELEASE_NAME}-ps-service" -- \
+    cat /ps-trust/bundle.crt 2>/dev/null)" || return 1
+  [[ "${bundle//[[:space:]]/}" == *"${ca//[[:space:]]/}"* ]]
+}
+
+# restart_ps_service_on_stale_ca <was-deployed>: restarts PS Service when it was deployed before
+# this run and its pod does not trust the current local CA; otherwise OIDC discovery fails
+# against the new CA. An unchanged release restarts nothing by itself, and a first install has
+# nothing to restart.
+restart_ps_service_on_stale_ca() {
+  [[ "$1" == true ]] || return 0
+  ps_service_trusts_local_ca && return 0
+  printf 'PS Service does not trust the current local CA; restarting it.\n' >&2
+  kubectl -n "$namespace" rollout restart "deployment/${HELM_RELEASE_NAME}-ps-service" >/dev/null
+}
+
 # probe_issuer_discovery <issuer>: PS Service's own pod fetches the issuer's discovery document
 # through the ingress, verifying the certificate against the pod's trust bundle. This is the path
 # PS Service needs at startup, so a failure here is reported with its cause instead of surfacing
@@ -1131,7 +1160,11 @@ main() {
   apply_local_tls_secret "$namespace" "$TLS_SECRET_NAME" "$CA_SECRET_NAME"
 
   log_step "Reconciling the Helm release"
+  # Read before Helm runs: after an install the Deployment exists whether or not it ran before.
+  local ps_service_was_deployed=false
+  ps_service_deployed && ps_service_was_deployed=true
   ensure_release "$(release_values_json "$hostname_arg" "$issuer")"
+  restart_ps_service_on_stale_ca "$ps_service_was_deployed"
 
   # Authentik first: PS Service discovers the OIDC issuer through the ingress at startup and
   # crash-loops until Authentik answers.

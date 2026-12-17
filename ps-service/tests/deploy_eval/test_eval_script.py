@@ -420,6 +420,77 @@ def test_ca_is_created_once_and_reused_by_a_rerun(eval_fixture: EvalFixture) -> 
     assert _expires_within_days(ca, 730)
 
 
+def _restarts(fixture: EvalFixture) -> list[str]:
+    return [c for c in fixture.kubectl_calls() if "rollout restart" in c]
+
+
+RESTART_NOTICE = "PS Service does not trust the current local CA; restarting it."
+
+
+def test_a_replaced_ca_restarts_ps_service_after_helm_and_before_its_rollout_wait(
+    eval_fixture: EvalFixture,
+) -> None:
+    eval_fixture.run("--owner-email", OWNER_EMAIL)
+    ca_first = (eval_fixture.state_dir / "ca.pem").read_text()
+    (eval_fixture.state_dir / "ca.pem").unlink()
+    (eval_fixture.state_dir / "ca.key").unlink()
+    before = len(eval_fixture.kubectl_calls())
+
+    run = eval_fixture.run("--owner-email", OWNER_EMAIL)
+
+    assert run.returncode == 0, run.stderr
+    assert (eval_fixture.state_dir / "ca.pem").read_text() != ca_first
+    assert len(eval_fixture.helm_upgrades()) == 1
+    assert "Helm release policy-system unchanged." in run.stderr
+    kube = eval_fixture.kubectl_calls()[before:]
+    restart = next(
+        i for i, c in enumerate(kube) if "rollout restart deployment/policy-system-ps-service" in c
+    )
+    ps_wait = next(
+        i for i, c in enumerate(kube) if "rollout status deployment/policy-system-ps-service" in c
+    )
+    ca_apply = max(i for i, c in enumerate(kube) if "create secret generic" in c)
+    assert ca_apply < restart < ps_wait
+    assert len(_restarts(eval_fixture)) == 1
+    assert run.stderr.count(RESTART_NOTICE) == 1
+
+
+def test_a_pod_that_missed_an_earlier_ca_change_is_restarted_although_the_secret_is_unchanged(
+    eval_fixture: EvalFixture,
+) -> None:
+    # An earlier run (or an older script) applied the new CA and stopped before any restart.
+    eval_fixture.run("--owner-email", OWNER_EMAIL)
+    bundle = eval_fixture.root / "kubectl-applied.yaml.d" / "pod-bundle.crt"
+    bundle.write_text("-----BEGIN CERTIFICATE-----\nOLDCA\n-----END CERTIFICATE-----\n")
+
+    run = eval_fixture.run("--owner-email", OWNER_EMAIL)
+
+    assert run.returncode == 0, run.stderr
+    assert len(_restarts(eval_fixture)) == 1
+    assert run.stderr.count(RESTART_NOTICE) == 1
+
+
+def test_a_rerun_with_an_unchanged_ca_restarts_nothing(eval_fixture: EvalFixture) -> None:
+    eval_fixture.run("--owner-email", OWNER_EMAIL)
+
+    run = eval_fixture.run("--owner-email", OWNER_EMAIL)
+
+    assert run.returncode == 0, run.stderr
+    assert _restarts(eval_fixture) == []
+    assert RESTART_NOTICE not in run.stderr
+
+
+def test_a_first_install_restarts_nothing_although_the_ca_secret_is_created(
+    eval_fixture: EvalFixture,
+) -> None:
+    run = eval_fixture.run("--owner-email", OWNER_EMAIL)
+
+    assert run.returncode == 0, run.stderr
+    assert len(eval_fixture.helm_upgrades()) == 1
+    assert _restarts(eval_fixture) == []
+    assert RESTART_NOTICE not in run.stderr
+
+
 # --- prerequisites and guard rails (including the missing-tool path) ---------------------------
 
 

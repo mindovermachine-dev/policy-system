@@ -43,3 +43,6 @@ gh auth status
 
 gh extension install --force devx-cafe/gh-insitu
 gh insitu run post-create post-create-deps
+
+# podman-remote, kind, kubectl and helm for the kind-based tests (podman machine socket).
+bash .devcontainer/install-cluster-tools.sh
