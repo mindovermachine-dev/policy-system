@@ -90,15 +90,19 @@ The data is unchanged. Upgrade to a version later than 12.2.2, which converts it
 Everything that was written after the conversion is lost. Do these steps for PS Postgres, and again for Authentik with
 `authentik-postgres` in place of `ps-postgres`.
 
-1. Stop the server:
+1. Stop PS Service, FalkorDB and the server, and wait until their pods are gone:
 
    ```bash
-   kubectl scale deploy/policy-system-ps-service deploy/policy-system-ps-postgres --replicas=0
-   kubectl wait --for=delete pod -l app.kubernetes.io/component=ps-postgres --timeout=180s
+   kubectl scale deploy/policy-system-ps-service deploy/policy-system-falkordb \
+     deploy/policy-system-ps-postgres --replicas=0
+   for component in ps-service falkordb ps-postgres; do
+     kubectl wait --for=delete pod -l app.kubernetes.io/component=$component --timeout=180s
+   done
    ```
 
-   For Authentik, stop `policy-system-authentik-server` and `policy-system-authentik-worker` in place of `policy-system-ps-service`.
-2. Put the old directory back, with a helper pod:
+   For Authentik, stop `policy-system-authentik-server`, `policy-system-authentik-worker` and `policy-system-authentik-postgres`, and
+   wait for the component `authentik-postgres`.
+2. Put the old directory back and empty the volume of FalkorDB, with a helper pod:
 
    ```bash
    kubectl apply -f - <<'YAML'
@@ -114,21 +118,32 @@ Everything that was written after the conversion is lost. Do these steps for PS 
          command: ["sleep", "3600"]
          volumeMounts:
            - {name: pg, mountPath: /pg}
+           - {name: fdb, mountPath: /fdb}
      volumes:
        - name: pg
          persistentVolumeClaim: {claimName: policy-system-ps-postgres-data}
+       - name: fdb
+         persistentVolumeClaim: {claimName: policy-system-falkordb-data}
    YAML
    kubectl wait --for=condition=Ready pod/policy-system-postgres-rollback --timeout=180s
    kubectl exec policy-system-postgres-rollback -- sh -c \
-     'set -e; cd /pg; old=$(ls -d pgdata-16-* | tail -n 1); test -s "$old/PG_VERSION"; mv pgdata pgdata-19-unused; mv "$old" pgdata'
+     'set -e; cd /pg; old=$(ls -d pgdata-16-* | tail -n 1); test -s "$old/PG_VERSION"
+      mv pgdata "pgdata-19-unused-$(date -u +%Y%m%dT%H%M%SZ)"; mv "$old" pgdata'
+   kubectl exec policy-system-postgres-rollback -- sh -c 'rm -rf /fdb/* /fdb/.[!.]* /fdb/..?*'
    kubectl delete pod policy-system-postgres-rollback --wait=true
    ```
 
-3. Set the image tag of that server to `16-alpine` with a Helm upgrade.
-4. Start what you stopped in step 1, with `--replicas=1`.
+   FalkorDB is emptied because its graphs can be newer than the old data. PS Service rebuilds them from the data when it starts.
 
-For PS Postgres, also empty FalkorDB as in [the restore by hand](../restore/#restore-ps-postgres-by-hand), because its graphs can be newer than
-the data. To go back to an earlier chart version as well, read [Rollback](#rollback) first.
+   For Authentik, use the claim `policy-system-authentik-postgres-data`, leave out the `fdb` volume and its mount, and skip the
+   `rm` command.
+3. Set the image tag of that server to `16-alpine` with a Helm upgrade. Helm can start the Deployments from step 1 again. This is
+   safe now, because the old data is in place.
+4. Start what you stopped in step 1 and is not running yet, with `--replicas=1`. Then
+   [check the audit log](../audit-log/), and log in.
+
+Each rollback keeps the Postgres 19 data as `pgdata-19-unused-<UTC time>`. Delete it when you no longer need it. To go back to an
+earlier chart version as well, read [Rollback](#rollback) first.
 
 ## Pending unmerge approvals
 
