@@ -16,6 +16,14 @@ metadata:
 {{- end }}
 spec:
   replicas: 1
+  # Stop the old pod before the new one starts (issue #454). When FalkorDB starts empty on an
+  # upgrade, the old pod would otherwise serve reads from a half-rebuilt graph and write into it
+  # until the new pod is ready. Costs a short outage on every upgrade, as replicas is 1.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
   selector:
     matchLabels:
       {{- include "policy-system.selectorLabels" . | nindent 6 }}
@@ -100,6 +108,41 @@ spec:
             - {{ printf "%s-ps-postgres" (include "policy-system.fullname" .) | quote }}
             - "5432"
             - {{ .Values.psService.waitForPostgres.timeoutSeconds | quote }}
+        # Blocks PS Service from starting until FalkorDB answers as Valkey (issue #454). During an
+        # upgrade from a Redis-based FalkorDB the old server can still answer for a while; a
+        # startup replay against it would rebuild graphs on a server that is about to be replaced
+        # by an empty one. Same image as the main container (python and the redis client are
+        # already there); exits non-zero after the timeout so the Pod fails visibly.
+        - name: wait-for-falkordb
+          image: "{{ .Values.psService.image.repository }}:{{ .Values.psService.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: Always
+          securityContext:
+            runAsUser: 10001
+            runAsNonRoot: true
+          command:
+            - python
+            - -c
+            - |
+              import sys, time
+              import redis
+              host, port, server, timeout = sys.argv[1], int(sys.argv[2]), sys.argv[3], float(sys.argv[4])
+              deadline = time.monotonic() + timeout
+              seen = "no answer"
+              while True:
+                  try:
+                      client = redis.Redis(host=host, port=port, socket_timeout=2, socket_connect_timeout=2)
+                      seen = str(client.info("server").get("server_name", "redis"))
+                      if seen == server:
+                          break
+                  except redis.exceptions.RedisError as exc:
+                      seen = type(exc).__name__
+                  if time.monotonic() >= deadline:
+                      sys.exit(f"FalkorDB at {host}:{port} did not answer as {server} after {timeout:g}s: {seen}")
+                  time.sleep(2)
+            - {{ printf "%s-falkordb" (include "policy-system.fullname" .) | quote }}
+            - "6379"
+            - valkey
+            - {{ .Values.psService.waitForFalkordb.timeoutSeconds | quote }}
       containers:
         - name: ps-service
           image: "{{ .Values.psService.image.repository }}:{{ .Values.psService.image.tag | default .Chart.AppVersion }}"

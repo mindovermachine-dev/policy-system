@@ -1119,6 +1119,31 @@ type Keys = frozenset[tuple[str, str]]
 """The `(label, id)` keys of the nodes of one graph."""
 
 
+class InMemoryServerMark:
+    """In-memory `ServerMark`: one flag on the server, and graphs dropped from `InMemoryGraphs`."""
+
+    def __init__(self, graphs: InMemoryGraphs, *, present: bool = False) -> None:
+        self.graphs = graphs
+        self.present = present
+        """Whether the mark is on the server."""
+        self.dropped: list[str] = []
+        """Every graph `drop_graph` was called for, in order."""
+        self.drop_fault: BaseException | None = None
+        """Raised by `drop_graph` while set (the server is down)."""
+
+    def is_set(self) -> bool:
+        return self.present
+
+    def drop_graph(self, graph: str) -> None:
+        if self.drop_fault is not None:
+            raise self.drop_fault
+        self.graphs.graphs.pop(graph, None)
+        self.dropped.append(graph)
+
+    def set(self) -> None:
+        self.present = True
+
+
 class InMemoryKeyPort:
     """In-memory `GraphKeyPort` over an `InMemoryGraphs` key space, with observation hooks.
 
@@ -1283,12 +1308,16 @@ class GatewayRig:
         *,
         real_reconciler_wait: bool = False,
         swap: bool = False,
+        server_mark: bool = False,
     ) -> None:
         self.events: list[str] = []
         self.store = InMemoryGraphLogStore(events=self.events)
         self.graphs = InMemoryGraphs(events=self.events)
         self.key_port = InMemoryKeyPort(self.graphs)
         """The in-memory key space; only wired into the gateway when `swap` is set."""
+        self.server_mark = InMemoryServerMark(self.graphs)
+        """The server's rebuilt-from-log mark; wired into the gateway only with `server_mark`."""
+        self._server_mark = server_mark
         self._swap = swap
         self._settings = settings
         self._emitter = emitter
@@ -1320,6 +1349,7 @@ class GatewayRig:
             sleep=self.sleeps.append,
             reconciler_wait=self._reconciler_wait,
             key_port=self.key_port if self._swap else None,
+            server_mark=self.server_mark if self._server_mark else None,
         )
 
     def restart(self, *, with_port: bool | None = None) -> GraphWriteGateway:

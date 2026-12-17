@@ -59,6 +59,7 @@ Do not set `isProductionProfile` to `false` on a production installation. That t
 | `psService.maxRequestBodyBytes` | `104857600` | `PS_SERVICE_MAX_REQUEST_BODY_BYTES`: the [largest request body](../service-limits/#request-size), in bytes. Must be positive. |
 | `psService.gracefulShutdownSeconds` | `10` | `PS_SERVICE_GRACEFUL_SHUTDOWN_SECONDS`: how long PS Service waits for running requests after `SIGTERM`. `0` stops at once. |
 | `psService.waitForPostgres.timeoutSeconds` | `300` | How long the `wait-for-postgres` init container waits for PS Postgres to accept connections before it fails |
+| `psService.waitForFalkordb.timeoutSeconds` | `900` | How long the `wait-for-falkordb` init container waits for FalkorDB to answer as Valkey before it fails |
 
 `/metrics` is anonymous and on the same port as the service. The chart Ingress never routes it, but a `NodePort` Service or
 your own Ingress publishes it.
@@ -194,7 +195,7 @@ For the steps, see [Connect a language model](../../install/language-model/).
 
 | Key | Default | Effect |
 | --- | --- | --- |
-| `falkordb.image.repository` / `falkordb.image.tag` | `falkordb/falkordb` / `6.0.3` | Image of FalkorDB |
+| `falkordb.image.repository` / `falkordb.image.tag` | `falkordb/falkordb` / `6.4.0` | Image of FalkorDB |
 | `falkordb.persistence.enabled` | `true` | Keeps the graph on a volume. With `false`, the graph is in the pod only. |
 | `falkordb.persistence.storageClassName` | `""` | Storage class of the volume. Empty uses the default of the cluster. |
 | `falkordb.persistence.durableStorageClass.enabled` | `false`, production `true` | Uses a [durable storage class](#durable-storage) instead |

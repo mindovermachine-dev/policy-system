@@ -13,7 +13,7 @@ falkordb:
     repository: falkordb/falkordb
     # Pinned tag; to change it, see
     # https://docs.mindovermachine.dev/policy-system/development/falkordb-image/
-    tag: 6.0.3
+    tag: 6.4.0
   # The startup probe holds readiness and liveness off until the first PONG, which bounds
   # the time FalkorDB may take to load its RDB (90 x 10s = 15 min; raise
   # startup.failureThreshold for large datasets). All three probes require a PONG reply,
@@ -135,6 +135,10 @@ psService:
   # Init container that holds PS Service back until PS Postgres accepts connections (issue #223).
   waitForPostgres:
     timeoutSeconds: 300
+  # Init container that holds PS Service back until FalkorDB answers as Valkey (issue #454). As
+  # long as the startup probe of FalkorDB allows (90 x 10s), so a large save file can load.
+  waitForFalkordb:
+    timeoutSeconds: 900
   probes:
     readiness:
       timeoutSeconds: 5

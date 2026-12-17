@@ -264,3 +264,80 @@ def test_the_empty_graph_digest_is_the_digest_of_a_graph_with_no_element() -> No
     rig = GatewayRig()
 
     assert canonical_digest(rig.graphs.open(_GRAPH)) == EMPTY_GRAPH_DIGEST
+
+
+# --- The server mark ---------------------------------------------------------------------------
+# A FalkorDB server that no PS Service has rebuilt from the log since it started empty may hold
+# what an older PS Service wrote into it: some nodes, with the applied marker at the head. Such a
+# graph looks healthy to the probe, so startup rebuilds every logged graph on an unmarked server.
+
+
+def test_an_unmarked_server_has_every_logged_graph_dropped_and_rebuilt() -> None:
+    rig = GatewayRig(server_mark=True)
+    _submit(rig, _node("cap-1"), _node("cap-2"), graph=_GRAPH, checkpoint=True)
+    _submit(rig, _node("pol-1"), graph=_OTHER, checkpoint=True)
+    expected = canonical_digest(rig.graphs.open(_GRAPH))
+    # An older PS Service wrote one node into the new, empty server and moved the marker on.
+    rig.graphs.graphs.clear()
+    rig.graphs.open(_GRAPH).nodes[("Capability", "cap-2")] = {"name": "cap-2"}
+
+    report = rig.restart().startup_replay()
+
+    assert report == StartupReplayReport(replayed=(_GRAPH, _OTHER))
+    assert sorted(rig.server_mark.dropped) == [_GRAPH, _OTHER]
+    assert canonical_digest(rig.graphs.open(_GRAPH)) == expected
+    assert set(rig.graphs.open(_OTHER).nodes) == {("Capability", "pol-1")}
+    assert rig.server_mark.present
+
+
+def test_a_marked_server_is_classified_by_probing_as_before() -> None:
+    rig = GatewayRig(server_mark=True)
+    _submit(rig, _node("cap-1"), checkpoint=True)
+    rig.server_mark.present = True
+
+    report = rig.restart().startup_replay()
+
+    assert report == StartupReplayReport(untouched=(_GRAPH,))
+    assert rig.server_mark.dropped == []
+
+
+def test_the_mark_is_not_set_when_the_startup_replay_is_cut_short() -> None:
+    rig = GatewayRig(server_mark=True)
+    _submit(rig, _node("cap-1"), checkpoint=True)
+    rig.server_mark.drop_fault = _DOWN
+
+    with pytest.raises(redis.exceptions.ConnectionError):
+        rig.restart().startup_replay()
+
+    assert not rig.server_mark.present
+
+
+def test_an_unmarked_server_resumes_a_replay_it_already_started() -> None:
+    rig = GatewayRig(settings=GatewaySettings(replay_page_size=2, batch_size=1), server_mark=True)
+    for number in range(1, 5):
+        _submit(rig, _node(f"cap-{number}"))
+    graph = rig.graphs.open(_GRAPH)
+    graph.flush()
+    graph.fail_after_n_writes(3, _DOWN)  # a replay began on this server and died
+    with pytest.raises(redis.exceptions.ConnectionError):
+        rig.restart().replay_graph(_GRAPH)
+    graph.heal()
+
+    report = rig.restart().startup_replay()
+
+    assert report == StartupReplayReport(resumed=(_GRAPH,))
+    assert rig.server_mark.dropped == []
+    assert rig.server_mark.present
+
+
+def test_a_graph_gated_on_an_unmarked_server_stays_gated_and_the_mark_is_set() -> None:
+    rig = GatewayRig(server_mark=True)
+    _submit(rig, _node("cap-1"), checkpoint=True)
+    failed = ReplayState(position=1, state="failed", kind="GraphLogGapError", verified=-1)
+    write_replay_state(rig.graphs.open(_GRAPH), failed)
+
+    report = rig.restart().startup_replay()
+
+    assert report == StartupReplayReport(gated=(_GRAPH,))
+    assert rig.server_mark.dropped == []
+    assert rig.server_mark.present

@@ -1,6 +1,6 @@
 r"""Live: FalkorDB itself rejects a write that evades the textual guard.
 
-Observed behaviour (image `falkordb/falkordb:6.0.3`, observed 2026-10-29):
+Observed behaviour (image `falkordb/falkordb:6.4.0`, observed 2026-10-29):
 
 - The chosen write is `CALL db.idx.fulltext.createNodeIndex('Spike')`. The Query Engine's
   textual guard (`\b(CREATE|MERGE|DELETE|SET|REMOVE|DROP|FOREACH)\b`) lets it through, because

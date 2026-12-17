@@ -1,0 +1,53 @@
+suite: falkordb moves redis data out of valkey's way (issue #454)
+templates:
+  - falkordb-deployment.yaml
+  - falkordb-move-redis-data-configmap.yaml
+tests:
+  - it: runs the move script before the image's own entrypoint, on every container start
+    template: falkordb-deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].command
+          value:
+            - sh
+            - -c
+            - sh /falkordb-move-redis-data/falkordb-move-redis-data.sh && exec /var/lib/falkordb/bin/run.sh
+      - notExists:
+          path: spec.template.spec.initContainers
+
+  - it: mounts the script read-only from its ConfigMap
+    template: falkordb-deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: falkordb-move-redis-data
+            mountPath: /falkordb-move-redis-data
+            readOnly: true
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: falkordb-move-redis-data
+            configMap:
+              name: RELEASE-NAME-policy-system-falkordb-move-redis-data
+              defaultMode: 0555
+
+  - it: ships the chart's script in the ConfigMap
+    template: falkordb-move-redis-data-configmap.yaml
+    asserts:
+      - isKind:
+          of: ConfigMap
+      - matchRegex:
+          path: data["falkordb-move-redis-data.sh"]
+          pattern: "redis-data-"
+
+  - it: stops the old server before the new one starts, so two never share the volume
+    template: falkordb-deployment.yaml
+    asserts:
+      - equal:
+          path: spec.strategy
+          value:
+            type: RollingUpdate
+            rollingUpdate:
+              maxSurge: 0
+              maxUnavailable: 1

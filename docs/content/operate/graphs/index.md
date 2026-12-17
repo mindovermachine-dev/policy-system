@@ -33,7 +33,17 @@ size of CRA, with about 160,000 log entries, took 45 seconds on a laptop.
 | Every other path | `503` with `{"status": "not_ready"}` and `Retry-After: 5`, so nobody reads an incomplete graph |
 
 The log entries have the action `startup_replay`. The outcome is `replayed`, `resumed`, `caught_up`, `untouched`,
-`gated` or `retry`. Each rebuilt graph also has a `replay_graph` entry.
+`gated` or `retry`. Each rebuilt graph also has a `replay_graph` entry. They are in the log file `ps-service.jsonl`, not in
+`kubectl logs`:
+
+```bash
+kubectl exec deploy/policy-system-ps-service -c ps-service -- grep startup_replay /var/log/ps-service/ps-service.jsonl
+```
+
+PS Service keeps the key `ps:graph-log:rebuilt` on the FalkorDB server. When the key is missing, for example after FalkorDB
+started on an empty volume, the first entry has the outcome `server_unmarked`. PS Service then deletes and rebuilds every
+logged graph, also one that holds nodes, unless a rebuild of it is under way. It sets the key when it has dealt with every
+graph.
 
 If Postgres or FalkorDB is down, PS Service tries again until it can finish. The wait between the tries grows up to
 `startup_replay_max_backoff_seconds`. The `retry` entries show the attempt and the error class.

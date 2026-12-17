@@ -16,7 +16,6 @@
 #       .devcontainer/devcontainer.json
 #       .insitu.yml (check `verify-uv`)
 #   - kubectl and the devcontainer Node version
-#   - the FalkorDB tag in charts/policy-system/values.yaml
 #   - the npm `overrides` block in package.json (katex, re2js)
 # An Authentik chart bump also needs values-prod.yaml and templates/_helpers.tpl updated, so that
 # pull request is a trigger and not merge-ready as opened.
@@ -76,6 +75,10 @@ updates:
       # `majorUpgrade.fromImage` in values.yaml and a rehearsal of the upgrade (issue #453).
       - dependency-name: postgres
         update-types: ["version-update:semver-major"]
+      # Every FalkorDB image change follows the manual procedure, with the proof that existing data
+      # survives (issue #454):
+      # https://docs.mindovermachine.dev/policy-system/development/falkordb-image/
+      - dependency-name: falkordb/falkordb
 
   - package-ecosystem: github-actions
     # The composite action is not scanned from `/`.

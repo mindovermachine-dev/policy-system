@@ -45,7 +45,14 @@ services:
       - PS_PASSKEYSIGNING_POSTGRES_PASSWORD=ps_signing_dev_password
 
   falkordb:
-    image: falkordb/falkordb:6.0.3
+    image: falkordb/falkordb:6.4.0
+    # The same script the chart runs before the image's own entrypoint (issue #454): it moves save
+    # files that a Redis-based image wrote into `.falkordb-data/redis-data-<UTC time>.rdb/`, which
+    # Valkey would refuse. PS Service then rebuilds the graphs from the mutation log.
+    entrypoint:
+      - sh
+      - -c
+      - sh /falkordb-move-redis-data.sh && exec /var/lib/falkordb/bin/run.sh
     # Deliberately its own network namespace. `network_mode: service:app` made
     # this container a podman-level dependent of the dev container, and VS Code's
     # "Rebuild Container" removes the dev container with a bare `podman rm -f`,
@@ -59,6 +66,7 @@ services:
       - "3000:3000"
     volumes:
       - ../.falkordb-data:/var/lib/falkordb/data
+      - ../charts/policy-system/files/falkordb-move-redis-data.sh:/falkordb-move-redis-data.sh:ro
     restart: unless-stopped
 
   postgres:

@@ -1,0 +1,59 @@
+suite: ps-service waits for the valkey-based falkordb (issue #454)
+templates:
+  - ps-service-deployment.yaml
+set:
+  psService.localTestBypass.enabled: true
+  llm.existingSecret: x
+tests:
+  - it: holds ps-service back until falkordb answers as valkey, after the postgres wait
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[1].name
+          value: wait-for-falkordb
+      - equal:
+          path: spec.template.spec.initContainers[1].command[0]
+          value: python
+      - matchRegex:
+          path: spec.template.spec.initContainers[1].command[2]
+          pattern: "server_name"
+      - equal:
+          path: spec.template.spec.initContainers[1].command[3]
+          value: RELEASE-NAME-policy-system-falkordb
+      - equal:
+          path: spec.template.spec.initContainers[1].command[4]
+          value: "6379"
+      - equal:
+          path: spec.template.spec.initContainers[1].command[5]
+          value: valkey
+      - equal:
+          path: spec.template.spec.initContainers[1].command[6]
+          value: "900"
+
+  - it: reuses the ps-service image and runs as the non-root ps user
+    set:
+      psService.image.tag: "1.2.3"
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[1].image
+          value: ghcr.io/mindovermachine-dev/ps-service:1.2.3
+      - equal:
+          path: spec.template.spec.initContainers[1].securityContext.runAsUser
+          value: 10001
+
+  - it: takes its timeout from psService.waitForFalkordb.timeoutSeconds
+    set:
+      psService.waitForFalkordb.timeoutSeconds: 60
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[1].command[6]
+          value: "60"
+
+  - it: stops the old ps-service pod before the new one starts
+    asserts:
+      - equal:
+          path: spec.strategy
+          value:
+            type: RollingUpdate
+            rollingUpdate:
+              maxSurge: 0
+              maxUnavailable: 1

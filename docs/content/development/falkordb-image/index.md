@@ -32,7 +32,7 @@ Before you upgrade a deployed cluster to the new version, take a [backup](../../
    ```
 
 7. Make sure that `redis-cli` is in the new image. The probes of the chart call it.
-8. [Prove that the data survives](#prove-that-the-data-survives).
+8. [Prove that the data survives](#prove-that-the-data-survives), with both scripts.
 9. Run `helm unittest charts/policy-system`, and repeat step 3. Both must pass.
 10. Record the new version and the results of steps 5 to 9 on the GitHub issue, or in the `wrapup` message.
 
@@ -44,24 +44,55 @@ With a local kind cluster, run:
 scripts/falkordb-upgrade-proof/run_on_kind.sh --from-tag <previous-tag>
 ```
 
-The script creates a known graph with the old version, opens it with the new version, and opens it again with the old version. It exits
-with 1 unless the node counts, edge counts, graph list and index definitions are the same all three times.
+The script creates a known graph with the old version. It then starts the new version on the same volume, the way the chart starts
+it, with `falkordb-move-redis-data.sh` first. It exits with 1 unless one of these is true:
+
+- The new version opens the volume, and the node counts, edge counts, graph list and index definitions are the same.
+- The new version cannot open the old files, the script moved them into `redis-data-<UTC time>.rdb`, and the graph is empty. The
+  script then empties the volume as in [the upgrade notes](../../operate/upgrade-notes/#go-back-to-an-earlier-version), starts the
+  old version, puts the moved files back and checks that the old version opens them with the same counts.
+
+From Redis to Valkey the second case applies: PS Service rebuilds the graphs from the mutation log. `falkordb_live` tests such as
+`test_replay_live.py` prove that rebuild on the new version (step 5).
+
+Then prove the same for a whole release, with data that PS Service wrote. Build the PS Service image of your branch and push it to a
+registry that the kind node reaches, as in [Run it on your own computer](../backup-verification/#run-it-on-your-own-computer), steps 1
+and 2. Then run:
+
+```bash
+scripts/falkordb-upgrade-proof/run_release_upgrade_on_kind.sh --from-chart-version <previous-release> \
+  --image kind-registry:5000/ps-service:<tag>
+```
+
+The script installs the previous release into a scratch namespace, and PS Service restores ENGPRAC-1.0 and CRA-1.0 through the Graph
+Write Gateway. It then upgrades to the chart of your working tree, and goes back with the steps of
+[the upgrade notes](../../operate/upgrade-notes/#go-back-to-an-earlier-version). It exits with 1 unless the digest of every logged
+graph, the node and edge counts, the index definitions and the graph list are the same after the upgrade and after the rollback, and
+no graph is gated. From Redis to Valkey, it also checks that FalkorDB moved the old files and that PS Service rebuilt every graph.
+With `FALKORDB_PROOF_EXTRA_NODE=1`, it adds a node outside the mutation log before the upgrade, and must exit with 1.
+
+`ps-service/tests/test_falkordb_valkey_upgrade_image.py` checks the same move with a container runtime, for each earlier tag that a
+release shipped. `on_semver.yml` runs it before a release is published. When you change the version, add the previous tag to
+`_PREVIOUS_TAGS`.
 
 Without a cluster, do the same by hand:
 
 1. Start the old version with `podman run -v <dir>:/var/lib/falkordb/data` and create a graph.
 2. Record the counts of nodes for each label and edges for each type, the graph list and the index definitions.
 3. Run `SAVE`, then stop the container.
-4. Start the new version on the same directory and compare the results. Run `SAVE`, then stop it.
-5. Start the old version again on the same directory and compare the results.
+4. Start the new version on the same directory with
+   `--entrypoint sh -v ./charts/policy-system/files/falkordb-move-redis-data.sh:/m.sh:ro <image> -c 'sh /m.sh && exec /var/lib/falkordb/bin/run.sh'`.
+5. If the log shows that the script moved the files, check that the graph list is empty. Otherwise, compare the results.
 
 ## Roll back
 
 1. Set `falkordb.image.tag` to the previous version.
-2. Run `helm upgrade`. The old version opens the volume that the new version wrote.
-3. If the graph is empty or damaged, restart PS Service. It rebuilds the graph from the mutation log
+2. If the previous version cannot open the files that the new version wrote, as Redis cannot open those of Valkey, empty the volume
+   first. The [upgrade notes](../../operate/upgrade-notes/#go-back-to-an-earlier-version) give the steps.
+3. Run `helm upgrade`.
+4. If the graph is empty or damaged, restart PS Service. It rebuilds the graph from the mutation log
    ([What happens at startup](../../operate/graphs/#what-happens-at-startup)).
-4. If PS Postgres is also lost, [restore](../../operate/restore/) the backup.
+5. If PS Postgres is also lost, [restore](../../operate/restore/) the backup.
 
 ## File ownership since 6.0.2
 

@@ -15,6 +15,7 @@ import redis.exceptions
 from ps_service.config import ServiceConfig
 from ps_service.graph_gateway.default_gateway import (
     FalkorDBGraphOpener,
+    FalkorDBServerMark,
     ReadOnlyGraphOpener,
     build_default_graph_write_gateway,
 )
@@ -133,3 +134,10 @@ def test_the_read_only_graph_opener_connects_on_first_use_and_reads_with_ro_quer
 
     assert connects == [("falkor", 7000, 7.5, 40.0)]  # one connection, shared
     assert calls == ["ro_query", "ro_query"]
+
+
+def test_the_default_gateway_reads_the_server_mark() -> None:
+    gateway = build_default_graph_write_gateway(_config(falkordb_port=_UNREACHABLE_PORT))
+
+    server_mark = gateway._server_mark  # pyright: ignore[reportPrivateUsage]
+    assert isinstance(server_mark, FalkorDBServerMark)
