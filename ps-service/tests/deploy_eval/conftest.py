@@ -82,6 +82,13 @@ args=("$@")
 if [[ "${args[0]:-}" == "-n" ]]; then args=("${args[@]:2}"); fi
 line="${args[*]}"
 printf '%s\n' "$*" >> "$PS_TEST_KUBECTL_LOG"
+# Cluster state: applied objects, the CA Secret's ca.crt and the PS Service pod's trust bundle,
+# which takes the CA Secret's ca.crt when the pod starts (install or rollout restart).
+store="${PS_TEST_KUBECTL_APPLIED}.d"
+mkdir -p "$store"
+if [[ "$line" == "exec deploy/policy-system-ps-service "* && ! -f "$store/pod-bundle.crt" ]]; then
+  cp "$store/ca.crt" "$store/pod-bundle.crt"
+fi
 case "$line" in
   "config current-context")
     [[ -z "${PS_TEST_NO_KUBE_CONTEXT:-}" ]] || { echo 'error: no current-context' >&2; exit 1; }
@@ -99,12 +106,35 @@ case "$line" in
     printf '%s' "$PS_TEST_SECRET_B64"
     ;;
   "create secret generic"*)
+    # A digest per data file stands in for the data, so apply can tell a change.
     printf 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: %s\n' "${args[3]}"
+    for arg in "${args[@]}"; do
+      [[ "$arg" == --from-file=* ]] || continue
+      spec="${arg#--from-file=}"
+      printf '# %s %s\n' "${spec%%=*}" "$(shasum < "${spec#*=}")"
+      [[ "${spec%%=*}" != ca.crt ]] || cp "${spec#*=}" "$store/ca.crt"
+    done
     ;;
   "apply -f -")
+    # Stateful like the real apply: created, configured or unchanged per object name.
     [[ -z "${PS_TEST_APPLY_FAIL:-}" ]] || { echo 'error: apply failed' >&2; exit 1; }
-    cat >> "$PS_TEST_KUBECTL_APPLIED"
-    printf 'secret/applied configured\n'
+    manifest="$(cat)"
+    printf '%s\n' "$manifest" >> "$PS_TEST_KUBECTL_APPLIED"
+    name="$(printf '%s\n' "$manifest" | sed -n 's/^  name: //p' | head -n 1)"
+    if [[ ! -f "$store/$name" ]]; then
+      result=created
+    elif [[ "$(cat "$store/$name")" == "$manifest" ]]; then
+      result=unchanged
+    else
+      result=configured
+    fi
+    printf '%s\n' "$manifest" > "$store/$name"
+    printf 'secret/%s %s\n' "$name" "$result"
+    ;;
+  "get deployment policy-system-ps-service -o name")
+    # The Deployment exists once helm has installed the release.
+    [[ -f "$PS_TEST_HELM_STATE_DIR/values.json" ]] || { echo 'NotFound' >&2; exit 1; }
+    printf 'deployment.apps/policy-system-ps-service\n'
     ;;
   "get service policy-system-ingress-alias -o jsonpath={.spec.clusterIP}")
     printf '%s' "${PS_TEST_INGRESS_ALIAS_IP-10.96.0.42}"
@@ -123,6 +153,13 @@ case "$line" in
     [[ -n "${PS_TEST_INGRESS_NO_ENDPOINTS:-}" ]] || printf '10.244.0.7'
     ;;
   "rollout status"*) exit "${PS_TEST_ROLLOUT_EXIT:-0}" ;;
+  "rollout restart deployment/policy-system-ps-service")
+    cp "$store/ca.crt" "$store/pod-bundle.crt"
+    ;;
+  "exec deploy/policy-system-ps-service -- cat /ps-trust/bundle.crt")
+    printf -- '-----BEGIN CERTIFICATE-----\nSYSTEMCA\n-----END CERTIFICATE-----\n\n'
+    cat "$store/pod-bundle.crt"
+    ;;
   exec*ps_service.passkey_signing.revoke*) exec "$PS_TEST_SIGNING_FAKE" "${args[@]}" ;;
   exec*) [[ -z "${PS_TEST_EXEC_FAIL:-}" ]] || { echo 'urlopen error' >&2; exit 1; } ;;
   port-forward*)
