@@ -1130,8 +1130,12 @@ class InMemoryServerMark:
         """Every graph `drop_graph` was called for, in order."""
         self.drop_fault: BaseException | None = None
         """Raised by `drop_graph` while set (the server is down)."""
+        self.is_set_fault: BaseException | None = None
+        """Raised by `is_set` while set (the server is down)."""
 
     def is_set(self) -> bool:
+        if self.is_set_fault is not None:
+            raise self.is_set_fault
         return self.present
 
     def drop_graph(self, graph: str) -> None:

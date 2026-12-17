@@ -301,6 +301,16 @@ def test_a_marked_server_is_classified_by_probing_as_before() -> None:
     assert rig.server_mark.dropped == []
 
 
+def test_with_no_logged_graph_the_server_mark_is_not_looked_at() -> None:
+    rig = GatewayRig(server_mark=True)
+    rig.server_mark.is_set_fault = _DOWN  # no FalkorDB at all, as in the catalog smoke test
+
+    report = rig.restart().startup_replay()
+
+    assert report == StartupReplayReport()
+    assert not rig.server_mark.present
+
+
 def test_the_mark_is_not_set_when_the_startup_replay_is_cut_short() -> None:
     rig = GatewayRig(server_mark=True)
     _submit(rig, _node("cap-1"), checkpoint=True)

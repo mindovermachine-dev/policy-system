@@ -622,7 +622,9 @@ class GraphWriteGateway:
         actions: dict[str, StartupAction | Literal["rebuild"]] = {
             graph: self._replayer.classify(graph) for graph in graphs
         }
-        marked = self._server_mark is None or self._server_mark.is_set()
+        # With no logged graph there is nothing to drop, so FalkorDB is not asked for the mark:
+        # a service whose graphs are all empty starts without FalkorDB reachable.
+        marked = self._server_mark is None or not graphs or self._server_mark.is_set()
         if not marked:
             actions = {
                 graph: "resume" if action == "resume" else "rebuild"
