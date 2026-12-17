@@ -6,7 +6,7 @@ can: that the baseline files apply, are idempotent, are applied per file
 transactionally, and leave exactly the expected schema. Deselected by default
 (tier gating) -- run explicitly with
 `uv run pytest -m postgres_live` against a reachable `PS_STATE_POSTGRES_*`
-instance (e.g. `postgres:16-alpine`, matching
+instance (e.g. `postgres:19-alpine`, matching
 `psServiceSigning.postgres.image` in `charts/policy-system/values.yaml`).
 
 Every live test runs against its own throwaway Postgres schema

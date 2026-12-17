@@ -515,7 +515,7 @@ start_environment() {
   "$CLI" network create "$NETWORK" >/dev/null
   "$CLI" run -d --name "$PG" --network "$NETWORK" \
     -e POSTGRES_USER=authentik -e POSTGRES_PASSWORD=x -e "POSTGRES_DB=$TEMPLATE_DB" \
-    postgres:17-alpine >/dev/null
+    postgres:19-alpine >/dev/null
   wait_for_postgres
   log_phase "postgres ready" "$began"
   phase_began=$SECONDS

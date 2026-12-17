@@ -48,7 +48,7 @@ case "$args" in
   "get secret "*)
     if [[ "$args" == *"$FAKE_MISSING_SECRET"* && -n "$FAKE_MISSING_SECRET" ]]; then exit 1; fi
     exit 0 ;;
-  "get deploy/policy-system-ps-postgres "*) printf 'postgres:16-alpine\\n'; exit 0 ;;
+  "get deploy/policy-system-ps-postgres "*) printf 'postgres:19-alpine\\n'; exit 0 ;;
   "get job "*) printf '%s' "$FAKE_JOB_COMPLETE"; exit 0 ;;
   "logs deploy/policy-system-ps-postgres"*) cat "$FAKE_PG_LOGS"; exit 0 ;;
   "apply -f -") cat >"$FAKE_APPLY_FILE"; exit 0 ;;
@@ -262,7 +262,7 @@ def test_restore_helper_mounts_both_volumes_with_the_postgres_image(tmp_path: Pa
     manifest = result.manifest.read_text()
     assert "claimName: policy-system-ps-postgres-data" in manifest
     assert "claimName: policy-system-falkordb-data" in manifest
-    assert "image: postgres:16-alpine" in manifest
+    assert "image: postgres:19-alpine" in manifest
 
 
 def test_restore_runs_helm_upgrade_with_reuse_values_and_wait_for_jobs(tmp_path: Path) -> None:

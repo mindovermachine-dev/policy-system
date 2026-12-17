@@ -9,7 +9,7 @@ These notes apply to the evaluator and to production. For the upgrade steps, see
 
 | Note | Applies to |
 | --- | --- |
-| [Postgres 16 data](#postgres-16-data) | Instances whose data was created before version 12.1.13 |
+| [Postgres 16 data](#postgres-16-data) | Instances whose data was created before version 12.1.13. Needs free disk space. |
 | [Pending unmerge approvals](#pending-unmerge-approvals) | Upgrades from a release that registered the unmerge tool under a shorter name |
 | [Public address](#public-address) | Instances whose release has no `psService.publicUrl` |
 | [Owner links from before the upgrade](#owner-links-from-before-the-upgrade) | Upgrades to a release whose registration ends on `/enrolled` |
@@ -19,15 +19,131 @@ These notes apply to the evaluator and to production. For the upgrade steps, see
 
 ## Postgres 16 data
 
-Version 12.1.13 changed PS Postgres and the Postgres of Authentik from `postgres:16-alpine` to
-`postgres:19-alpine`. Postgres 19 cannot open a data directory that Postgres 16 created, and the chart has no
-step that upgrades it. After such an upgrade, Postgres does not start, and PS Service and Authentik stop
-working.
+The chart uses Postgres 19 for PS Postgres and for the Postgres of Authentik. Postgres 19 cannot open data that Postgres 16 created, so
+the upgrade converts the data. You do not start this yourself: it runs before each Postgres server starts.
 
-Until [issue #453](https://github.com/mindovermachine-dev/policy-system/issues/453) is resolved, keep
-existing data on Postgres 16: set `psPostgres.image.tag` and `authentik.postgres.image.tag` to `16-alpine`.
+Versions 12.1.13 to 12.2.3 use Postgres 19 but do not convert the data. With Postgres 16 data, do not upgrade to one of them.
+If you already did, see [Postgres does not start](#postgres-does-not-start-after-12113).
 
-If you already upgraded and Postgres does not start, set both tags to `16-alpine`.
+### What to do
+
+1. Make a [backup](../backup/) of PS Postgres and of Authentik.
+2. Check the free space. Each volume needs about twice the size of its data.
+
+   ```bash
+   for name in ps-postgres authentik-postgres; do
+     kubectl exec deploy/policy-system-$name -- sh -c \
+       'du -sh /var/lib/postgresql/data/pgdata; df -h /var/lib/postgresql/data'
+   done
+   ```
+
+   An evaluator can be without `authentik-postgres`. Leave it out of the loop if it is not there.
+3. If you set the image tags to `16-alpine`, set `psPostgres.image.tag` and `authentik.postgres.image.tag` to `19-alpine`. While they are
+   `16-alpine`, the data stays on Postgres 16 and nothing is converted.
+4. Upgrade as usual. PS Service and Authentik are unavailable while the data is converted.
+5. Check that the last line of each log says `upgrade complete`:
+
+   ```bash
+   kubectl logs deploy/policy-system-ps-postgres -c postgres-upgrade-restore
+   kubectl logs deploy/policy-system-authentik-postgres -c postgres-upgrade-restore
+   ```
+
+6. [Check the audit log](../audit-log/), and log in.
+
+If `helm` stops waiting while the data is still being converted, the conversion continues. Wait until the Postgres pods are ready, then run the
+upgrade again, so that the provisioning Job runs.
+
+### What happens to the data
+
+Two init containers do the work. `postgres-upgrade-dump` makes a dump with Postgres 16. `postgres-upgrade-restore` restores it into a new
+directory with Postgres 19, and compares roles, databases, the number of rows in every table and the result of the audit log check.
+Only if they are the same, the new directory replaces the old one.
+
+The old data stays on the volume as `pgdata-16-<UTC time>`. Settings that you made with `ALTER SYSTEM` are not carried over.
+
+When you no longer need the old data, delete it:
+
+```bash
+kubectl exec deploy/policy-system-ps-postgres -- sh -c 'rm -rf /var/lib/postgresql/data/pgdata-16-*'
+kubectl exec deploy/policy-system-authentik-postgres -- sh -c 'rm -rf /var/lib/postgresql/data/pgdata-16-*'
+```
+
+### If the conversion fails
+
+The Postgres pod does not become ready, and the old data is still in place. Read the reason in the logs of both init containers:
+
+```bash
+kubectl logs deploy/policy-system-ps-postgres -c postgres-upgrade-dump
+kubectl logs deploy/policy-system-ps-postgres -c postgres-upgrade-restore
+```
+
+To get the instance running again, set both image tags to `16-alpine` and upgrade to the same chart version. If the volume is too small, make it
+larger before you try again. The storage class must allow this (`allowVolumeExpansion`).
+
+### Postgres does not start after 12.1.13
+
+The data is unchanged. Upgrade to a version later than 12.2.3, which converts it. If you cannot upgrade yet, set both image tags to
+`16-alpine`.
+
+### Go back to Postgres 16
+
+Everything that was written after the conversion is lost. Do these steps for PS Postgres, and again for Authentik with
+`authentik-postgres` in place of `ps-postgres`.
+
+1. Stop PS Service, FalkorDB and the server, and wait until their pods are gone:
+
+   ```bash
+   kubectl scale deploy/policy-system-ps-service deploy/policy-system-falkordb \
+     deploy/policy-system-ps-postgres --replicas=0
+   for component in ps-service falkordb ps-postgres; do
+     kubectl wait --for=delete pod -l app.kubernetes.io/component=$component --timeout=180s
+   done
+   ```
+
+   For Authentik, stop `policy-system-authentik-server`, `policy-system-authentik-worker` and `policy-system-authentik-postgres`, and
+   wait for the component `authentik-postgres`.
+2. Put the old directory back and empty the volume of FalkorDB, with a helper pod:
+
+   ```bash
+   kubectl apply -f - <<'YAML'
+   apiVersion: v1
+   kind: Pod
+   metadata:
+     name: policy-system-postgres-rollback
+   spec:
+     restartPolicy: Never
+     containers:
+       - name: helper
+         image: postgres:16-alpine
+         command: ["sleep", "3600"]
+         volumeMounts:
+           - {name: pg, mountPath: /pg}
+           - {name: fdb, mountPath: /fdb}
+     volumes:
+       - name: pg
+         persistentVolumeClaim: {claimName: policy-system-ps-postgres-data}
+       - name: fdb
+         persistentVolumeClaim: {claimName: policy-system-falkordb-data}
+   YAML
+   kubectl wait --for=condition=Ready pod/policy-system-postgres-rollback --timeout=180s
+   kubectl exec policy-system-postgres-rollback -- sh -c \
+     'set -e; cd /pg; old=$(ls -d pgdata-16-* | tail -n 1); test -s "$old/PG_VERSION"
+      mv pgdata "pgdata-19-unused-$(date -u +%Y%m%dT%H%M%SZ)"; mv "$old" pgdata'
+   kubectl exec policy-system-postgres-rollback -- sh -c 'rm -rf /fdb/* /fdb/.[!.]* /fdb/..?*'
+   kubectl delete pod policy-system-postgres-rollback --wait=true
+   ```
+
+   FalkorDB is emptied because its graphs can be newer than the old data. PS Service rebuilds them from the data when it starts.
+
+   For Authentik, use the claim `policy-system-authentik-postgres-data`, leave out the `fdb` volume and its mount, and skip the
+   `rm` command.
+3. Set the image tag of that server to `16-alpine` with a Helm upgrade. Helm can start the Deployments from step 1 again. This is
+   safe now, because the old data is in place.
+4. Start what you stopped in step 1 and is not running yet, with `--replicas=1`. Then
+   [check the audit log](../audit-log/), and log in.
+
+Each rollback keeps the Postgres 19 data as `pgdata-19-unused-<UTC time>`. Delete it when you no longer need it. To go back to an
+earlier chart version as well, read [Rollback](#rollback) first.
 
 ## Pending unmerge approvals
 

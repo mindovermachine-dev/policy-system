@@ -1,0 +1,107 @@
+suite: postgres major upgrade (issue #453)
+templates:
+  - ps-postgres-deployment.yaml
+  - authentik-postgres-deployment.yaml
+  - postgres-major-upgrade-configmap.yaml
+set:
+  psService.localTestBypass.enabled: true
+  llm.provider: ollama
+  authentik.enabled: true
+tests:
+  - it: both Deployments dump with the old image and restore with the server image
+    templates:
+      - ps-postgres-deployment.yaml
+      - authentik-postgres-deployment.yaml
+    asserts:
+      - lengthEqual:
+          path: spec.template.spec.initContainers
+          count: 2
+      - equal:
+          path: spec.template.spec.initContainers[0].image
+          value: postgres:16-alpine
+      - equal:
+          path: spec.template.spec.initContainers[0].command[2]
+          value: dump
+      - equal:
+          path: spec.template.spec.initContainers[1].image
+          value: postgres:19-alpine
+      - equal:
+          path: spec.template.spec.initContainers[1].command[2]
+          value: restore
+
+  - it: the init containers use the data volume and superuser of their own server
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[1].volumeMounts[0].name
+          value: ps-postgres-data
+        template: ps-postgres-deployment.yaml
+      - equal:
+          path: spec.template.spec.initContainers[1].env[?(@.name=="POSTGRES_USER")].value
+          value: postgres_admin
+        template: ps-postgres-deployment.yaml
+      - equal:
+          path: spec.template.spec.initContainers[1].volumeMounts[0].name
+          value: authentik-postgres-data
+        template: authentik-postgres-deployment.yaml
+      - equal:
+          path: spec.template.spec.initContainers[1].env[?(@.name=="POSTGRES_USER")].value
+          value: authentik
+        template: authentik-postgres-deployment.yaml
+
+  - it: the init containers get no password
+    templates:
+      - ps-postgres-deployment.yaml
+      - authentik-postgres-deployment.yaml
+    asserts:
+      - lengthEqual:
+          path: spec.template.spec.initContainers[0].env
+          count: 2
+      - lengthEqual:
+          path: spec.template.spec.initContainers[1].env
+          count: 2
+
+  - it: the old pod stops before the new one starts
+    templates:
+      - ps-postgres-deployment.yaml
+      - authentik-postgres-deployment.yaml
+    asserts:
+      - equal:
+          path: spec.strategy
+          value:
+            type: RollingUpdate
+            rollingUpdate:
+              maxSurge: 0
+              maxUnavailable: 1
+
+  - it: an operator who stays on Postgres 16 gets no upgrade
+    set:
+      psPostgres.image.tag: 16-alpine
+      authentik.postgres.image.tag: 16-alpine
+    templates:
+      - ps-postgres-deployment.yaml
+      - authentik-postgres-deployment.yaml
+    asserts:
+      - notExists:
+          path: spec.template.spec.initContainers
+
+  - it: the upgrade can be turned off
+    set:
+      psPostgres.majorUpgrade.enabled: false
+      authentik.postgres.majorUpgrade.enabled: false
+    asserts:
+      - notExists:
+          path: spec.template.spec.initContainers
+        template: ps-postgres-deployment.yaml
+      - notExists:
+          path: spec.template.spec.initContainers
+        template: authentik-postgres-deployment.yaml
+      - hasDocuments:
+          count: 0
+        template: postgres-major-upgrade-configmap.yaml
+
+  - it: the ConfigMap carries the script
+    template: postgres-major-upgrade-configmap.yaml
+    asserts:
+      - matchRegex:
+          path: data["postgres-major-upgrade.sh"]
+          pattern: 'dump\) run_dump'

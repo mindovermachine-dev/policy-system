@@ -219,7 +219,9 @@ See [What PS Postgres holds](../../operate/backup/#what-ps-postgres-holds).
 
 | Key | Default | Effect |
 | --- | --- | --- |
-| `psPostgres.image.repository` / `psPostgres.image.tag` | `postgres` / `19-alpine` | Image of Postgres. See [the warning about Postgres 16 data](../../operate/upgrade-notes/#postgres-16-data) before you change the tag. |
+| `psPostgres.image.repository` / `psPostgres.image.tag` | `postgres` / `19-alpine` | Image of Postgres. See [Postgres 16 data](../../operate/upgrade-notes/#postgres-16-data) before you change the tag. |
+| `psPostgres.majorUpgrade.enabled` | `true` | Converts data of an older major version before the server starts |
+| `psPostgres.majorUpgrade.fromImage.repository` / `psPostgres.majorUpgrade.fromImage.tag` | `postgres` / `16-alpine` | Image that reads the old data. Data of any other older version is refused. |
 | `psPostgres.admin.user` | `postgres_admin` | Superuser, used by the Postgres container and the provisioning Job. PS Service never gets its password. |
 | `psPostgres.state.database` / `psPostgres.state.user` | `ps_state` / `ps_state` | `PS_STATE_POSTGRES_DATABASE` and `PS_STATE_POSTGRES_USER`: the state database and its role |
 | `psPostgres.state.graphOwnerRole` | `ps_state_graph_owner` | Role that owns the `graph_log` tables and the `audit_log` schema. It cannot log in, and `ps_state` is not a member. Never use the name of the state role. |
@@ -314,7 +316,9 @@ To use your own Secret, set both values to its name. If they differ, the chart d
 
 | Key | Default | Effect |
 | --- | --- | --- |
-| `authentik.postgres.image.repository` / `authentik.postgres.image.tag` | `postgres` / `19-alpine` | Image of Postgres. See [the warning about Postgres 16 data](../../operate/upgrade-notes/#postgres-16-data) before you change the tag. |
+| `authentik.postgres.image.repository` / `authentik.postgres.image.tag` | `postgres` / `19-alpine` | Image of Postgres. See [Postgres 16 data](../../operate/upgrade-notes/#postgres-16-data) before you change the tag. |
+| `authentik.postgres.majorUpgrade.enabled` | `true` | Converts data of an older major version before the server starts |
+| `authentik.postgres.majorUpgrade.fromImage.repository` / `authentik.postgres.majorUpgrade.fromImage.tag` | `postgres` / `16-alpine` | Image that reads the old data. Data of any other older version is refused. |
 | `authentik.postgres.database` / `authentik.postgres.user` | `authentik` / `authentik` | Database and role |
 | `authentik.postgres.persistence.size` | `10Gi` | Size of the volume |
 | `authentik.postgres.persistence.storageClassName` | `""` | Storage class of the volume. Empty uses the default of the cluster. |

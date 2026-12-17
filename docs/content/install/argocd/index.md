@@ -237,6 +237,8 @@ kubectl get pods,jobs,ingress --namespace policy-system
 Make a [backup](../../operate/backup/)
 first.
 
+If the instance was installed with a version before 12.1.13, read [Postgres 16 data](../../operate/upgrade-notes/#postgres-16-data).
+
 1. Change `targetRevision` in `application.yaml` to the new version, and merge the change.
 2. Check that the status is `Synced` and `Healthy`, and that the revision is the new version:
 

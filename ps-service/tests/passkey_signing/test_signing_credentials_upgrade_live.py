@@ -9,7 +9,7 @@ Deselected by default; select with
 ps-service/tests/passkey_signing/test_signing_credentials_upgrade_live.py`.
 
 Start a scratch Postgres:
-`podman run -d --name <name> -p 54329:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:16-alpine`
+`podman run -d --name <name> -p 54329:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:19-alpine`
 and export `PS_STATE_POSTGRES_HOST`, `PS_STATE_POSTGRES_PORT`, `PS_STATE_POSTGRES_DATABASE`
 and `PS_STATE_POSTGRES_USER` (e.g. `localhost`, `54329`, `postgres`, `postgres`). Only these are
 needed, not `PS_PASSKEYSIGNING_POSTGRES_*`. For the whole `-m postgres_live` suite also export

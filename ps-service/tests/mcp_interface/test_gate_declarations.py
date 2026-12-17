@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, params
 from fastapi.routing import APIRoute
 from mcp.server import MCPServer
 
@@ -60,17 +60,23 @@ def find_undeclared_tools(server: MCPServer, declarations: Mapping[str, ToolGate
     return registered - set(declarations)
 
 
+def _route_dependencies(route: APIRoute) -> list[object]:
+    """The callables behind `route`'s `Depends` entries, skipping bare type forms."""
+    return [
+        depends.dependency for depends in route.dependencies if isinstance(depends, params.Depends)
+    ]
+
+
 def find_undeclared_routes(router: APIRouter) -> list[str]:
     """`"<METHODS> <path>"` of every route on `router` that carries no gate declaration."""
     undeclared: list[str] = []
     for route in router.routes:
         assert isinstance(route, APIRoute)
         declared = [
-            depends.dependency
-            for depends in route.dependencies
+            dependency
+            for dependency in _route_dependencies(route)
             if isinstance(
-                depends.dependency,
-                RoleGateDependency | AuthenticatedOnlyMarker | PublicRouteMarker,
+                dependency, RoleGateDependency | AuthenticatedOnlyMarker | PublicRouteMarker
             )
         ]
         if not declared:
@@ -83,7 +89,9 @@ def _public_route_paths(router: APIRouter) -> set[str]:
     paths: set[str] = set()
     for route in router.routes:
         assert isinstance(route, APIRoute)
-        if any(isinstance(depends.dependency, PublicRouteMarker) for depends in route.dependencies):
+        if any(
+            isinstance(dependency, PublicRouteMarker) for dependency in _route_dependencies(route)
+        ):
             paths.add(route.path)
     return paths
 
@@ -93,8 +101,7 @@ def _gate_operations(router: APIRouter) -> list[tuple[str, str]]:
     pairs: list[tuple[str, str]] = []
     for route in router.routes:
         assert isinstance(route, APIRoute)
-        for depends in route.dependencies:
-            dependency = depends.dependency
+        for dependency in _route_dependencies(route):
             if isinstance(dependency, RoleGateDependency):
                 methods = sorted(route.methods or set())
                 assert len(methods) == 1, route.path

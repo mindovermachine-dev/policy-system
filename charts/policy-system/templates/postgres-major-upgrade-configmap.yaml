@@ -1,0 +1,13 @@
+{{- if or .Values.psPostgres.majorUpgrade.enabled (and .Values.authentik.enabled .Values.authentik.postgres.majorUpgrade.enabled) }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "policy-system.fullname" . }}-postgres-major-upgrade
+  labels:
+    {{- include "policy-system.labels" . | nindent 4 }}
+data:
+  # Run by the init containers of both Postgres Deployments, see
+  # policy-system.postgresMajorUpgradeInitContainers in _helpers.tpl.
+  postgres-major-upgrade.sh: |-
+    {{- .Files.Get "files/postgres-major-upgrade.sh" | nindent 4 }}
+{{- end }}

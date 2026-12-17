@@ -34,6 +34,7 @@ Minor and patch updates are grouped. A major update always gets its own pull req
 | katex and re2js | The `overrides` block in `package.json` |
 | kubectl | `.github/workflows/backup-restore-e2e.yml` |
 | Node version of the dev container | `.devcontainer/devcontainer.json` |
+| Major version of Postgres | [Change the major version of Postgres](#change-the-major-version-of-postgres) |
 | FalkorDB | [Change the FalkorDB image](../falkordb-image/) |
 | Minor version of Python | The tag of the base image in `Dockerfile` |
 
@@ -51,6 +52,21 @@ Set the same version in all of these places:
 - `.insitu.yml`, in the check `verify-uv`
 
 `test_dependabot_config.py` fails when they disagree, except for the one in `.insitu.yml`, which it does not read.
+
+### Change the major version of Postgres
+
+A new major version cannot open existing data, so Dependabot ignores it.
+
+1. In `charts/policy-system/values.yaml`, set `majorUpgrade.fromImage.tag` to the current version and `image.tag` to the new one, for
+   `psPostgres` and for `authentik.postgres`. Customers on a version older than `fromImage` must first upgrade to a release that converts
+   their data to it.
+2. Check that Authentik supports the new version.
+3. Change the other `postgres:` tags in the tests, the scripts and `.devcontainer/docker-compose.yml`.
+4. Rehearse the conversion with a container runtime:
+
+   ```bash
+   uv run pytest ps-service/tests/test_postgres_major_upgrade_image.py -m container_image
+   ```
 
 ## Add a GitHub action
 

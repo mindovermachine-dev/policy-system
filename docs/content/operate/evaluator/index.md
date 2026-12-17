@@ -8,10 +8,9 @@ This page is for an instance that was installed with the
 
 ## Update to the latest version
 
-:::danger[Data created by Postgres 16 does not open in Postgres 19]
-From version 12.1.13, the chart uses Postgres 19 and has no step that upgrades existing data. If your
-cluster was created with an earlier version, do not update it before you read
-[Postgres 16 data](../upgrade-notes/#postgres-16-data).
+:::caution[Data created by Postgres 16 is converted]
+If your cluster was created with a version before 12.1.13, this update converts its data to Postgres 19. It needs free disk
+space. Read [Postgres 16 data](../upgrade-notes/#postgres-16-data) first.
 :::
 
 If an unmerge approval is pending, read
