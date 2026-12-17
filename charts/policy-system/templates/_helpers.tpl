@@ -335,3 +335,40 @@ when isProductionProfile=true: ..." when both are true.
 {{- end }}
 {{- ternary "true" "false" $allow -}}
 {{- end }}
+
+{{/*
+Init containers that upgrade the data directory of a Postgres Deployment to the major version of
+its image (issue #453, files/postgres-major-upgrade.sh). Takes a dict with `postgres` (the values
+block that has `image`, `majorUpgrade` and `resources`), `user` (the superuser) and `volume` (the
+name of the data volume). Renders nothing when the upgrade is off, or when the server image has
+the same major version as the old image, as when an operator stays on Postgres 16.
+*/}}
+{{- define "policy-system.postgresMajorUpgradeInitContainers" -}}
+{{- $postgres := .postgres -}}
+{{- $from := $postgres.majorUpgrade.fromImage -}}
+{{- $fromMajor := regexFind "^[0-9]+" (toString $from.tag) -}}
+{{- $toMajor := regexFind "^[0-9]+" (toString $postgres.image.tag) -}}
+{{- if and $postgres.majorUpgrade.enabled (or (not $toMajor) (ne $fromMajor $toMajor)) }}
+{{- range $phase := list "dump" "restore" }}
+{{- $image := ternary $from $postgres.image (eq $phase "dump") }}
+- name: postgres-upgrade-{{ $phase }}
+  image: "{{ $image.repository }}:{{ $image.tag }}"
+  command: ["sh", "/postgres-major-upgrade/postgres-major-upgrade.sh", {{ $phase | quote }}]
+  env:
+    - name: PGDATA
+      value: /var/lib/postgresql/data/pgdata
+    - name: POSTGRES_USER
+      value: {{ $.user | quote }}
+  {{- with $postgres.resources }}
+  resources:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  volumeMounts:
+    - name: {{ $.volume }}
+      mountPath: /var/lib/postgresql/data
+    - name: postgres-major-upgrade
+      mountPath: /postgres-major-upgrade
+      readOnly: true
+{{- end }}
+{{- end }}
+{{- end }}

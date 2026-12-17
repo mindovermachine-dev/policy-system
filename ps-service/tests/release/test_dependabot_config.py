@@ -208,6 +208,16 @@ def test_docker_ignores_the_uv_image_and_python_major_and_minor(repo_root: Path)
     )
 
 
+def test_helm_ignores_major_postgres_updates(repo_root: Path) -> None:
+    """A new Postgres major cannot open existing customer data without an upgrade."""
+    ignore = _by_ecosystem(repo_root)["helm"].get("ignore")
+    assert isinstance(ignore, list)
+    entries = {
+        str(item["dependency-name"]): item for item in cast("list[dict[str, object]]", ignore)
+    }
+    assert entries["postgres"]["update-types"] == ["version-update:semver-major"]
+
+
 def test_docker_covers_the_root_dockerfile_and_does_not_ignore_python_entirely(
     repo_root: Path,
 ) -> None:

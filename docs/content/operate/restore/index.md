@@ -19,9 +19,8 @@ If you restore both PS Postgres and Authentik, use [this order](#restore-both).
 2. Make sure that the release uses the [passwords of the backup](#keep-the-ps-postgres-passwords).
 3. Use the chart version of the backup or a newer one. The provisioning Job applies the migrations that the newer
    version adds.
-4. Make sure that the release uses the same major version of Postgres as the backup. A physical backup from
-   Postgres 16 does not open in Postgres 19. See
-   [Postgres 16 data](../upgrade-notes/#postgres-16-data).
+4. If the backup is from Postgres 16 and the release uses Postgres 19, the restored data is converted when PS Postgres starts. Check the
+   free space in [Postgres 16 data](../upgrade-notes/#postgres-16-data). A backup from a newer major version than the release does not open.
 5. If the file is encrypted, decrypt it. Delete the decrypted copy after the restore.
 
 ### Keep the PS Postgres passwords

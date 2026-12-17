@@ -66,7 +66,7 @@ args="$*"
 case "$args" in
   "config current-context") printf '%s\\n' "$FAKE_CONTEXT"; exit 0 ;;
   "get secret "*) exit 0 ;;
-  "get deploy/policy-system-ps-postgres "*) printf 'postgres:16-alpine\\n'; exit 0 ;;
+  "get deploy/policy-system-ps-postgres "*) printf 'postgres:19-alpine\\n'; exit 0 ;;
   "get job "*) printf 'True'; exit 0 ;;
   "logs deploy/policy-system-ps-postgres"*) printf 'database system is ready\\n'; exit 0 ;;
   "apply -f -") cat >/dev/null; touch "$FAKE_DIR/helper-applied"; exit 0 ;;
