@@ -49,7 +49,7 @@ _PROCEDURES = {
             "kubectl scale deploy/policy-system-ps-service deploy/policy-system-falkordb",
             "deploy/policy-system-ps-postgres --replicas=0",
             "rm -rf /pg/pgdata",
-            "rm -rf /fdb/*",
+            "find /fdb -mindepth 1 -maxdepth 1 ! -name 'redis-data-*' -exec rm -rf {} +",
             "kubectl scale deploy/policy-system-ps-postgres --replicas=1",
             "helm upgrade",
             "--wait-for-jobs",

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import contextlib
 import threading
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 import redis.exceptions
@@ -18,6 +19,7 @@ from ps_service.graph_gateway.errors import SwapConflictError
 from ps_service.graph_gateway.gateway import GraphWriteGateway
 from ps_service.graph_gateway.key_port import graph_copy_handle, raw_connection
 from ps_service.graph_gateway.read_only import open_read_only_database_from_config
+from ps_service.graph_gateway.server_mark import SERVER_MARK_KEY
 from ps_service.graph_gateway.store import PsycopgGraphLogStore
 
 if TYPE_CHECKING:
@@ -242,6 +244,45 @@ class FalkorDBKeyPort:
             pipe.reset()
 
 
+class FalkorDBServerMark:
+    """The rebuilt-from-log mark (`server_mark`) as one string key on the FalkorDB server."""
+
+    def __init__(self, database: Callable[[], FalkorDB]) -> None:
+        """Take the lazy connection accessor; nothing is connected yet.
+
+        Args:
+            database: Returns the shared FalkorDB connection, connecting on first use.
+        """
+        self._database = database
+
+    def is_set(self) -> bool:
+        """Whether `SERVER_MARK_KEY` exists on the server.
+
+        Returns:
+            True when the key exists.
+        """
+        return raw_connection(self._database()).exists(SERVER_MARK_KEY) > 0
+
+    def drop_graph(self, graph: str) -> None:
+        """Delete the graph's key, which drops the graph with its indexes; a missing one is skipped.
+
+        Args:
+            graph: Name of the graph.
+
+        Side Effects:
+            Deletes the key on the server.
+        """
+        raw_connection(self._database()).delete(graph)
+
+    def set(self) -> None:
+        """Write `SERVER_MARK_KEY` with the current UTC time.
+
+        Side Effects:
+            Writes the key on the server.
+        """
+        raw_connection(self._database()).set(SERVER_MARK_KEY, datetime.now(UTC).isoformat())
+
+
 def build_default_graph_write_gateway(config: ServiceConfig) -> GraphWriteGateway:
     """Build the gateway over `config`'s `ps_state` Postgres and FalkorDB; contacts neither.
 
@@ -257,4 +298,5 @@ def build_default_graph_write_gateway(config: ServiceConfig) -> GraphWriteGatewa
         graph_opener=opener,
         key_port=FalkorDBKeyPort(opener.database),
         read_graph_opener=ReadOnlyGraphOpener(config),
+        server_mark=FalkorDBServerMark(opener.database),
     )

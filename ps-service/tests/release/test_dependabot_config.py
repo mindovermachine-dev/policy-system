@@ -218,6 +218,17 @@ def test_helm_ignores_major_postgres_updates(repo_root: Path) -> None:
     assert entries["postgres"]["update-types"] == ["version-update:semver-major"]
 
 
+def test_helm_ignores_every_falkordb_update(repo_root: Path) -> None:
+    """Every FalkorDB image change needs the manual procedure and data proof."""
+    ignore = _by_ecosystem(repo_root)["helm"].get("ignore")
+    assert isinstance(ignore, list)
+    entries = {
+        str(item["dependency-name"]): item for item in cast("list[dict[str, object]]", ignore)
+    }
+    assert "falkordb/falkordb" in entries
+    assert "update-types" not in entries["falkordb/falkordb"], "every update type is ignored"
+
+
 def test_docker_covers_the_root_dockerfile_and_does_not_ignore_python_entirely(
     repo_root: Path,
 ) -> None:

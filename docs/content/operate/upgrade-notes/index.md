@@ -10,6 +10,7 @@ These notes apply to the evaluator and to production. For the upgrade steps, see
 | Note | Applies to |
 | --- | --- |
 | [Postgres 16 data](#postgres-16-data) | Instances whose data was created before version 12.1.13. Needs free disk space. |
+| [FalkorDB data from Redis](#falkordb-data-from-redis) | Upgrades from version 12.2.5 or earlier. Needs free disk space. |
 | [Pending unmerge approvals](#pending-unmerge-approvals) | Upgrades from a release that registered the unmerge tool under a shorter name |
 | [Public address](#public-address) | Instances whose release has no `psService.publicUrl` |
 | [Owner links from before the upgrade](#owner-links-from-before-the-upgrade) | Upgrades to a release whose registration ends on `/enrolled` |
@@ -129,14 +130,15 @@ Everything that was written after the conversion is lost. Do these steps for PS 
    kubectl exec policy-system-postgres-rollback -- sh -c \
      'set -e; cd /pg; old=$(ls -d pgdata-16-* | tail -n 1); test -s "$old/PG_VERSION"
       mv pgdata "pgdata-19-unused-$(date -u +%Y%m%dT%H%M%SZ)"; mv "$old" pgdata'
-   kubectl exec policy-system-postgres-rollback -- sh -c 'rm -rf /fdb/* /fdb/.[!.]* /fdb/..?*'
+   kubectl exec policy-system-postgres-rollback -- sh -c "find /fdb -mindepth 1 -maxdepth 1 ! -name 'redis-data-*' -exec rm -rf {} +"
    kubectl delete pod policy-system-postgres-rollback --wait=true
    ```
 
    FalkorDB is emptied because its graphs can be newer than the old data. PS Service rebuilds them from the data when it starts.
+   The `redis-data-*` directories stay (see [FalkorDB data from Redis](#falkordb-data-from-redis)).
 
    For Authentik, use the claim `policy-system-authentik-postgres-data`, leave out the `fdb` volume and its mount, and skip the
-   `rm` command.
+   command that empties FalkorDB.
 3. Set the image tag of that server to `16-alpine` with a Helm upgrade. Helm can start the Deployments from step 1 again. This is
    safe now, because the old data is in place.
 4. Start what you stopped in step 1 and is not running yet, with `--replicas=1`. Then
@@ -144,6 +146,125 @@ Everything that was written after the conversion is lost. Do these steps for PS 
 
 Each rollback keeps the Postgres 19 data as `pgdata-19-unused-<UTC time>`. Delete it when you no longer need it. To go back to an
 earlier chart version as well, read [Rollback](#rollback) first.
+
+## FalkorDB data from Redis
+
+The chart uses FalkorDB 6.4.0, which runs Valkey in place of Redis. Valkey cannot load the save files of the FalkorDB images that
+versions up to 12.2.5 use (`v4.22.1` and `6.0.3`). The upgrade does not convert them. PS Service rebuilds the graphs from the graph
+mutation log in PS Postgres, which holds every graph change. You do not start this yourself.
+
+Versions 12.1.12 to 12.1.14 use FalkorDB 6.2.1, which also runs Valkey, but they do not move the old files out of its way. If you
+upgraded to one of them, see [FalkorDB does not start after 12.1.12](#falkordb-does-not-start-after-12112).
+
+### Before you upgrade
+
+1. Make a [backup](../backup/) of PS Postgres. The graphs are rebuilt from it.
+2. Check the free space of the FalkorDB volume. It needs about three times the size of the data.
+
+   ```bash
+   kubectl exec deploy/policy-system-falkordb -- sh -c 'du -sh /var/lib/falkordb/data; df -h /var/lib/falkordb/data'
+   ```
+
+3. If you set `falkordb.image.tag`, remove the setting. With `6.0.3` or an earlier tag, FalkorDB keeps its data on Redis, but
+   PS Service does not start: its init container `wait-for-falkordb` waits until FalkorDB runs Valkey.
+
+### Upgrade
+
+1. Upgrade as usual. PS Service is unavailable until it has rebuilt the graphs.
+2. Check that FalkorDB moved the old files:
+
+   ```bash
+   kubectl logs deploy/policy-system-falkordb | grep falkordb-move-redis-data
+   ```
+
+   The output names the files and ends with `PS Service rebuilds the graphs from the mutation log`.
+3. Check the PS Service log for the action `startup_replay`. The entries are in the log file of PS Service, not in `kubectl logs`:
+
+   ```bash
+   kubectl exec deploy/policy-system-ps-service -c ps-service -- grep startup_replay /var/log/ps-service/ps-service.jsonl
+   ```
+
+   The first entry has the outcome `server_unmarked`. Each graph then has the outcome `replayed`, and none has `gated`. See
+   [What happens at startup](../graphs/#what-happens-at-startup).
+
+If `helm` stops waiting while PS Service is still rebuilding the graphs, the rebuild continues. A graph ten times the size of CRA
+took 45 seconds on a laptop.
+
+### What happens to the data
+
+Before the server starts, the FalkorDB container runs a script that looks for save files written by Redis 7.4 or later. If it finds
+one, it moves everything in the data directory into a directory `redis-data-<UTC time>.rdb` on the same volume, and Valkey starts
+empty. The script runs every time the container starts, so it also moves a file that the old server saves while it shuts down.
+Nothing is deleted. On an image that runs Redis (`6.0.3` or earlier), the script moves nothing.
+
+PS Service waits until FalkorDB answers as Valkey. It then finds that the server has no key `ps:graph-log:rebuilt`, so it deletes
+every graph that is in the log, rebuilds it from the log and sets the key. It also rebuilds a graph that already holds nodes,
+because an older PS Service pod can write into the new server before it stops. To keep that short, Kubernetes now stops the old
+PS Service pod and the old FalkorDB pod when it creates their new pods, not after the new pods are ready. On every upgrade, PS
+Service is therefore unavailable while its new pod starts.
+
+The mutation log came with version 3.22.0. Graph content that was written before then and not changed since is not in the log, so
+it is not rebuilt. It stays in the `redis-data-*.rdb` directory.
+
+When you no longer need the old files, delete them:
+
+```bash
+kubectl exec deploy/policy-system-falkordb -- sh -c 'rm -rf /var/lib/falkordb/data/redis-data-*.rdb'
+```
+
+### FalkorDB does not start after 12.1.12
+
+The FalkorDB log says `this image runs Valkey`, and names the file `dump.rdb`. The data is unchanged. Upgrade to a version later
+than 12.2.5, as in [Upgrade](#upgrade). Until you can, set `falkordb.image.tag` to `6.0.3`.
+
+### Go back to an earlier version
+
+Go back to a version up to 12.2.5 on an empty FalkorDB volume. The old save files are older than the log, and PS Service does not
+repair a graph that holds nodes. It rebuilds the empty graphs from the log when it starts.
+
+If the earlier version uses Postgres 16, do [Go back to Postgres 16](#go-back-to-postgres-16) first. It also empties FalkorDB.
+
+1. Stop PS Service and FalkorDB, and wait until their pods are gone:
+
+   ```bash
+   kubectl scale deploy/policy-system-ps-service deploy/policy-system-falkordb --replicas=0
+   for component in ps-service falkordb; do
+     kubectl wait --for=delete pod -l app.kubernetes.io/component=$component --timeout=180s
+   done
+   ```
+
+2. Empty the FalkorDB volume with a helper pod. The `redis-data-*` directories stay.
+
+   ```bash
+   kubectl apply -f - <<'YAML'
+   apiVersion: v1
+   kind: Pod
+   metadata:
+     name: policy-system-falkordb-rollback
+   spec:
+     restartPolicy: Never
+     containers:
+       - name: helper
+         image: falkordb/falkordb:6.4.0
+         command: ["sleep", "3600"]
+         volumeMounts:
+           - {name: fdb, mountPath: /fdb}
+     volumes:
+       - name: fdb
+         persistentVolumeClaim: {claimName: policy-system-falkordb-data}
+   YAML
+   kubectl wait --for=condition=Ready pod/policy-system-falkordb-rollback --timeout=180s
+   kubectl exec policy-system-falkordb-rollback -- sh -c "find /fdb -mindepth 1 -maxdepth 1 ! -name 'redis-data-*' -exec rm -rf {} +"
+   kubectl delete pod policy-system-falkordb-rollback --wait=true
+   ```
+
+3. Go back to the earlier version with `helm rollback`, or with `helm upgrade` and its chart version.
+4. If PS Service or FalkorDB is not running yet, start it with `--replicas=1`.
+5. Check the PS Service log for the action `startup_replay`. Each graph has the outcome `replayed`, and none has `gated`.
+
+   ```bash
+   kubectl exec deploy/policy-system-ps-service -c ps-service -- grep startup_replay /var/log/ps-service/ps-service.jsonl
+   ```
 
 ## Pending unmerge approvals
 

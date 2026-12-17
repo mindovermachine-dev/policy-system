@@ -50,6 +50,12 @@ class _FakeConnection:
     def delete(self, *names: str) -> int:
         return len(names)
 
+    def exists(self, *names: str) -> int:
+        return len(names)
+
+    def set(self, name: str, value: str) -> bool | None:
+        return True
+
     def pipeline(self, *, transaction: bool = True) -> _WatchablePipeline:
         return _FakePipeline()
 

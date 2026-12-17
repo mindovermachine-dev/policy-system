@@ -95,9 +95,10 @@ class _RawGraphConnection(Protocol):
 
     Narrows the full `redis.Redis` surface to exactly the raw, single-key primitives the
     staged-write sequence needs: `RENAME`/`DELETE`, plus `pipeline()` for the atomic multi-`RENAME`
-    finalize step. `dump`/`restore` are left out because FalkorDB corrupts data across that
-    command pair. Callers outside this module never import `redis.Redis` or
-    `falkordb.FalkorDB.connection` directly; `raw_connection` is the one conversion site.
+    finalize step, and the `EXISTS`/`SET` of the server's rebuilt-from-log mark (`server_mark`).
+    `dump`/`restore` are left out because FalkorDB corrupts data across that command pair. Callers
+    outside this module never import `redis.Redis` or `falkordb.FalkorDB.connection` directly;
+    `raw_connection` is the one conversion site.
     """
 
     def rename(self, src: str, dst: str) -> bool:  # noqa: V107 - protocol parameter names the call contract
@@ -120,6 +121,29 @@ class _RawGraphConnection(Protocol):
 
         Returns:
             The number of keys actually deleted.
+        """
+        ...
+
+    def exists(self, *names: str) -> int:
+        """Count how many of the keys exist.
+
+        Args:
+            *names: Key names to look up.
+
+        Returns:
+            The number of names that exist on the server.
+        """
+        ...
+
+    def set(self, name: str, value: str) -> bool | None:
+        """Set a string key, overwriting any value it had.
+
+        Args:
+            name: Key name.
+            value: The string to store.
+
+        Returns:
+            True when the server stored the value.
         """
         ...
 

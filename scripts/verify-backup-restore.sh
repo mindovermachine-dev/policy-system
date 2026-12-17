@@ -568,7 +568,7 @@ replace_data() {
   kubectl exec -i "$HELPER_POD" -- \
     sh -c 'set -e; rm -rf /pg/pgdata; mkdir -p /pg/pgdata; chmod 700 /pg/pgdata; tar -xf - -C /pg/pgdata' \
     <"$ARTIFACT" || fail_restore extract "the artifact could not be extracted into pgdata"
-  kubectl exec "$HELPER_POD" -- sh -c 'rm -rf /fdb/* /fdb/.[!.]* /fdb/..?*' ||
+  kubectl exec "$HELPER_POD" -- sh -c "find /fdb -mindepth 1 -maxdepth 1 ! -name 'redis-data-*' -exec rm -rf {} +" ||
     fail_restore falkordb "FalkorDB's volume could not be emptied"
   kubectl delete pod "$HELPER_POD" --wait=true || fail_restore helper "the helper pod was not deleted"
   log_event data_replaced "artifact=${ARTIFACT}"

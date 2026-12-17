@@ -85,6 +85,7 @@ if TYPE_CHECKING:
         SwapSetId,
     )
     from ps_service.graph_gateway.replay import StartupAction
+    from ps_service.graph_gateway.server_mark import ServerMark
     from ps_service.graph_gateway.store import GraphLogStore
     from ps_service.graph_gateway.swap_port import GraphKeyPort
     from ps_service.logging import LogEmitter
@@ -189,6 +190,7 @@ class GraphWriteGateway:
         key_port: GraphKeyPort | None = None,
         read_graph_opener: Callable[[str], QueryableGraph] | None = None,
         drift_wait: Callable[[float], bool] | None = None,
+        server_mark: ServerMark | None = None,
     ) -> None:
         """Create a gateway over a log store and a graph opener.
 
@@ -205,7 +207,10 @@ class GraphWriteGateway:
             read_graph_opener: Opens the read-only handle the drift check reads the live graph
                 through; None uses `graph_opener`, which can also be read.
             drift_wait: The drift monitor's pause between passes, like `reconciler_wait`.
+            server_mark: The server's rebuilt-from-log mark (see `server_mark`). Without it every
+                server counts as marked, and startup replay judges each graph by probing alone.
         """
+        self._server_mark = server_mark
         self._log_store = log_store
         self._graph_opener = graph_opener
         self._settings = settings if settings is not None else GatewaySettings()
@@ -585,12 +590,14 @@ class GraphWriteGateway:
         """Look at every logged graph and rebuild, resume or catch up the ones that need it.
 
         A graph is judged by probing FalkorDB (see `GraphReplayer.classify`), never by its
-        applied marker. Each graph opens for writes as soon as it is dealt with; a graph whose
-        replay failed (or is recorded as failed) stays closed and is reported in `gated`, and
-        the others carry on. When every logged graph is dealt with the startup hold ends, graphs
-        the log has never seen included. An infrastructure error (Postgres or FalkorDB down)
-        propagates with the hold still in place, so a caller can retry: each graph resumes from
-        its progress record.
+        applied marker. On a server without the rebuilt-from-log mark (see `server_mark`), every
+        graph that is not halfway through a replay is dropped and rebuilt instead, and the mark is
+        set once every graph has been dealt with. Each graph opens for writes as soon as it is
+        dealt with; a graph whose replay failed (or is recorded as failed) stays closed and is
+        reported in `gated`, and the others carry on. When every logged graph is dealt with the
+        startup hold ends, graphs the log has never seen included. An infrastructure error
+        (Postgres or FalkorDB down) propagates with the hold still in place, so a caller can retry:
+        each graph resumes from its progress record.
 
         Returns:
             A `StartupReplayReport` placing every logged graph in exactly one list.
@@ -612,17 +619,33 @@ class GraphWriteGateway:
             "gated": [],
         }
         graphs = self._log_store.logged_graphs()
-        actions: dict[str, StartupAction] = {
+        actions: dict[str, StartupAction | Literal["rebuild"]] = {
             graph: self._replayer.classify(graph) for graph in graphs
         }
+        marked = self._server_mark is None or self._server_mark.is_set()
+        if not marked:
+            actions = {
+                graph: "resume" if action == "resume" else "rebuild"
+                for graph, action in actions.items()
+            }
+            emit_gateway_event(
+                "startup_replay",
+                "server_unmarked",
+                {"graph_count": len(graphs)},
+                emitter=self._emitter,
+            )
         # A graph that must be rebuilt goes first: a pending swap set that names it is then
         # completed for the other legs only, never staged from a graph that lost its key.
-        for graph in sorted(graphs, key=lambda name: actions[name] not in {"replay", "resume"}):
+        for graph in sorted(
+            graphs, key=lambda name: actions[name] not in {"replay", "resume", "rebuild"}
+        ):
             outcome = self._startup_graph(graph, actions[graph])
             buckets[outcome].append(graph)
             if outcome != "gated":
                 self._gate.release(graph)
             emit_gateway_event("startup_replay", outcome, {"graph": graph}, emitter=self._emitter)
+        if not marked and self._server_mark is not None:
+            self._server_mark.set()
         self._gate.end_all_pending()
         return StartupReplayReport(**{name: tuple(graphs) for name, graphs in buckets.items()})
 
@@ -679,8 +702,11 @@ class GraphWriteGateway:
         """
         return tuple(sorted(self._gate.failed_graphs() | self._blocked))
 
-    def _startup_graph(self, graph: str, action: StartupAction) -> str:
+    def _startup_graph(self, graph: str, action: StartupAction | Literal["rebuild"]) -> str:
         """Deal with one logged graph; return the `StartupReplayReport` list it belongs in."""
+        if action == "rebuild" and self._server_mark is not None:
+            with self._locks.lock_for(graph):
+                self._server_mark.drop_graph(graph)
         if action == "untouched":
             return "untouched"
         if action == "catch_up":

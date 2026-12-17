@@ -7,6 +7,15 @@ metadata:
     app.kubernetes.io/component: falkordb
 spec:
   replicas: 1
+  # Stop the old pod before the new one starts: two servers must never share the data directory,
+  # and a disk that attaches to one node cannot move while the old pod holds it. Not
+  # `type: Recreate`, because changing the type of an existing Deployment can be rejected over its
+  # defaulted `rollingUpdate` fields.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
   selector:
     matchLabels:
       {{- include "policy-system.selectorLabels" . | nindent 6 }}
@@ -20,6 +29,14 @@ spec:
       containers:
         - name: falkordb
           image: "{{ .Values.falkordb.image.repository }}:{{ .Values.falkordb.image.tag }}"
+          # Valkey refuses save files that Redis 7.4 or later wrote. The script moves them aside
+          # before the image's own entrypoint starts the server (issue #454). It runs on every
+          # container start, so a file that the old server saved while it shut down is also
+          # moved when Valkey refuses it and the container restarts.
+          command:
+            - sh
+            - -c
+            - sh /falkordb-move-redis-data/falkordb-move-redis-data.sh && exec /var/lib/falkordb/bin/run.sh
           ports:
             - name: redis
               containerPort: 6379
@@ -60,6 +77,9 @@ spec:
           volumeMounts:
             - name: falkordb-data
               mountPath: /var/lib/falkordb/data
+            - name: falkordb-move-redis-data
+              mountPath: /falkordb-move-redis-data
+              readOnly: true
       volumes:
         - name: falkordb-data
           {{- if .Values.falkordb.persistence.enabled }}
@@ -68,3 +88,7 @@ spec:
           {{- else }}
           emptyDir: {}
           {{- end }}
+        - name: falkordb-move-redis-data
+          configMap:
+            name: {{ include "policy-system.fullname" . }}-falkordb-move-redis-data
+            defaultMode: 0555

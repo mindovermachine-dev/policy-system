@@ -251,6 +251,7 @@ def test_restore_empties_falkordb_through_the_helper_pod(tmp_path: Path) -> None
     assert result.code == 0, result.stderr
     wipe = next(call for call in result.kubectl if "/fdb" in call and "rm -rf" in call)
     assert wipe.startswith("exec policy-system-restore-helper")
+    assert "! -name 'redis-data-*'" in wipe, "the files the FalkorDB 6.4 upgrade moved stay"
 
 
 def test_restore_helper_mounts_both_volumes_with_the_postgres_image(tmp_path: Path) -> None:
