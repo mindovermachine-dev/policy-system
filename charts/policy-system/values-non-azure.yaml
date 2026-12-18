@@ -76,6 +76,8 @@ externalSecrets:
   enabled: true
   storeKind: ClusterSecretStore
   storeName: secret-store
+  # With a Vault or OpenBao (KV v2) store, the field that holds each credential.
+  # remoteProperty: value
   remoteKeys:
     llmApiKey: policy-system/llm-api-key
     psPostgresAdminPassword: policy-system/ps-postgres-admin-password

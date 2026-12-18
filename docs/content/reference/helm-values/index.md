@@ -207,6 +207,7 @@ the store and the remote secrets.
 | `externalSecrets.storeKind` | `""` | `SecretStore` or `ClusterSecretStore`. Required when enabled. |
 | `externalSecrets.storeName` | `""` | Name of the store. Required when enabled. |
 | `externalSecrets.refreshInterval` | `1h` | How often the operator reads the remote keys again. |
+| `externalSecrets.remoteProperty` | `""` | Property read in every remote key. Empty reads the whole value. Set it for a Vault or OpenBao (KV v2) store, for example to `value`, or each Secret gets the whole entry as JSON. |
 | `externalSecrets.remoteKeys.llmApiKey` | `""` | Remote key of `AZURE_API_KEY`. Required with `llm.provider` `azure`. |
 | `externalSecrets.remoteKeys.psPostgresAdminPassword` | `""` | Remote key of `POSTGRES_PASSWORD`. |
 | `externalSecrets.remoteKeys.psPostgresStatePassword` | `""` | Remote key of `PS_STATE_POSTGRES_PASSWORD`. |

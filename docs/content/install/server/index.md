@@ -321,6 +321,9 @@ externalSecrets:
 Replace `<your-store>` with the name of your store, and set `storeKind` to `SecretStore` if it is namespaced. Replace each
 `<remote-key>` with the key of that credential in the store.
 
+With a Vault or OpenBao (KV v2) store, keep each credential in one field of its remote secret, for example `value`, and add
+`remoteProperty: value` under `externalSecrets`. Without it, each Secret gets the whole remote secret as JSON.
+
 The chart creates the `ExternalSecret` objects and none of the Secrets that would hold the credentials. Helm does not wait for the
 operator, so the pods start once the operator has created the Secrets. If a remote key is empty, the install stops and names it. The
 [values reference](../../reference/helm-values/#external-secrets) lists the settings and the Secret each one creates.
