@@ -1,0 +1,140 @@
+suite: authentik settings reach the pods from values
+# The Authentik credentials Secret holds only AUTHENTIK_SECRET_KEY and
+# AUTHENTIK_POSTGRESQL__PASSWORD. The Postgres host, port, user and name are rendered by the
+# chart from the release name and authentik.postgres.* into a ConfigMap that the server and
+# worker Deployments read through envFrom, in the default (kind) and prod profiles.
+release:
+  name: policy-system
+set:
+  llm.provider: ollama
+  psService.localTestBypass.enabled: true
+  authentik.enabled: true
+templates:
+  - authentik-credentials-secret.yaml
+  - authentik-settings-configmap.yaml
+  - charts/authentik/templates/server/deployment.yaml
+  - charts/authentik/templates/worker/deployment.yaml
+  - charts/authentik/templates/secret.yaml
+tests:
+  - it: default profile Secret holds exactly the secret key and the password
+    template: authentik-credentials-secret.yaml
+    asserts:
+      - notExists:
+          path: stringData.AUTHENTIK_POSTGRESQL__HOST
+      - notExists:
+          path: stringData.AUTHENTIK_POSTGRESQL__PORT
+      - notExists:
+          path: stringData.AUTHENTIK_POSTGRESQL__USER
+      - notExists:
+          path: stringData.AUTHENTIK_POSTGRESQL__NAME
+      - exists:
+          path: stringData.AUTHENTIK_SECRET_KEY
+      - exists:
+          path: stringData.AUTHENTIK_POSTGRESQL__PASSWORD
+
+  - it: prod profile Secret holds exactly the secret key and the password
+    template: authentik-credentials-secret.yaml
+    values:
+      - ../values-prod.yaml
+    asserts:
+      - notExists:
+          path: stringData.AUTHENTIK_POSTGRESQL__HOST
+      - notExists:
+          path: stringData.AUTHENTIK_POSTGRESQL__PORT
+      - notExists:
+          path: stringData.AUTHENTIK_POSTGRESQL__USER
+      - notExists:
+          path: stringData.AUTHENTIK_POSTGRESQL__NAME
+      - exists:
+          path: stringData.AUTHENTIK_SECRET_KEY
+      - exists:
+          path: stringData.AUTHENTIK_POSTGRESQL__PASSWORD
+
+  - it: default profile ConfigMap carries the host, port, user and name
+    template: authentik-settings-configmap.yaml
+    asserts:
+      - equal:
+          path: data
+          value:
+            AUTHENTIK_POSTGRESQL__HOST: policy-system-authentik-postgres
+            AUTHENTIK_POSTGRESQL__PORT: "5432"
+            AUTHENTIK_POSTGRESQL__USER: authentik
+            AUTHENTIK_POSTGRESQL__NAME: authentik
+
+  - it: prod profile ConfigMap carries the host, port, user and name
+    template: authentik-settings-configmap.yaml
+    values:
+      - ../values-prod.yaml
+    asserts:
+      - equal:
+          path: data
+          value:
+            AUTHENTIK_POSTGRESQL__HOST: policy-system-authentik-postgres
+            AUTHENTIK_POSTGRESQL__PORT: "5432"
+            AUTHENTIK_POSTGRESQL__USER: authentik
+            AUTHENTIK_POSTGRESQL__NAME: authentik
+
+  - it: default profile server reads the settings ConfigMap through envFrom
+    template: charts/authentik/templates/server/deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].envFrom
+          content:
+            configMapRef:
+              name: policy-system-authentik-settings
+
+  - it: default profile worker reads the settings ConfigMap through envFrom
+    template: charts/authentik/templates/worker/deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].envFrom
+          content:
+            configMapRef:
+              name: policy-system-authentik-settings
+
+  - it: prod profile server reads the settings ConfigMap through envFrom
+    template: charts/authentik/templates/server/deployment.yaml
+    values:
+      - ../values-prod.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].envFrom
+          content:
+            configMapRef:
+              name: policy-system-authentik-settings
+
+  - it: prod profile worker reads the settings ConfigMap through envFrom
+    template: charts/authentik/templates/worker/deployment.yaml
+    values:
+      - ../values-prod.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].envFrom
+          content:
+            configMapRef:
+              name: policy-system-authentik-settings
+
+  - it: user and database values reach the ConfigMap
+    template: authentik-settings-configmap.yaml
+    set:
+      authentik.postgres.user: other-user
+      authentik.postgres.database: other-db
+    asserts:
+      - equal:
+          path: data.AUTHENTIK_POSTGRESQL__USER
+          value: other-user
+      - equal:
+          path: data.AUTHENTIK_POSTGRESQL__NAME
+          value: other-db
+
+  - it: the host follows the fullname override and the ConfigMap name stays fixed
+    template: authentik-settings-configmap.yaml
+    set:
+      fullnameOverride: custom
+    asserts:
+      - equal:
+          path: metadata.name
+          value: policy-system-authentik-settings
+      - equal:
+          path: data.AUTHENTIK_POSTGRESQL__HOST
+          value: custom-authentik-postgres

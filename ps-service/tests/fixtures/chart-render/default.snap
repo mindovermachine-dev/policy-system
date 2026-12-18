@@ -1,0 +1,1372 @@
+---
+# Source: policy-system/templates/falkordb-networkpolicy.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ps-policy-system-falkordb
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: falkordb
+spec:
+  # Restricts inbound connections to FalkorDB's pods to PS Service's pods only
+  # (same release instance), on the Redis protocol port only (AC-BI-007).
+  # The `--network-policy azure` AKS engine flag alone creates no restriction
+  # by itself — this chart-level resource is the actual enforcement. No
+  # values gate: rendering it under `kind`/local-test is harmless, since
+  # `kind`'s default CNI doesn't enforce NetworkPolicy without a supporting
+  # add-on.
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: policy-system
+      app.kubernetes.io/instance: ps
+      app.kubernetes.io/component: falkordb
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: policy-system
+              app.kubernetes.io/instance: ps
+              app.kubernetes.io/component: ps-service
+      ports:
+        - protocol: TCP
+          port: 6379
+
+---
+# Source: policy-system/templates/ps-postgres-networkpolicy.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ps-policy-system-ps-postgres
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: ps-postgres
+spec:
+  # Restricts inbound connections to the single PS Postgres server (databases
+  # ps_state and ps_signing, issue #130) to PS Service's pods only (AC-BI-006's
+  # isolation extended to network policy), on the Postgres protocol port only. Own
+  # podSelector/name -- never shares falkordb-networkpolicy.yaml's or
+  # authentik-postgres-networkpolicy.yaml's selector or resource name. No
+  # values gate: rendering it under `kind`/local-test is harmless, since
+  # `kind`'s default CNI doesn't enforce NetworkPolicy without a supporting
+  # add-on (mirrors falkordb-networkpolicy.yaml's own convention).
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: policy-system
+      app.kubernetes.io/instance: ps
+      app.kubernetes.io/component: ps-postgres
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: policy-system
+              app.kubernetes.io/instance: ps
+              app.kubernetes.io/component: ps-service
+        # The provisioning Job (issue #205) connects with the admin credential.
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: policy-system
+              app.kubernetes.io/instance: ps
+              app.kubernetes.io/component: ps-state-provision
+      ports:
+        - protocol: TCP
+          port: 5432
+
+---
+# Source: policy-system/templates/authentik-api-token-secret.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ps-policy-system-authentik-api-token
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: ps-service
+type: Opaque
+stringData:
+  # Key name matches the env var it ultimately becomes (PS_AUTHENTIK_API_TOKEN),
+  # same convention ps-postgres-secret.yaml's PS_PASSKEYSIGNING_POSTGRES_PASSWORD
+  # key follows. ONE generated value (lookup+randAlphaNum, survives upgrades),
+  # consumed by PS Service's PS_AUTHENTIK_API_TOKEN (issue #140: its own service
+  # credential for Authentik's invitation-stage API) AND by Authentik's
+  # AUTHENTIK_BOOTSTRAP_TOKEN (issue #165), so Authentik creates an API token
+  # equal to the one PS Service sends. Authentik applies the bootstrap token
+  # once per tenant (first start); it does not rotate.
+  # The retired chart placeholder is treated as absent so an upgraded release
+  # never keeps a publicly known literal as its live credential (F-1).
+  PS_AUTHENTIK_API_TOKEN: "<generated>"
+
+---
+# Source: policy-system/templates/ps-postgres-secret.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ps-policy-system-ps-postgres-admin-credentials
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: ps-postgres
+type: Opaque
+stringData:
+  POSTGRES_PASSWORD: "<generated>"
+
+---
+# Source: policy-system/templates/ps-postgres-secret.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ps-policy-system-ps-postgres-state-credentials
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: ps-postgres
+type: Opaque
+stringData:
+  PS_STATE_POSTGRES_PASSWORD: "<generated>"
+
+---
+# Source: policy-system/templates/ps-postgres-secret.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ps-policy-system-ps-postgres-signing-credentials
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: ps-postgres
+type: Opaque
+stringData:
+  PS_PASSKEYSIGNING_POSTGRES_PASSWORD: "<generated>"
+
+---
+# Source: policy-system/templates/secret.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ps-policy-system-llm-credentials
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: ps-service
+type: Opaque
+stringData:
+  AZURE_API_KEY: "placeholder-api-key"
+
+---
+# Source: policy-system/templates/falkordb-move-redis-data-configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ps-policy-system-falkordb-move-redis-data
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: falkordb
+data:
+  # Run by the FalkorDB container before the image's entrypoint (issue #454).
+  falkordb-move-redis-data.sh: |-
+    #!/bin/sh
+    # Moves save files that Redis 7.4 or later wrote out of the way of Valkey (issue #454).
+    #
+    # The FalkorDB image from 6.2 on runs Valkey, which refuses to load such files, so the server
+    # would never start on a volume that a Redis-based image wrote (v4.22.1 up to 6.0.3). Runs in the
+    # FalkorDB container before the image's own entrypoint, on every start, so a file that the old
+    # server saves while it shuts down is also caught when the container restarts.
+    #
+    # The check is the one the image's run.sh makes before it starts Valkey: a regular file at the top
+    # of the data directory, or a `*.base.rdb` one level down (the base of an append-only file), whose
+    # header is `REDIS0` and a version of 12 or higher. When it finds one, every top-level entry of the
+    # data directory moves into `redis-data-<UTC time>.rdb/` on the same volume. Valkey then starts
+    # empty, and PS Service rebuilds the graphs from the mutation log in PS Postgres.
+    #
+    # Nothing is ever deleted. The `.rdb` suffix of the directory keeps run.sh handing the data
+    # directory to its unprivileged user, which it does only when every entry matches `*.rdb`,
+    # `nodes*.conf` or `appendonlydir`. Valkey's check does not look inside the directory.
+    set -eu
+    
+    DATA="${FALKORDB_DATA_PATH:-/var/lib/falkordb/data}"
+    
+    log() {
+      printf 'falkordb-move-redis-data: %s\n' "$1"
+    }
+    
+    # Prints each argument that is a save file of Redis 7.4 or later. `1NNN - 1000` keeps a leading
+    # zero from being read as octal.
+    # shellcheck disable=SC2016
+    CHECK='
+    for f; do
+        m=$(head -c 9 "$f" 2>/dev/null) || continue
+        case "$m" in
+            REDIS0[0-9][0-9][0-9])
+                v=$(( 1${m#REDIS0} - 1000 ))
+                [ "$v" -ge 12 ] && printf "%s (Redis RDB version %s)\n" "$f" "$v"
+                ;;
+        esac
+    done
+    exit 0'
+    
+    # Only a Valkey image needs the move. `FALKORDB_SERVER` is the variable the image sets and run.sh
+    # reads, with the same default: an image that does not set it (v4.22.1 to 6.0.3) runs Redis, which
+    # loads these files, so a release pinned to such a tag keeps its data in place.
+    if [ "${FALKORDB_SERVER:-redis}" != "valkey" ]; then
+      log "nothing to move: this image runs ${FALKORDB_SERVER:-redis}, which loads these files"
+      exit 0
+    fi
+    
+    if [ ! -d "$DATA" ]; then
+      log "nothing to move: ${DATA} does not exist"
+      exit 0
+    fi
+    
+    found=$(
+      find -L "$DATA" -mindepth 1 -maxdepth 1 -type f -exec sh -c "$CHECK" sh {} + 2>/dev/null
+      find -L "$DATA" -mindepth 2 -maxdepth 2 -type f -name '*.base.rdb' \
+        ! -path "${DATA}/redis-data-*.rdb/*" -exec sh -c "$CHECK" sh {} + 2>/dev/null
+    )
+    
+    if [ -z "$found" ]; then
+      log "nothing to move"
+      exit 0
+    fi
+    
+    backup="${DATA}/redis-data-$(date -u +%Y%m%dT%H%M%SZ).rdb"
+    while [ -e "$backup" ]; do
+      sleep 1
+      backup="${DATA}/redis-data-$(date -u +%Y%m%dT%H%M%SZ).rdb"
+    done
+    
+    log "Valkey cannot load these files, which Redis wrote:"
+    printf '%s\n' "$found" | sed 's/^/  /'
+    mkdir "$backup"
+    find "$DATA" -mindepth 1 -maxdepth 1 ! -path "$backup" ! -name 'redis-data-*.rdb' \
+      -exec mv {} "$backup"/ \;
+    log "moved every entry of ${DATA} to ${backup}"
+    log "FalkorDB starts empty; PS Service rebuilds the graphs from the mutation log"
+    
+
+---
+# Source: policy-system/templates/postgres-major-upgrade-configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ps-policy-system-postgres-major-upgrade
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+data:
+  # Run by the init containers of both Postgres Deployments, see
+  # policy-system.postgresMajorUpgradeInitContainers in _helpers.tpl.
+  postgres-major-upgrade.sh: |-
+    #!/bin/sh
+    # Upgrades a Postgres data directory to the major version of the server image (issue #453).
+    # Runs as two init containers of both Postgres Deployments, before the server starts:
+    #
+    #   dump     in the OLD image: dumps the old data directory to a work directory on the same volume
+    #   restore  in the NEW image: restores the dump into a new data directory, compares it with the
+    #            old one, and only then swaps the two
+    #
+    # Both phases do nothing when the volume is empty or already has the new version. Until the swap,
+    # which is two renames, PGDATA is the old directory with its data, so a failure at any earlier
+    # point leaves a volume that the old image still opens. After the swap the old directory stays as
+    # `<PGDATA>-<old version>-<UTC time>`; nothing here ever deletes it.
+    #
+    # No password is needed or passed in. Server and client errors are filtered before they are
+    # printed, because their detail lines can contain statements and row values.
+    set -eu
+    
+    : "${PGDATA:?PGDATA is required}"
+    : "${POSTGRES_USER:?POSTGRES_USER is required}"
+    : "${PG_MAJOR:?PG_MAJOR is set by the postgres image}"
+    
+    VOLUME="$(dirname "$PGDATA")"
+    WORK="${VOLUME}/postgres-major-upgrade"
+    NEW_DATA="${WORK}/data"
+    # Longer than the default termination grace period (30 s) of a pod that is still shutting down.
+    OLD_SERVER_STOP_SECONDS=60
+    SERVER_START_SECONDS=3600
+    phase="${1:-}"
+    running_data=""
+    socket_dir=""
+    
+    log() {
+      printf 'postgres-major-upgrade: %s: %s\n' "$phase" "$1"
+    }
+    
+    fail() {
+      log "FAILED: $1" >&2
+      exit 1
+    }
+    
+    as_postgres() {
+      if [ "$(id -u)" != 0 ]; then
+        "$@"
+      elif command -v gosu >/dev/null 2>&1; then
+        gosu postgres "$@"
+      else
+        su-exec postgres "$@"
+      fi
+    }
+    
+    own_by_postgres() {
+      [ "$(id -u)" != 0 ] || chown postgres "$@"
+    }
+    
+    # Prints only the message lines of the logs, never DETAIL, CONTEXT, STATEMENT or "Command was".
+    print_errors() {
+      for file in "${WORK}/client.log" "${WORK}/server.log"; do
+        [ -f "$file" ] || continue
+        grep -aE '(error|ERROR|FATAL|PANIC):' "$file" | tail -n 5 >&2 || true
+      done
+    }
+    
+    cleanup() {
+      status=$?
+      trap - EXIT
+      if [ -n "$running_data" ]; then
+        as_postgres pg_ctl -D "$running_data" -m fast -w stop >/dev/null 2>&1 || true
+      fi
+      [ -z "$socket_dir" ] || rm -rf "$socket_dir"
+      if [ "$status" != 0 ]; then
+        print_errors
+        log "stopped with exit code ${status}" >&2
+      fi
+      exit "$status"
+    }
+    trap cleanup EXIT
+    trap 'exit 143' TERM INT
+    
+    # quiet <command...>: runs a client as postgres with its errors in a file instead of the pod log.
+    quiet() {
+      as_postgres "$@" 2>>"${WORK}/client.log"
+    }
+    
+    data_version() {
+      [ -s "${PGDATA}/PG_VERSION" ] || return 0
+      cat "${PGDATA}/PG_VERSION"
+    }
+    
+    # start_server <data directory> <extra options>: reachable only over a private unix socket, with
+    # its own pg_hba file, so the result does not depend on the one in the data directory.
+    start_server() {
+      socket_dir="$(mktemp -d)"
+      printf 'local all all trust\n' >"${WORK}/pg_hba.conf"
+      own_by_postgres "$socket_dir" "${WORK}/pg_hba.conf"
+      running_data="$1"
+      as_postgres pg_ctl -D "$1" -w -t "$SERVER_START_SECONDS" -l "${WORK}/server.log" \
+        -o "-c listen_addresses='' -c unix_socket_directories=${socket_dir}" \
+        -o "-c hba_file=${WORK}/pg_hba.conf -c log_min_error_statement=panic -c autovacuum=off $2" \
+        start >/dev/null || fail "the Postgres ${PG_MAJOR} server did not start"
+      export PGHOST="$socket_dir" PGUSER="$POSTGRES_USER"
+    }
+    
+    stop_server() {
+      as_postgres pg_ctl -D "$running_data" -m fast -w -t "$SERVER_START_SECONDS" stop >/dev/null
+      running_data=""
+      rm -rf "$socket_dir"
+      socket_dir=""
+    }
+    
+    # fingerprint <database list>: roles, databases, the row count of every table and the result of
+    # the audit chain check. The chain result is compared, not required to be intact, so that a chain
+    # that was already broken does not block the upgrade.
+    fingerprint() {
+      quiet psql -XqAt -v ON_ERROR_STOP=1 -d postgres <<'SQL'
+    SELECT 'role', rolname, rolsuper, rolinherit, rolcreaterole, rolcreatedb, rolcanlogin
+      FROM pg_roles WHERE rolname !~ '^pg_' ORDER BY rolname COLLATE "C";
+    SELECT 'member', r.rolname, m.rolname
+      FROM pg_auth_members a JOIN pg_roles r ON r.oid = a.roleid JOIN pg_roles m ON m.oid = a.member
+      WHERE m.rolname !~ '^pg_' ORDER BY r.rolname COLLATE "C", m.rolname COLLATE "C";
+    SELECT 'database', datname, pg_get_userbyid(datdba), pg_encoding_to_char(encoding)
+      FROM pg_database WHERE NOT datistemplate ORDER BY datname COLLATE "C";
+    SQL
+      while IFS= read -r database; do
+        printf 'tables of %s\n' "$database"
+        quiet psql -XqAt -v ON_ERROR_STOP=1 -d "$database" <<'SQL'
+    BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+    SELECT format('SELECT %L, %L, count(*) FROM ONLY %I.%I',
+                  n.nspname || '.' || c.relname, pg_get_userbyid(c.relowner), n.nspname, c.relname)
+      FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE c.relkind = 'r' AND n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'
+      ORDER BY n.nspname COLLATE "C", c.relname COLLATE "C"
+    \gexec
+    SELECT 'SELECT ''audit chain'', v::text FROM audit_log.verify_chain() v'
+      WHERE to_regprocedure('audit_log.verify_chain()') IS NOT NULL
+    \gexec
+    COMMIT;
+    SQL
+      done <"$1"
+    }
+    
+    # A second server on the same directory would corrupt it. The Deployment stops the old pod first,
+    # but that pod can still be shutting down, so wait for its lock file. One that stays was left by a
+    # crash: inside a container the server ignores it for the same reason (its own PID is the same).
+    wait_for_old_server() {
+      waited=0
+      while [ -e "${PGDATA}/postmaster.pid" ]; do
+        if [ "$waited" -ge "$OLD_SERVER_STOP_SECONDS" ]; then
+          log "removing the lock file that an earlier crash left"
+          rm -f "${PGDATA}/postmaster.pid"
+          return 0
+        fi
+        [ "$waited" != 0 ] || log "waiting for the old server to stop"
+        sleep 2
+        waited=$((waited + 2))
+      done
+    }
+    
+    # The dump and the new directory need room beside the old one.
+    check_free_space() {
+      # shellcheck disable=SC2046 # the output is split into fields on purpose
+      set -- $(du -sk "$PGDATA")
+      needed_mb=$(($1 * 2 / 1024 + 256))
+      # shellcheck disable=SC2046 # the output is split into fields on purpose
+      set -- $(df -Pk "$VOLUME" | tail -n 1)
+      free_mb=$(($4 / 1024))
+      [ "$free_mb" -ge "$needed_mb" ] ||
+        fail "the volume has ${free_mb} MB free and the upgrade needs ${needed_mb} MB. The data is unchanged."
+    }
+    
+    run_dump() {
+      version="$(data_version)"
+      if [ "$version" != "$PG_MAJOR" ]; then
+        log "no Postgres ${PG_MAJOR} data, nothing to dump"
+        return 0
+      fi
+      log "found Postgres ${version} data"
+      wait_for_old_server
+      rm -rf "$WORK"
+      check_free_space
+      mkdir -m 700 "$WORK"
+      own_by_postgres "$WORK"
+    
+      start_server "$PGDATA" "-c default_transaction_read_only=on"
+      quiet psql -XqAt -v ON_ERROR_STOP=1 -d postgres >"${WORK}/databases" -c \
+        'SELECT datname FROM pg_database WHERE NOT datistemplate AND datallowconn ORDER BY datname COLLATE "C"'
+      fingerprint "${WORK}/databases" >"${WORK}/fingerprint.old"
+      quiet pg_dumpall --globals-only >"${WORK}/globals.sql"
+      index=0
+      while IFS= read -r database; do
+        index=$((index + 1))
+        log "dumping database ${database}"
+        quiet pg_dump -Fc --create -d "$database" >"${WORK}/${index}.dump" </dev/null
+      done <"${WORK}/databases"
+      stop_server
+      sync
+      touch "${WORK}/dump.complete"
+      log "dump complete"
+    }
+    
+    # finish_swap: also completes a swap that was interrupted between its two renames.
+    finish_swap() {
+      mv "$NEW_DATA" "$PGDATA"
+      sync
+      rm -rf "$WORK"
+    }
+    
+    restore_databases() {
+      # The bootstrap role exists already. Its attributes and password follow in an ALTER ROLE.
+      grep -vxF -e "CREATE ROLE ${POSTGRES_USER};" -e "CREATE ROLE \"${POSTGRES_USER}\";" \
+        "${WORK}/globals.sql" |
+        quiet psql -Xq -v ON_ERROR_STOP=1 -v VERBOSITY=terse -d postgres >/dev/null
+      index=0
+      while IFS= read -r database; do
+        index=$((index + 1))
+        log "restoring database ${database}"
+        if [ "$database" = postgres ]; then
+          quiet pg_restore --exit-on-error -d postgres <"${WORK}/${index}.dump"
+        else
+          quiet pg_restore --exit-on-error --create -d postgres <"${WORK}/${index}.dump"
+        fi
+      done <"${WORK}/databases"
+    }
+    
+    keep_access_rules() {
+      for file in pg_hba.conf pg_ident.conf; do
+        [ ! -f "${PGDATA}/${file}" ] || cp -p "${PGDATA}/${file}" "${NEW_DATA}/${file}"
+      done
+      if grep -qvE '^[[:space:]]*(#|$)' "${PGDATA}/postgresql.auto.conf" 2>/dev/null; then
+        log "NOTE: settings made with ALTER SYSTEM are not carried over; they are in postgresql.auto.conf of the old directory"
+      fi
+    }
+    
+    run_restore() {
+      version="$(data_version)"
+      if [ -z "$version" ]; then
+        if [ -e "${WORK}/restore.complete" ] && [ ! -e "$PGDATA" ]; then
+          finish_swap
+          log "finished an interrupted upgrade"
+        else
+          log "no data, nothing to upgrade"
+        fi
+        return 0
+      fi
+      if [ "$version" = "$PG_MAJOR" ]; then
+        rm -rf "$WORK"
+        log "the data is already Postgres ${version}, nothing to upgrade"
+        return 0
+      fi
+      [ -e "${WORK}/dump.complete" ] ||
+        fail "the data is Postgres ${version}, and the majorUpgrade image cannot upgrade that version to ${PG_MAJOR}"
+    
+      # A leftover of an earlier attempt that failed in this phase.
+      rm -rf "$NEW_DATA" "${WORK}/restore.complete"
+      mkdir -m 700 "$NEW_DATA"
+      own_by_postgres "$NEW_DATA"
+      log "upgrading Postgres ${version} data to ${PG_MAJOR}"
+      quiet initdb -D "$NEW_DATA" -U "$POSTGRES_USER" --auth-local=trust --auth-host=scram-sha-256 \
+        >/dev/null
+      start_server "$NEW_DATA" "-c synchronous_commit=off -c max_wal_size=256MB"
+      restore_databases
+      fingerprint "${WORK}/databases" >"${WORK}/fingerprint.new"
+      cmp -s "${WORK}/fingerprint.old" "${WORK}/fingerprint.new" ||
+        fail "roles, databases, row counts or the audit chain differ from the old data; see fingerprint.old and fingerprint.new in ${WORK}"
+      log "the new data matches the old data"
+      quiet vacuumdb --all --analyze-only --quiet
+      stop_server
+      keep_access_rules
+      sync
+      touch "${WORK}/restore.complete"
+    
+      kept="${PGDATA}-${version}-$(date -u +%Y%m%dT%H%M%SZ)"
+      mv "$PGDATA" "$kept"
+      finish_swap
+      log "upgrade complete, the old data is kept in ${kept}"
+    }
+    
+    case "$phase" in
+      dump) run_dump ;;
+      restore) run_restore ;;
+      *) fail "usage: postgres-major-upgrade.sh dump|restore" ;;
+    esac
+    
+
+---
+# Source: policy-system/templates/ps-postgres-init-configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ps-policy-system-ps-postgres-init
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: ps-postgres
+data:
+  # Mounted at /docker-entrypoint-initdb.d; the postgres image runs it once, on
+  # first start against an empty PGDATA. The same file is executed by the
+  # postgres_live isolation tests (ps-service/tests/persistence).
+  10-ps-init.sh: |-
+    #!/bin/sh
+    # PS Postgres first-start provisioning (issue #130). Executed by the postgres image
+    # from /docker-entrypoint-initdb.d on an EMPTY data directory only (it does NOT re-run
+    # against an existing PGDATA; re-running by hand fails loudly on CREATE ROLE).
+    #
+    # Creates two databases on one server, each with its own least-privilege role:
+    #   state   (default ps_state)   - audit, authz, runtime config
+    #   signing (default ps_signing) - Passkey Signing
+    # plus a third, NOLOGIN role (default ps_state_graph_owner) that will own the insert-only
+    # graph mutation log tables of the state database (issue #205). It is granted to nobody:
+    # the state role is deliberately NOT a member, so it can never SET ROLE to it. The tables
+    # themselves are created later by the admin-credential provisioning step
+    # (`python -m ps_service.graph_gateway.provision`), which also creates this role on an
+    # existing cluster, because this script never runs against a non-empty PGDATA.
+    # The two databases are isolated from each other: CONNECT is revoked from PUBLIC on
+    # both databases and granted only to the database's own role; CREATE on schema public
+    # is revoked from PUBLIC in each database.
+    #
+    # Names and passwords come from the environment; they reach SQL only as psql
+    # variables (:"ident" / :'literal'), never shell-interpolated. Passwords are never
+    # echoed and tracing is never enabled.
+    set -e
+    
+    : "${POSTGRES_USER:=postgres}"
+    : "${PS_STATE_DATABASE:=ps_state}"
+    : "${PS_STATE_USER:=ps_state}"
+    : "${PS_SIGNING_DATABASE:=ps_signing}"
+    : "${PS_SIGNING_USER:=ps_signing}"
+    : "${PS_STATE_GRAPH_OWNER_ROLE:=ps_state_graph_owner}"
+    : "${PS_STATE_POSTGRES_PASSWORD:?PS_STATE_POSTGRES_PASSWORD is required}"
+    : "${PS_PASSKEYSIGNING_POSTGRES_PASSWORD:?PS_PASSKEYSIGNING_POSTGRES_PASSWORD is required}"
+    
+    psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres \
+      -v state_db="$PS_STATE_DATABASE" -v state_user="$PS_STATE_USER" \
+      -v state_pw="$PS_STATE_POSTGRES_PASSWORD" -v owner_role="$PS_STATE_GRAPH_OWNER_ROLE" \
+      -v signing_db="$PS_SIGNING_DATABASE" -v signing_user="$PS_SIGNING_USER" \
+      -v signing_pw="$PS_PASSKEYSIGNING_POSTGRES_PASSWORD" <<'PSQL'
+    CREATE ROLE :"state_user" LOGIN PASSWORD :'state_pw';
+    CREATE ROLE :"signing_user" LOGIN PASSWORD :'signing_pw';
+    CREATE ROLE :"owner_role" NOLOGIN NOINHERIT;
+    
+    CREATE DATABASE :"state_db" OWNER :"state_user";
+    REVOKE CONNECT ON DATABASE :"state_db" FROM PUBLIC;
+    GRANT CONNECT ON DATABASE :"state_db" TO :"state_user";
+    
+    CREATE DATABASE :"signing_db" OWNER :"signing_user";
+    REVOKE CONNECT ON DATABASE :"signing_db" FROM PUBLIC;
+    GRANT CONNECT ON DATABASE :"signing_db" TO :"signing_user";
+    
+    \connect :"state_db"
+    REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+    
+    \connect :"signing_db"
+    REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+    PSQL
+    
+    echo "ps-postgres-init: created roles (including NOLOGIN $PS_STATE_GRAPH_OWNER_ROLE) and databases $PS_STATE_DATABASE and $PS_SIGNING_DATABASE with isolated CONNECT grants"
+    
+
+---
+# Source: policy-system/templates/falkordb-pvc.yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ps-policy-system-falkordb-data
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: falkordb
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+
+---
+# Source: policy-system/templates/ps-postgres-pvc.yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ps-policy-system-ps-postgres-data
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: ps-postgres
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
+
+---
+# Source: policy-system/templates/falkordb-browser-service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: ps-policy-system-falkordb-browser
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: falkordb
+spec:
+  type: NodePort
+  selector:
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/component: falkordb
+  ports:
+    - name: browser
+      port: 3000
+      targetPort: 3000
+      nodePort: 30300
+
+---
+# Source: policy-system/templates/falkordb-service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: ps-policy-system-falkordb
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: falkordb
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/component: falkordb
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: 6379
+
+---
+# Source: policy-system/templates/ps-postgres-service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: ps-policy-system-ps-postgres
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: ps-postgres
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/component: ps-postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+
+---
+# Source: policy-system/templates/ps-service-service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: ps-policy-system-ps-service
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: ps-service
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/component: ps-service
+  ports:
+    # "http" — first-class port serving both the REST API and, once built,
+    # the Streamable HTTP MCP endpoint under the same host:port (PLAN.md §3.3).
+    - name: http
+      port: 8000
+      targetPort: http
+
+---
+# Source: policy-system/templates/falkordb-deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ps-policy-system-falkordb
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: falkordb
+spec:
+  replicas: 1
+  # Stop the old pod before the new one starts: two servers must never share the data directory,
+  # and a disk that attaches to one node cannot move while the old pod holds it. Not
+  # `type: Recreate`, because changing the type of an existing Deployment can be rejected over its
+  # defaulted `rollingUpdate` fields.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: policy-system
+      app.kubernetes.io/instance: ps
+      app.kubernetes.io/component: falkordb
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: policy-system
+        app.kubernetes.io/instance: ps
+        app.kubernetes.io/component: falkordb
+    spec:
+      containers:
+        - name: falkordb
+          image: "falkordb/falkordb:6.4.0"
+          # Valkey refuses save files that Redis 7.4 or later wrote. The script moves them aside
+          # before the image's own entrypoint starts the server (issue #454). It runs on every
+          # container start, so a file that the old server saved while it shut down is also
+          # moved when Valkey refuses it and the container restarts.
+          command:
+            - sh
+            - -c
+            - sh /falkordb-move-redis-data/falkordb-move-redis-data.sh && exec /var/lib/falkordb/bin/run.sh
+          ports:
+            - name: redis
+              containerPort: 6379
+          resources:
+            limits:
+              memory: 1Gi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          # Every probe requires a PONG reply: `redis-cli ping` exits 0 on a LOADING or
+          # other error reply, so the reply is compared instead of the exit status.
+          # No credential is used (FalkorDB has no password in this chart).
+          startupProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - 'test "$(redis-cli -p 6379 ping 2>&1)" = PONG'
+            timeoutSeconds: 5
+            periodSeconds: 10
+            failureThreshold: 90
+          readinessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - 'test "$(redis-cli -p 6379 ping 2>&1)" = PONG'
+            timeoutSeconds: 5
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - 'test "$(redis-cli -p 6379 ping 2>&1)" = PONG'
+            timeoutSeconds: 5
+            periodSeconds: 15
+            failureThreshold: 5
+          volumeMounts:
+            - name: falkordb-data
+              mountPath: /var/lib/falkordb/data
+            - name: falkordb-move-redis-data
+              mountPath: /falkordb-move-redis-data
+              readOnly: true
+      volumes:
+        - name: falkordb-data
+          persistentVolumeClaim:
+            claimName: ps-policy-system-falkordb-data
+        - name: falkordb-move-redis-data
+          configMap:
+            name: ps-policy-system-falkordb-move-redis-data
+            defaultMode: 0555
+
+---
+# Source: policy-system/templates/ps-postgres-deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ps-policy-system-ps-postgres
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: ps-postgres
+spec:
+  replicas: 1
+  # Stop the old pod before the new one starts: two servers must never share a data directory, and a
+  # disk that attaches to one node cannot move while the old pod holds it. Not `type: Recreate`,
+  # because changing the type of an existing Deployment can be rejected over its defaulted
+  # `rollingUpdate` fields.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: policy-system
+      app.kubernetes.io/instance: ps
+      app.kubernetes.io/component: ps-postgres
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: policy-system
+        app.kubernetes.io/instance: ps
+        app.kubernetes.io/component: ps-postgres
+    spec:
+      initContainers:
+        - name: postgres-upgrade-dump
+          image: "postgres:16-alpine"
+          command: ["sh", "/postgres-major-upgrade/postgres-major-upgrade.sh", "dump"]
+          env:
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+            - name: POSTGRES_USER
+              value: "postgres_admin"
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          volumeMounts:
+            - name: ps-postgres-data
+              mountPath: /var/lib/postgresql/data
+            - name: postgres-major-upgrade
+              mountPath: /postgres-major-upgrade
+              readOnly: true
+        - name: postgres-upgrade-restore
+          image: "postgres:19-alpine"
+          command: ["sh", "/postgres-major-upgrade/postgres-major-upgrade.sh", "restore"]
+          env:
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+            - name: POSTGRES_USER
+              value: "postgres_admin"
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          volumeMounts:
+            - name: ps-postgres-data
+              mountPath: /var/lib/postgresql/data
+            - name: postgres-major-upgrade
+              mountPath: /postgres-major-upgrade
+              readOnly: true
+      containers:
+        - name: ps-postgres
+          image: "postgres:19-alpine"
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            # A dedicated PGDATA subdirectory avoids the well-known
+            # "initdb: directory not empty" failure some CSI drivers trigger
+            # by pre-seeding the PVC root (e.g. lost+found) -- mirrors
+            # authentik-postgres-deployment.yaml's own PGDATA choice exactly.
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+            # No POSTGRES_DB: the init script (files/ps-postgres-init.sh) creates
+            # ps_state and ps_signing itself. The image runs it ONLY on an empty
+            # PGDATA, so a Secret password rotation never reaches existing roles
+            # (manual ALTER ROLE needed).
+            - name: POSTGRES_USER
+              value: "postgres_admin"
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  # Admin (superuser) Secret: consumed ONLY here, never by the
+                  # ps-service pod, so the application never holds a superuser
+                  # credential.
+                  name: ps-policy-system-ps-postgres-admin-credentials
+                  key: POSTGRES_PASSWORD
+            # Init-script inputs: database/role names and each role's own password
+            # from its own Secret. Read by the init script via psql -v variables.
+            - name: PS_STATE_DATABASE
+              value: "ps_state"
+            - name: PS_STATE_USER
+              value: "ps_state"
+            - name: PS_STATE_GRAPH_OWNER_ROLE
+              value: "ps_state_graph_owner"
+            - name: PS_STATE_POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ps-policy-system-ps-postgres-state-credentials
+                  key: PS_STATE_POSTGRES_PASSWORD
+            - name: PS_SIGNING_DATABASE
+              value: "ps_signing"
+            - name: PS_SIGNING_USER
+              value: "ps_signing"
+            - name: PS_PASSKEYSIGNING_POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ps-policy-system-ps-postgres-signing-credentials
+                  key: PS_PASSKEYSIGNING_POSTGRES_PASSWORD
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          # Ready only once the FINAL server accepts TCP connections. On an empty PGDATA the
+          # image first runs initdb and the init script against a temporary server, restarts,
+          # and only then serves; without this probe the pod is Ready (and routed to) during
+          # that window and ps-service crash-restarts. The TCP host (-h) is essential: over
+          # the unix socket pg_isready also succeeds against the temporary server. No
+          # credentials are needed. There is deliberately neither a startup nor a liveness probe:
+          # either one kills the container when it fails, and a kill during initdb leaves PGDATA
+          # half-initialised (the init script never runs again), while a kill during crash
+          # recovery restarts the recovery in a loop.
+          readinessProbe:
+            exec:
+              command:
+                - pg_isready
+                - -h
+                - 127.0.0.1
+                - -p
+                - "5432"
+                - -d
+                - "ps_state"
+                - -U
+                - "ps_state"
+            timeoutSeconds: 5
+            periodSeconds: 5
+            failureThreshold: 6
+          volumeMounts:
+            - name: ps-postgres-data
+              mountPath: /var/lib/postgresql/data
+            - name: ps-postgres-init
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+      volumes:
+        - name: ps-postgres-data
+          persistentVolumeClaim:
+            claimName: ps-policy-system-ps-postgres-data
+        - name: ps-postgres-init
+          configMap:
+            name: ps-policy-system-ps-postgres-init
+            defaultMode: 0555
+        - name: postgres-major-upgrade
+          configMap:
+            name: ps-policy-system-postgres-major-upgrade
+            defaultMode: 0555
+
+---
+# Source: policy-system/templates/ps-service-deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ps-policy-system-ps-service
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: ps-service
+spec:
+  replicas: 1
+  # Stop the old pod before the new one starts (issue #454). When FalkorDB starts empty on an
+  # upgrade, the old pod would otherwise serve reads from a half-rebuilt graph and write into it
+  # until the new pod is ready. Costs a short outage on every upgrade, as replicas is 1.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: policy-system
+      app.kubernetes.io/instance: ps
+      app.kubernetes.io/component: ps-service
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: policy-system
+        app.kubernetes.io/instance: ps
+        app.kubernetes.io/component: ps-service
+    spec:
+      terminationGracePeriodSeconds: 30
+      initContainers:
+        # Blocks PS Service from starting until PS Postgres accepts TCP connections (issue #223).
+        # Helm creates both Pods at once and PS Service exits on its first failed state-database
+        # connection, so without this a fresh PVC (first-start initdb) costs crash restarts and
+        # their back-off. The Service has no endpoints until ps-postgres' readiness probe passes,
+        # so a successful connect means the final server is serving. Same image as the main
+        # container (python is already there); exits non-zero after the timeout so the Pod fails
+        # visibly instead of waiting forever.
+        - name: wait-for-postgres
+          image: "ghcr.io/mindovermachine-dev/ps-service:<chart-version>"
+          imagePullPolicy: Always
+          securityContext:
+            runAsUser: 10001
+            runAsNonRoot: true
+          command:
+            - python
+            - -c
+            - |
+              import socket, sys, time
+              host, port, timeout = sys.argv[1], int(sys.argv[2]), float(sys.argv[3])
+              deadline = time.monotonic() + timeout
+              while True:
+                  try:
+                      socket.create_connection((host, port), timeout=2).close()
+                      break
+                  except OSError as exc:
+                      if time.monotonic() >= deadline:
+                          sys.exit(f"PS Postgres at {host}:{port} not reachable after {timeout:g}s: {exc}")
+                      time.sleep(1)
+            - "ps-policy-system-ps-postgres"
+            - "5432"
+            - "300"
+        # Blocks PS Service from starting until FalkorDB answers as Valkey (issue #454). During an
+        # upgrade from a Redis-based FalkorDB the old server can still answer for a while; a
+        # startup replay against it would rebuild graphs on a server that is about to be replaced
+        # by an empty one. Same image as the main container (python and the redis client are
+        # already there); exits non-zero after the timeout so the Pod fails visibly.
+        - name: wait-for-falkordb
+          image: "ghcr.io/mindovermachine-dev/ps-service:<chart-version>"
+          imagePullPolicy: Always
+          securityContext:
+            runAsUser: 10001
+            runAsNonRoot: true
+          command:
+            - python
+            - -c
+            - |
+              import sys, time
+              import redis
+              host, port, server, timeout = sys.argv[1], int(sys.argv[2]), sys.argv[3], float(sys.argv[4])
+              deadline = time.monotonic() + timeout
+              seen = "no answer"
+              while True:
+                  try:
+                      client = redis.Redis(host=host, port=port, socket_timeout=2, socket_connect_timeout=2)
+                      seen = str(client.info("server").get("server_name", "redis"))
+                      if seen == server:
+                          break
+                  except redis.exceptions.RedisError as exc:
+                      seen = type(exc).__name__
+                  if time.monotonic() >= deadline:
+                      sys.exit(f"FalkorDB at {host}:{port} did not answer as {server} after {timeout:g}s: {seen}")
+                  time.sleep(2)
+            - "ps-policy-system-falkordb"
+            - "6379"
+            - valkey
+            - "900"
+      containers:
+        - name: ps-service
+          image: "ghcr.io/mindovermachine-dev/ps-service:<chart-version>"
+          # Version tags are mutable across the release pipeline, and local kind/Podman
+          # nodes keep their own containerd image cache — IfNotPresent would silently
+          # keep serving a stale digest already cached under a reused tag name.
+          imagePullPolicy: Always
+          securityContext:
+            # Matches the non-root `ps` user (uid/gid 10001) Dockerfile:46-47
+            # creates specifically for this Kubernetes runAsUser.
+            runAsUser: 10001
+            runAsNonRoot: true
+          ports:
+            - name: http
+              containerPort: 8000
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "512Mi"
+            limits:
+              cpu: "2"
+              memory: "2Gi"
+          startupProbe:
+            httpGet:
+              path: /livez
+              port: http
+            timeoutSeconds: 5
+            periodSeconds: 10
+            failureThreshold: 39
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            timeoutSeconds: 5
+            periodSeconds: 15
+            failureThreshold: 5
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: http
+            timeoutSeconds: 5
+            periodSeconds: 15
+            failureThreshold: 5
+          envFrom:
+            - secretRef:
+                name: ps-policy-system-llm-credentials
+          env:
+            # Settings, not credentials: they come from values, never from the LLM Secret.
+            - name: AZURE_API_BASE
+              value: "https://llm.example.invalid"
+            - name: AZURE_API_VERSION
+              value: "preview"
+            # FalkorDB is reached via its Service DNS name — never a pod IP
+            # (AC-BI-007). Same name templates/falkordb-service.yaml renders,
+            # both derived from the shared _helpers.tpl fullname.
+            - name: PS_FALKORDB_HOST
+              value: ps-policy-system-falkordb
+            - name: PS_FALKORDB_PORT
+              value: "6379"
+            # The single PS Postgres server (issue #130) -- reached via its own Service
+            # DNS name, same "resolved by Service name, never a pod IP" shape as
+            # PS_FALKORDB_HOST above. Two databases on it, each with its own role and
+            # its own password Secret: ps_state (PS_STATE_POSTGRES_*: audit, authz,
+            # runtime config) and ps_signing (PS_PASSKEYSIGNING_POSTGRES_*: Passkey
+            # Signing). Never shares FalkorDB's or Authentik's Postgres
+            # (templates/ps-postgres-*.yaml). No superuser credential reaches this pod.
+            - name: PS_STATE_POSTGRES_HOST
+              value: ps-policy-system-ps-postgres
+            - name: PS_STATE_POSTGRES_PORT
+              value: "5432"
+            - name: PS_STATE_POSTGRES_DATABASE
+              value: "ps_state"
+            - name: PS_STATE_POSTGRES_USER
+              value: "ps_state"
+            - name: PS_STATE_POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ps-policy-system-ps-postgres-state-credentials
+                  key: PS_STATE_POSTGRES_PASSWORD
+            - name: PS_PASSKEYSIGNING_POSTGRES_HOST
+              value: ps-policy-system-ps-postgres
+            - name: PS_PASSKEYSIGNING_POSTGRES_PORT
+              value: "5432"
+            - name: PS_PASSKEYSIGNING_POSTGRES_DATABASE
+              value: "ps_signing"
+            - name: PS_PASSKEYSIGNING_POSTGRES_USER
+              value: "ps_signing"
+            - name: PS_PASSKEYSIGNING_POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ps-policy-system-ps-postgres-signing-credentials
+                  key: PS_PASSKEYSIGNING_POSTGRES_PASSWORD
+            # PS Service's own service credential for calling Authentik's
+            # invitation-stage API (issue #140) -- rendered unconditionally
+            # (never gated behind an `if`, unlike PS_AUTH_ISSUER/PS_AUTH_AUDIENCE
+            # below), since `require_authentik_credential_configured` fails
+            # closed on either being unset with no localTestBypass exemption.
+            - name: PS_AUTHENTIK_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: ps-policy-system-authentik-api-token
+                  key: PS_AUTHENTIK_API_TOKEN
+            - name: PS_AUTHENTIK_BASE_URL
+              value: "https://authentik.example.com"
+            - name: PS_COMPANYMERGE_CAPABILITY_MERGE_THRESHOLD
+              value: "0.59"
+            - name: PS_COMPANYMERGE_CAPABILITY_REVIEW_THRESHOLD
+              value: "0.43"
+            - name: PS_COMPANYMERGE_ROLE_REVIEW_THRESHOLD
+              value: "0.8"
+            - name: PS_GRAPHGATEWAY_DRIFT_CHECK_INTERVAL_SECONDS
+              value: "3600"
+            - name: PS_SERVICE_LOCAL_TEST_BYPASS
+              value: "true"
+            - name: PS_SERVICE_MAX_REQUEST_BODY_BYTES
+              value: "104857600"
+            - name: PS_SERVICE_GRACEFUL_SHUTDOWN_SECONDS
+              value: "10"
+            - name: PS_QUERY_TIMEOUT_MS
+              value: "5000"
+            - name: PS_QUERY_ROW_CAP
+              value: "1000"
+            - name: PS_INGESTIONRUNS_MAX_IN_FLIGHT
+              value: "1"
+            - name: PS_CURATEDSOURCE_ALLOW_INSECURE_HTTP
+              value: "false"
+            - name: PS_AUTH_DISCOVERY_RETRY_BUDGET_SECONDS
+              value: "300"
+            - name: PS_LLMINTERFACE_MODEL
+              value: "azure/gpt-5.4-mini"
+            - name: PS_LLMINTERFACE_EMBED_MODEL
+              value: "azure/text-embedding-3-large"
+
+---
+# Source: policy-system/templates/ps-state-provision-job.yaml
+# Applies the ordinary ps_state migrations (as the application role) and then creates and migrates
+# the owner-protected graph log tables (issue #205) with the admin credential, by running
+# `python -m ps_service.graph_gateway.provision` from the ps-service image. One idempotent step
+# from an empty database to ready, so the Job never depends on ps-service having started first.
+# The same Job serves fresh installs and upgrades of existing deployments (the Postgres init
+# script runs only on an empty PGDATA, so it can never reach an existing cluster).
+#
+# A normal release resource, not a Helm hook: a post-install hook runs only after `--wait`
+# succeeds and ps-service is deliberately not Ready until these tables exist, which would
+# deadlock. `helm upgrade --wait --wait-for-jobs` (scripts/ps-upgrade.sh, scripts/deploy-ps-prod.sh)
+# waits for it, and a Job that exhausts backoffLimit/activeDeadlineSeconds fails the upgrade.
+#
+# Named by release revision: a Job's pod template is immutable, and every upgrade must run the
+# CLI again (new image, re-pushed mutable tag, new migration files or values). The CLI is
+# idempotent, so a no-op run is one connection and one SELECT. Helm removes earlier revisions'
+# Jobs because they leave the manifest. The name budget is 36 + 21 + up to 6 revision digits.
+#
+# Retries: the CLI retries only while the Postgres server is starting (connectTimeoutSeconds);
+# any other failure exits non-zero and restartPolicy OnFailure retries it up to backoffLimit
+# times. The chart refuses to render when (backoffLimit + 1) * connectTimeoutSeconds does not
+# fit in activeDeadlineSeconds.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ps-policy-system-ps-state-provision-r1
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: ps-state-provision
+    policy-system/image-tag: "<chart-version>"
+  annotations:
+    # Argo CD renders every release as revision 1, so the name never changes and an upgrade would
+    # try to edit the immutable Job. This makes Argo CD delete and recreate it. Helm ignores it.
+    argocd.argoproj.io/sync-options: Replace=true,Force=true
+spec:
+  ttlSecondsAfterFinished: 86400
+  backoffLimit: 3
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: policy-system
+        app.kubernetes.io/instance: ps
+        # Must NOT be `ps-service`: the ps-service Service would route traffic to this pod.
+        app.kubernetes.io/component: ps-state-provision
+    spec:
+      # Retries in place after a transient failure, e.g. Postgres restarting mid-run.
+      restartPolicy: OnFailure
+      containers:
+        - name: ps-state-provision
+          image: "ghcr.io/mindovermachine-dev/ps-service:<chart-version>"
+          # Same mutable-tag reasoning as the ps-service container.
+          imagePullPolicy: Always
+          securityContext:
+            runAsUser: 10001
+            runAsNonRoot: true
+          command: ["python", "-m", "ps_service.graph_gateway.provision"]
+          env:
+            - name: PS_STATE_POSTGRES_HOST
+              value: ps-policy-system-ps-postgres
+            - name: PS_STATE_POSTGRES_PORT
+              value: "5432"
+            - name: PS_STATE_POSTGRES_DATABASE
+              value: "ps_state"
+            - name: PS_STATE_POSTGRES_USER
+              value: "ps_state"
+            - name: PS_STATE_PROVISION_CONNECT_TIMEOUT_SECONDS
+              value: "120"
+            - name: PS_STATE_GRAPH_OWNER_ROLE
+              value: "ps_state_graph_owner"
+            - name: PS_STATE_ADMIN_POSTGRES_USER
+              value: "postgres_admin"
+            - name: PS_STATE_ADMIN_POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  # Admin (superuser) Secret: referenced by the Postgres Deployment and this
+                  # Job only, never by the ps-service pod.
+                  name: ps-policy-system-ps-postgres-admin-credentials
+                  key: POSTGRES_PASSWORD
+          resources:
+            limits:
+              memory: 256Mi
+            requests:
+              cpu: 100m
+              memory: 128Mi

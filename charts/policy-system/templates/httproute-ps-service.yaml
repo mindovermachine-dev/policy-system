@@ -1,0 +1,21 @@
+{{- if .Values.gatewayApi.enabled }}
+{{- if ne (.Values.psService.service.type | default "ClusterIP") "ClusterIP" }}
+{{- fail "gatewayApi.enabled=true requires psService.service.type=ClusterIP; the route is the only public path to PS Service, and NodePort/LoadBalancer would publish every route including /metrics" }}
+{{- end }}
+{{- $service := printf "%s-ps-service" (include "policy-system.fullname" .) }}
+{{- $host := include "policy-system.gatewayHost" . }}
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ $service }}
+  labels:
+    {{- include "policy-system.labels" . | nindent 4 }}
+    app.kubernetes.io/component: ps-service
+spec:
+  parentRefs:
+    {{- include "policy-system.gatewayParentRefs" . | nindent 4 }}
+  hostnames:
+    - {{ $host }}
+  rules:
+    {{- include "policy-system.httpRouteRules" (dict "root" . "file" "files/ps-service-public-paths.txt" "service" $service "port" 8000) | trim | nindent 4 }}
+{{- end }}

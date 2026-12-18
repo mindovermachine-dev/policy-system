@@ -1,4 +1,7 @@
 suite: falkordb durable storage class
+set:
+  durableStorageClass.provisioner: disk.csi.azure.com
+  durableStorageClass.parameters.skuName: Premium_LRS
 templates:
   - falkordb-storageclass.yaml
   - falkordb-pvc.yaml

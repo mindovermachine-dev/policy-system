@@ -59,11 +59,7 @@ kubectl create secret generic policy-system-authentik-api-token \
 kubectl create secret generic policy-system-authentik-credentials \
   --namespace policy-system \
   --from-literal=AUTHENTIK_SECRET_KEY="$(openssl rand -hex 32)" \
-  --from-literal=AUTHENTIK_POSTGRESQL__PASSWORD="$(openssl rand -hex 32)" \
-  --from-literal=AUTHENTIK_POSTGRESQL__HOST=policy-system-authentik-postgres \
-  --from-literal=AUTHENTIK_POSTGRESQL__PORT=5432 \
-  --from-literal=AUTHENTIK_POSTGRESQL__USER=authentik \
-  --from-literal=AUTHENTIK_POSTGRESQL__NAME=authentik
+  --from-literal=AUTHENTIK_POSTGRESQL__PASSWORD="$(openssl rand -hex 32)"
 ```
 
 :::note[Why you create these yourself]
@@ -154,6 +150,8 @@ spec:
           model: gpt-5.4-mini
           embedModel: text-embedding-3-large
           existingSecret: policy-system-llm
+          azure:
+            apiBase: https://<your-resource>.cognitiveservices.azure.com/
 
         falkordb:
           browser:
@@ -166,6 +164,14 @@ spec:
             env:
               - name: AUTHENTIK_WEB__PATH
                 value: /auth/
+              - name: AUTHENTIK_POSTGRESQL__HOST
+                value: policy-system-authentik-postgres
+              - name: AUTHENTIK_POSTGRESQL__PORT
+                value: "5432"
+              - name: AUTHENTIK_POSTGRESQL__USER
+                value: authentik
+              - name: AUTHENTIK_POSTGRESQL__NAME
+                value: authentik
   destination:
     server: https://kubernetes.default.svc
     namespace: policy-system
@@ -184,6 +190,7 @@ Change these in `application.yaml`:
 - `owner@example.com`: the owner's email address.
 - `ingress.className`: the class of your ingress controller. This installation was tested with
   `traefik`.
+- `llm.azure.apiBase`: replace `<your-resource>` with the name of your Azure OpenAI resource.
 - `llm.model` and `llm.embedModel`: the names of your Azure deployments.
 
 Keep the release name `policy-system`. Other names do not work.

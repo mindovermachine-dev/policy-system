@@ -8,7 +8,9 @@ metadata:
 spec:
   accessModes:
     - ReadWriteOnce
-  {{- if .Values.psPostgres.persistence.durableStorageClass.enabled }}
+  {{- if .Values.durableStorageClass.existingClassName }}
+  storageClassName: {{ .Values.durableStorageClass.existingClassName | quote }}
+  {{- else if .Values.psPostgres.persistence.durableStorageClass.enabled }}
   storageClassName: {{ include "policy-system.psPostgresStorageClassName" . | quote }}
   {{- else if .Values.psPostgres.persistence.storageClassName }}
   storageClassName: {{ .Values.psPostgres.persistence.storageClassName | quote }}

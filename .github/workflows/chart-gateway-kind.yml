@@ -1,0 +1,77 @@
+name: Chart on kind behind a Gateway
+
+# Installs the chart on a kind cluster with Envoy Gateway and a Gateway with a 443 listener, with
+# psService.publicUrl https://ps.gateway.test and Authentik on /auth through the Gateway API
+# option, then fetches OIDC discovery through the Gateway. No Ingress, NodePort Service or
+# hostAliases entry belongs to the release. Not a release gate: it pulls images and charts from
+# external registries.
+
+on:
+  push:
+    branches:
+      - "[0-9]*" # Issue branches
+      - "copilot/*"
+    paths:
+      - charts/policy-system/**
+      - deploy/kind-gateway/**
+      - scripts/ci/kind-gateway-install.sh
+      - scripts/lib/local-tls.sh
+      - .github/workflows/chart-gateway-kind.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chart-gateway-kind-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gateway:
+    name: Install behind a Gateway in a throwaway kind cluster
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up helm
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.1
+
+      - name: Create the kind cluster
+        uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          version: v0.33.0
+          node_image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+          kubectl_version: v1.37.2
+          config: deploy/kind-gateway/cluster.yaml
+          cluster_name: chart-gateway-kind
+          wait: 180s
+
+      - name: Add the chart dependency repository
+        run: helm repo add authentik https://charts.goauthentik.io
+
+      - name: Install Envoy Gateway and the Gateway
+        run: scripts/ci/kind-gateway-install.sh gateway
+
+      - name: Install the chart
+        run: scripts/ci/kind-gateway-install.sh chart
+
+      - name: Fetch OIDC discovery through the Gateway
+        run: scripts/ci/kind-gateway-install.sh verify
+
+      - name: Collect diagnostics
+        if: failure()
+        run: |
+          scripts/ci/kind-gateway-install.sh diagnose || true
+          kubectl get pods,svc,httproute,gateway -A -o wide || true
+          kubectl -n policy-system get events --sort-by=.lastTimestamp || true
+          kubectl -n policy-system logs deploy/policy-system-ps-service --all-containers --tail=200 || true
+
+      - name: Delete the kind cluster
+        if: always()
+        run: kind delete cluster --name chart-gateway-kind

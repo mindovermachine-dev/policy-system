@@ -1,4 +1,4 @@
-{{- if .Values.psPostgres.persistence.durableStorageClass.enabled }}
+{{- if and .Values.psPostgres.persistence.durableStorageClass.enabled (not .Values.durableStorageClass.existingClassName) }}
 apiVersion: storage.k8s.io/v1
 kind: StorageClass
 metadata:
@@ -6,9 +6,11 @@ metadata:
   labels:
     {{- include "policy-system.labels" . | nindent 4 }}
     app.kubernetes.io/component: ps-postgres
-provisioner: disk.csi.azure.com
+provisioner: {{ required "durableStorageClass.provisioner or durableStorageClass.existingClassName is required when a durableStorageClass is enabled" .Values.durableStorageClass.provisioner }}
+{{- with .Values.durableStorageClass.parameters }}
 parameters:
-  skuName: Premium_LRS
+  {{- toYaml . | nindent 2 }}
+{{- end }}
 reclaimPolicy: Retain
 volumeBindingMode: WaitForFirstConsumer
 {{- end }}

@@ -195,6 +195,10 @@ inventory:
     name: Run helm-unittest against the Helm chart
     command: helm unittest charts/policy-system
 
+  - id: chart-non-azure
+    name: Render the non-Azure example values and validate the Gateway API and External Secrets objects against the pinned schemas
+    command: ./scripts/validate-chart-non-azure.sh
+
   - id: sync-dev-group
     name: Sync uv dev dependency group
     command: uv sync --group dev
@@ -312,6 +316,7 @@ waves:
       - repo-hygiene
       - helm-lint
       - helm-unittest
+      - chart-non-azure
 
   - id: test
     name: Slow checks, the whole suite on one machine

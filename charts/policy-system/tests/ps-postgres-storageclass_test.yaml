@@ -1,4 +1,7 @@
 suite: ps postgres durable storage class
+set:
+  durableStorageClass.provisioner: disk.csi.azure.com
+  durableStorageClass.parameters.skuName: Premium_LRS
 templates:
   - ps-postgres-storageclass.yaml
   - ps-postgres-pvc.yaml

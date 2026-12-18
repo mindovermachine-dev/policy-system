@@ -30,8 +30,11 @@ You need the role `Owner` or `Contributor` on the subscription, and the tools `a
    scripts/sync-llm-secrets-to-kind.sh
    ```
 
-   This creates the Secret `policy-system-llm-credentials`.
+   This creates the Secret `policy-system-llm-credentials`. It holds only the API key.
+   It also creates the ConfigMap `policy-system-llm-settings` with the address of your Azure resource, the `AZURE-API-BASE` secret in the Key Vault.
 5. Set `llm.existingSecret` to `policy-system-llm-credentials`. `scripts/deploy-ps-eval.sh` does this for you.
+6. Set `llm.azure.apiBase` to the address of your Azure resource. `scripts/deploy-ps-eval.sh` does this for you from the ConfigMap.
+   To use another address, set the variable `AZURE_API_BASE` before you run it.
 
 To replace the key later, see [Replace the Azure API key](../../operate/evaluator/#replace-the-azure-api-key). For the design, see
 [Language model setup on Azure](../../development/architecture/azure-language-model/).
@@ -44,18 +47,18 @@ Never save a key in a file that you commit.
 
    ```bash
    kubectl create secret generic my-llm-credentials --namespace policy-system \
-     --from-literal=AZURE_API_KEY="$AZURE_API_KEY" \
-     --from-literal=AZURE_API_BASE="$AZURE_API_BASE" \
-     --from-literal=AZURE_API_VERSION="preview"
+     --from-literal=AZURE_API_KEY="$AZURE_API_KEY"
    ```
 
-2. Add the Secret and the names of your Azure deployments to your values. If the deployments are named `gpt-5.4-mini` and
-   `text-embedding-3-large`, leave out `model` and `embedModel`.
+2. Add the Secret, the address of your Azure resource and the names of your Azure deployments to your values. If the
+   deployments are named `gpt-5.4-mini` and `text-embedding-3-large`, leave out `model` and `embedModel`.
 
    ```yaml
    llm:
      provider: azure
      existingSecret: my-llm-credentials
+     azure:
+       apiBase: https://<your-resource>.cognitiveservices.azure.com/
      model: my-chat-deployment
      embedModel: my-embedding-deployment
    ```
@@ -63,10 +66,10 @@ Never save a key in a file that you commit.
 3. Run the [install command](../server/#5-install).
 4. [Check the connection](#check-the-connection).
 
-You can also let the chart create the Secret. Pass the credentials on the command line, and leave out `llm.existingSecret`:
+You can also let the chart create the Secret. Pass the key on the command line, and leave out `llm.existingSecret`. The address stays in your values:
 
 ```bash
---set llm.azure.apiKey="$AZURE_API_KEY" --set llm.azure.apiBase="$AZURE_API_BASE"
+--set llm.azure.apiKey="$AZURE_API_KEY"
 ```
 
 ## Use Ollama

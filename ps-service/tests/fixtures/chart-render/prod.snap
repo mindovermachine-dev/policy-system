@@ -1,0 +1,2727 @@
+---
+# Source: policy-system/templates/authentik-postgres-networkpolicy.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ps-policy-system-authentik-postgres
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: authentik-postgres
+spec:
+  # Restricts inbound connections to Authentik's hand-rolled Postgres to
+  # Authentik's own server+worker pods only (AC-BI-008), on the Postgres
+  # protocol port only. Labels mirror the real upstream `authentik` chart's
+  # own server/worker Deployment labels, confirmed empirically in S1
+  # (IMPL_SLICE_1.md) — not guessed. No values gate beyond authentik.enabled:
+  # rendering it under `kind`/local-test is harmless, since `kind`'s default
+  # CNI doesn't enforce NetworkPolicy without a supporting add-on (mirrors
+  # falkordb-networkpolicy.yaml's own convention).
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: policy-system
+      app.kubernetes.io/instance: ps
+      app.kubernetes.io/component: authentik-postgres
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: authentik
+              app.kubernetes.io/instance: ps
+              app.kubernetes.io/part-of: authentik
+              app.kubernetes.io/component: server
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: authentik
+              app.kubernetes.io/instance: ps
+              app.kubernetes.io/part-of: authentik
+              app.kubernetes.io/component: worker
+      ports:
+        - protocol: TCP
+          port: 5432
+
+---
+# Source: policy-system/templates/falkordb-networkpolicy.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ps-policy-system-falkordb
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: falkordb
+spec:
+  # Restricts inbound connections to FalkorDB's pods to PS Service's pods only
+  # (same release instance), on the Redis protocol port only (AC-BI-007).
+  # The `--network-policy azure` AKS engine flag alone creates no restriction
+  # by itself — this chart-level resource is the actual enforcement. No
+  # values gate: rendering it under `kind`/local-test is harmless, since
+  # `kind`'s default CNI doesn't enforce NetworkPolicy without a supporting
+  # add-on.
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: policy-system
+      app.kubernetes.io/instance: ps
+      app.kubernetes.io/component: falkordb
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: policy-system
+              app.kubernetes.io/instance: ps
+              app.kubernetes.io/component: ps-service
+      ports:
+        - protocol: TCP
+          port: 6379
+
+---
+# Source: policy-system/templates/ps-postgres-networkpolicy.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ps-policy-system-ps-postgres
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: ps-postgres
+spec:
+  # Restricts inbound connections to the single PS Postgres server (databases
+  # ps_state and ps_signing, issue #130) to PS Service's pods only (AC-BI-006's
+  # isolation extended to network policy), on the Postgres protocol port only. Own
+  # podSelector/name -- never shares falkordb-networkpolicy.yaml's or
+  # authentik-postgres-networkpolicy.yaml's selector or resource name. No
+  # values gate: rendering it under `kind`/local-test is harmless, since
+  # `kind`'s default CNI doesn't enforce NetworkPolicy without a supporting
+  # add-on (mirrors falkordb-networkpolicy.yaml's own convention).
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: policy-system
+      app.kubernetes.io/instance: ps
+      app.kubernetes.io/component: ps-postgres
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: policy-system
+              app.kubernetes.io/instance: ps
+              app.kubernetes.io/component: ps-service
+        # The provisioning Job (issue #205) connects with the admin credential.
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: policy-system
+              app.kubernetes.io/instance: ps
+              app.kubernetes.io/component: ps-state-provision
+      ports:
+        - protocol: TCP
+          port: 5432
+
+---
+# Source: policy-system/charts/authentik/charts/serviceAccount/templates/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: authentik
+  namespace: "default"
+  labels:
+    helm.sh/chart: "serviceAccount-2.1.0"
+    app.kubernetes.io/name: "serviceAccount"
+    app.kubernetes.io/instance: "ps"
+    app.kubernetes.io/managed-by: "Helm"
+    app.kubernetes.io/part-of: "authentik"
+    app.kubernetes.io/version: "2.1.0"
+
+---
+# Source: policy-system/templates/authentik-api-token-secret.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ps-policy-system-authentik-api-token
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: ps-service
+type: Opaque
+stringData:
+  # Key name matches the env var it ultimately becomes (PS_AUTHENTIK_API_TOKEN),
+  # same convention ps-postgres-secret.yaml's PS_PASSKEYSIGNING_POSTGRES_PASSWORD
+  # key follows. ONE generated value (lookup+randAlphaNum, survives upgrades),
+  # consumed by PS Service's PS_AUTHENTIK_API_TOKEN (issue #140: its own service
+  # credential for Authentik's invitation-stage API) AND by Authentik's
+  # AUTHENTIK_BOOTSTRAP_TOKEN (issue #165), so Authentik creates an API token
+  # equal to the one PS Service sends. Authentik applies the bootstrap token
+  # once per tenant (first start); it does not rotate.
+  # The retired chart placeholder is treated as absent so an upgraded release
+  # never keeps a publicly known literal as its live credential (F-1).
+  PS_AUTHENTIK_API_TOKEN: "<generated>"
+
+---
+# Source: policy-system/templates/authentik-credentials-secret.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ps-policy-system-authentik-credentials
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: authentik-credentials
+type: Opaque
+stringData:
+  # Generated once via lookup+randAlphaNum (issue #159) -- see
+  # policy-system.generateOrReuseSecretValue's own doc comment (_helpers.tpl) for the
+  # mechanism. AUTHENTIK_SECRET_KEY is Django's session-signing key (>=60 chars,
+  # AC-BI-007, matching the bash-generated entropy this replaces). Consumed by the
+  # upstream `authentik` dependency's server/worker Deployments exclusively via
+  # envFrom once authentik.authentik.existingSecret.secretName resolves to this
+  # Secret's name (see values.yaml/values-prod.yaml).
+  AUTHENTIK_SECRET_KEY: "<generated>"
+  # >=32 chars (AC-BI-007). Also consumed by authentik-postgres-deployment.yaml's own
+  # POSTGRES_PASSWORD secretKeyRef against this exact Secret/key (one source of truth).
+  AUTHENTIK_POSTGRESQL__PASSWORD: "<generated>"
+
+---
+# Source: policy-system/templates/ps-postgres-secret.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ps-policy-system-ps-postgres-admin-credentials
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: ps-postgres
+type: Opaque
+stringData:
+  POSTGRES_PASSWORD: "<generated>"
+
+---
+# Source: policy-system/templates/ps-postgres-secret.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ps-policy-system-ps-postgres-state-credentials
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: ps-postgres
+type: Opaque
+stringData:
+  PS_STATE_POSTGRES_PASSWORD: "<generated>"
+
+---
+# Source: policy-system/templates/ps-postgres-secret.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ps-policy-system-ps-postgres-signing-credentials
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: ps-postgres
+type: Opaque
+stringData:
+  PS_PASSKEYSIGNING_POSTGRES_PASSWORD: "<generated>"
+
+---
+# Source: policy-system/templates/secret.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ps-policy-system-llm-credentials
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: ps-service
+type: Opaque
+stringData:
+  AZURE_API_KEY: "placeholder-api-key"
+
+---
+# Source: policy-system/templates/authentik-blueprint-configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ps-policy-system-authentik-blueprint
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: authentik
+data:
+  # Key must be .yaml/.yml-suffixed -- Authentik's own blueprint discovery
+  # (wired via authentik.blueprints.configMaps in values-prod.yaml) only
+  # scans keys with that suffix, applying them on startup and on change.
+  authentik-blueprint.yaml: |-
+    # Authentik declarative blueprint — issue #129, S4.
+    #
+    # Mounted into the bundled Authentik instance via a ConfigMap
+    # (templates/authentik-blueprint-configmap.yaml) wired through
+    # `authentik.blueprints.configMaps` (values.yaml). Authentik
+    # auto-discovers and auto-applies any `.yaml`/`.yml`-suffixed key in a
+    # ConfigMap listed there, on startup and on change — no manual `ak
+    # apply_blueprint` step required in production.
+    #
+    # Every model name/field below was confirmed against a primary source before
+    # being used here (never guessed) — see IMPL_SLICE_4.md's Evidence section
+    # for the exact doc/source URL backing each one. F6 (CHANGES.md) additionally
+    # requires this file be applied against a real Authentik instance + scratch
+    # Postgres to catch any schema error that static review alone would miss;
+    # that run's outcome is also recorded in IMPL_SLICE_4.md.
+    #
+    # yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+    version: 1
+    metadata:
+      name: "PS Service — bundled Authentik setup (issue #129)"
+    entries:
+      # --- 0. Apply Authentik's shipped `Default - Brand` blueprint FIRST (issue #165, found live).
+      # It creates the one `authentik-default` brand -- `default: true`, plus the authentication,
+      # invalidation, user-settings and request flows -- but only when no default brand exists yet.
+      # Blueprint tasks run concurrently on a fresh install, so without this entry the brand patches
+      # below can win the race and CREATE the brand themselves (`default: false`, no default flows),
+      # after which Authentik's own blueprint skips it for good: no fallback brand for an unknown
+      # SNI name (the listener serves its self-signed certificate) and no default login flow.
+      # `required: true`: a missing shipped blueprint must fail loudly, not silently misconfigure.
+      - model: authentik_blueprints.metaapplyblueprint
+        attrs:
+          identifiers:
+            name: Default - Brand
+          required: true
+    
+      # --- 2. One fixed OAuth2 Provider for PS-Cli's device-code login, also used by Claude
+      # (Claude connector / Claude Code) via authorization_code + PKCE (#169).
+      # (PLAN.md §0.5 — one Provider, not a separate API-app/CLI-app pair).
+      # `client_id` is a blueprint-authored literal, "ps-cli", reused verbatim
+      # as scripts/deploy-ps-prod.sh's fixed AUTHENTIK_APP_SLUG constant (S8) and as
+      # psService.auth.cliClientId/audience -- Authentik's `aud` claim is always
+      # the bare OAuth2 Provider client_id (#128 spike finding).
+      # access_code_validity widens the "minutes=1" default per #128's second
+      # comment / this issue's own deliverables list (60s device-code window
+      # was too tight).
+      # grant_types/client_type confirmed against
+      # authentik/providers/oauth2/models.py (ClientType, GrantType) and
+      # authentik/common/oauth/constants.py (GRANT_TYPE_DEVICE_CODE =
+      # "urn:ietf:params:oauth:grant-type:device_code"). The device-code grant never
+      # consults redirect_uri; the authorization_code grant does, so redirect_uris lists
+      # exactly two entries: Claude's connector callback (strict) and the Claude Code
+      # loopback callback (regex, any localhost/127.0.0.1 port). Dynamic client registration is
+      # intentionally absent: this is one pre-registered public client (no client secret) and
+      # Claude sends PKCE (#168 spike).
+      # authorization_flow is Authentik's shipped default
+      # "implicit consent" provider-authorization flow (no consent-screen
+      # stage) -- confirmed via the upstream
+      # flow-default-provider-authorization-implicit-consent.yaml default
+      # blueprint (slug: default-provider-authorization-implicit-consent);
+      # deliberately not the "explicit consent" variant, since re-consenting
+      # on every CLI device-code login would be poor UX for a first-party tool.
+      - model: authentik_providers_oauth2.oauth2provider
+        id: ps-cli-provider
+        identifiers:
+          name: ps-cli
+        attrs:
+          client_type: public
+          client_id: ps-cli
+          # sub_mode (issue #165, AC-BI-022): the ID token `sub` is the user's username, which
+          # the bootstrap owner script sets to the owner's email. That makes the SystemOwner
+          # subject (authzBootstrapOwner.subject) computable before the user exists, so the
+          # first deploy sets it. Invitees get the username they type at enrollment.
+          sub_mode: user_username
+          grant_types:
+            - "urn:ietf:params:oauth:grant-type:device_code"
+            - refresh_token
+            - authorization_code
+          redirect_uris:
+            - matching_mode: strict
+              url: "https://claude.ai/api/mcp/auth_callback"
+            - matching_mode: regex
+              url: '^http://(localhost|127\.0\.0\.1):[0-9]+/callback$'
+          access_code_validity: "minutes=5"
+          # property_mappings -- a blueprint-created Provider gets NO scope mappings
+          # by default (unlike one created through Authentik's own Admin UI wizard,
+          # which auto-attaches these as a wizard-only convenience step, not
+          # server-side default behavior on the model/serializer). Without an
+          # explicit `offline_access` ScopeMapping attached here, Authentik silently
+          # drops the unrecognized `offline_access` scope from every device-code
+          # token request and never issues a `refresh_token` -- ps-cli's own device
+          # flow (issue #57/#119) always requests `offline_access` and its
+          # `ensure_valid_access_token` *unconditionally* refreshes on every
+          # invocation after the first (see device_flow.py's own docstring), so
+          # this omission breaks every single ps-cli command after the first login,
+          # not just long-lived sessions. Caught live by #129's F8 early checkpoint
+          # (IMPL_SLICE_0B.md): the stored `TokenBundle.refresh_token` was `None`
+          # after a real device-code login, and a manual refresh-grant POST against
+          # the real token endpoint failed with `invalid_grant`. Points at
+          # Authentik's own shipped default OAuth scope mappings (names confirmed
+          # live via `ak shell` against a fresh bootstrap -- created automatically
+          # by Authentik's own system blueprint, `System - OAuth2 Provider -
+          # Scopes`, never generated by this blueprint); `openid`/`profile`/`email`
+          # are included too since a hand-listed `property_mappings` here replaces
+          # Authentik's own defaults entirely rather than adding to them.
+          property_mappings:
+            - !Find [
+                authentik_providers_oauth2.scopemapping,
+                [name, "authentik default OAuth Mapping: OpenID 'openid'"],
+              ]
+            - !Find [
+                authentik_providers_oauth2.scopemapping,
+                [name, "authentik default OAuth Mapping: OpenID 'profile'"],
+              ]
+            - !Find [
+                authentik_providers_oauth2.scopemapping,
+                [name, "authentik default OAuth Mapping: OpenID 'email'"],
+              ]
+            - !Find [
+                authentik_providers_oauth2.scopemapping,
+                [name, "authentik default OAuth Mapping: OpenID 'offline_access'"],
+              ]
+          authorization_flow:
+            !Find [
+              authentik_flows.flow,
+              [slug, default-provider-authorization-implicit-consent],
+            ]
+          # invalidation_flow is nullable on the model (Provider.invalidation_flow,
+          # on_delete=SET_DEFAULT, null=True) but F6's empirical apply run (see
+          # IMPL_SLICE_4.md) proved the OAuth2ProviderSerializer nonetheless
+          # requires it -- confirmed empirically, not from static model reading
+          # alone. Points at Authentik's own shipped default invalidation flow
+          # (slug confirmed via the upstream flow-default-invalidation-flow.yaml
+          # default blueprint).
+          invalidation_flow:
+            !Find [authentik_flows.flow, [slug, default-invalidation-flow]]
+          # signing_key -- without an asymmetric signing key, Authentik falls back to
+          # HS256 (a symmetric algorithm keyed on the provider's own client secret) for
+          # this provider's id_token/access_token, and advertises only "HS256" in
+          # id_token_signing_alg_values_supported. PS Service's existing, unmodified
+          # OIDC validator (issue #58) requires an asymmetric algorithm (RS256/ES256/
+          # etc, verified via the issuer's published JWKS) and never accepts a
+          # symmetric-signed token from a public client with no client secret -- this
+          # omission was caught live by #129's F8 early checkpoint (IMPL_SLICE_0B.md):
+          # PS Service raised `AuthDiscoveryError` ("advertises no supported asymmetric
+          # signing algorithm") against a real bundled-Authentik install with this
+          # blueprint applied. Points at Authentik's own default self-signed
+          # certificate (`authentik_crypto.certificatekeypair`, name confirmed via a
+          # live `ak shell` query against a fresh bootstrap -- created automatically by
+          # Authentik's own shipped bootstrap blueprint on every install, never
+          # generated by this blueprint).
+          signing_key:
+            !Find [
+              authentik_crypto.certificatekeypair,
+              [name, "authentik Self-signed Certificate"],
+            ]
+    
+      # --- 3. One Application bound to that Provider. Per authentik/core/urls.py's
+      # own comment ("everything else uses application/o or application/saml"),
+      # the OIDC issuer path segment (`/application/o/<slug>/`) is filled by the
+      # *Application's own slug*, not automatically by the Provider's client_id
+      # -- confirmed by reading that source file directly, not assumed. This
+      # blueprint deliberately gives the Application the *same* literal slug
+      # ("ps-cli") as the Provider's client_id above, purely as this repo's own
+      # naming convention for readability; nothing in Authentik forces them to
+      # match. S8's issuer computation
+      # (`https://<hostname>/auth/application/o/ps-cli/`, per CHANGES.md F1)
+      # depends on this exact Application slug -- if this slug ever changes,
+      # S8's AUTHENTIK_APP_SLUG constant must change with it.
+      - model: authentik_core.application
+        identifiers:
+          slug: ps-cli
+        attrs:
+          name: "PS-Cli"
+          provider: !KeyOf ps-cli-provider
+    
+      # --- 4. Invite-only, passkey-only Enrollment flow: Invitation -> Prompt
+      # (username, name, email; no password field) -> User
+      # Write -> WebAuthn (required) -> User Login -> redirect to the done page, each an
+      # ordered flowstagebinding. Structure confirmed against the upstream
+      # example blueprint blueprints/example/flows-invitation-enrollment-minimal.yaml
+      # (same stage sequence/ordering convention, literal names here instead of
+      # that example's !Context-parameterized ones since this chart has exactly
+      # one fixed enrollment flow, not a reusable wizard template).
+      - model: authentik_flows.flow
+        id: ps-enrollment-flow
+        identifiers:
+          slug: ps-invite-enrollment
+        attrs:
+          name: "PS Service Invite Enrollment"
+          title: "Welcome — redeem your invite to create your PS Service account"
+          designation: enrollment
+          authentication: require_unauthenticated
+    
+      # continue_flow_without_invitation: false is the exact field/value AC-BI-003
+      # depends on -- no invite code (missing, garbage, or expired) means this
+      # stage never lets the flow continue, so no open self-registration path
+      # exists. Model confirmed against
+      # blueprints/example/flows-invitation-enrollment-minimal.yaml.
+      - model: authentik_stages_invitation.invitationstage
+        id: ps-enrollment-invitation-stage
+        identifiers:
+          name: ps-enrollment-invitation
+        attrs:
+          continue_flow_without_invitation: false
+    
+      - model: authentik_stages_prompt.prompt
+        id: ps-enrollment-field-username
+        identifiers:
+          name: ps-enrollment-field-username
+        attrs:
+          field_key: username
+          label: Username
+          type: username
+          required: true
+          placeholder: Username
+          placeholder_expression: false
+          order: 0
+    
+      - model: authentik_stages_prompt.prompt
+        id: ps-enrollment-field-name
+        identifiers:
+          name: ps-enrollment-field-name
+        attrs:
+          field_key: name
+          label: Name
+          type: text
+          required: true
+          placeholder: Name
+          placeholder_expression: false
+          order: 1
+    
+      - model: authentik_stages_prompt.prompt
+        id: ps-enrollment-field-email
+        identifiers:
+          name: ps-enrollment-field-email
+        attrs:
+          field_key: email
+          label: Email
+          type: email
+          required: true
+          placeholder: Email
+          placeholder_expression: false
+          order: 2
+    
+      - model: authentik_stages_prompt.promptstage
+        id: ps-enrollment-prompt-stage
+        identifiers:
+          name: ps-enrollment-credentials-and-details
+        attrs:
+          fields:
+            - !KeyOf ps-enrollment-field-username
+            - !KeyOf ps-enrollment-field-name
+            - !KeyOf ps-enrollment-field-email
+    
+      - model: authentik_stages_user_write.userwritestage
+        id: ps-enrollment-user-write-stage
+        identifiers:
+          name: ps-enrollment-user-write
+        attrs:
+          user_creation_mode: always_create
+          user_type: internal
+          user_path_template: "users/internal"
+    
+      # WebAuthn (passkey) enrollment (AC-BI-004) embedded directly in the
+      # enrollment flow -- not a separate, skippable "configure later" branch --
+      # so every invite-registered account enrolls a passkey as part of signup.
+      # Model confirmed against authentik/stages/authenticator_webauthn/models.py
+      # and the upstream flow-default-authenticator-webauthn-setup.yaml default
+      # blueprint's own attrs shape.
+      - model: authentik_stages_authenticator_webauthn.authenticatorwebauthnstage
+        id: ps-enrollment-webauthn-stage
+        identifiers:
+          name: ps-enrollment-webauthn
+        attrs:
+          friendly_name: "Passkey"
+          # Passkey-only (issue #165): a discoverable credential (resident key) with user
+          # verification, so the passwordless login stage in the identification step accepts it.
+          user_verification: required
+          resident_key_requirement: required
+    
+      - model: authentik_stages_user_login.userloginstage
+        id: ps-enrollment-user-login-stage
+        identifiers:
+          name: ps-enrollment-user-login
+    
+      # Final stage after sign-in: a static redirect to PS Service's public done page. Authentik
+      # and PS Service share one public host, so the relative target needs no templating, and the
+      # session opened by the user-login stage stays authenticated.
+      - model: authentik_stages_redirect.redirectstage
+        id: ps-enrollment-done-stage
+        identifiers:
+          name: ps-enrollment-done
+        attrs:
+          mode: static
+          target_static: /enrolled
+    
+      # Deletes the deny stage `ps-enrollment-confirmation` where it exists, so no flow can bind
+      # it. Deleting a stage also deletes its bindings; on an install without the row the importer
+      # skips the entry.
+      - model: authentik_stages_deny.denystage
+        state: absent
+        identifiers:
+          name: ps-enrollment-confirmation
+    
+      - model: authentik_flows.flowstagebinding
+        identifiers:
+          target: !KeyOf ps-enrollment-flow
+          stage: !KeyOf ps-enrollment-invitation-stage
+          order: 5
+        attrs:
+          evaluate_on_plan: true
+          re_evaluate_policies: true
+    
+      - model: authentik_flows.flowstagebinding
+        identifiers:
+          target: !KeyOf ps-enrollment-flow
+          stage: !KeyOf ps-enrollment-prompt-stage
+          order: 10
+    
+      - model: authentik_flows.flowstagebinding
+        identifiers:
+          target: !KeyOf ps-enrollment-flow
+          stage: !KeyOf ps-enrollment-user-write-stage
+          order: 20
+    
+      - model: authentik_flows.flowstagebinding
+        identifiers:
+          target: !KeyOf ps-enrollment-flow
+          stage: !KeyOf ps-enrollment-webauthn-stage
+          order: 30
+    
+      - model: authentik_flows.flowstagebinding
+        identifiers:
+          target: !KeyOf ps-enrollment-flow
+          stage: !KeyOf ps-enrollment-user-login-stage
+          order: 100
+    
+      - model: authentik_flows.flowstagebinding
+        identifiers:
+          target: !KeyOf ps-enrollment-flow
+          stage: !KeyOf ps-enrollment-done-stage
+          order: 110
+    
+      # --- 4b. Passkey-only Recovery flow. The owner link the
+      # deploy scripts issue (`POST /api/v3/core/users/{pk}/recovery/`) needs the brand's
+      # `flow_recovery` set: on a fresh install it is null and Authentik answers 400 "No
+      # recovery flow set.". WebAuthn setup, then user login, then a redirect to the done page:
+      # no password stage and no identification stage, so a recovery link can register a
+      # passkey and log the user in but never set or ask for a password. `authentication: none`
+      # because the recovery token in the link carries the identity.
+      - model: authentik_flows.flow
+        id: ps-recovery-flow
+        identifiers:
+          slug: ps-passkey-recovery
+        attrs:
+          name: "PS Service Passkey Recovery"
+          title: "Register a passkey to sign in to PS Service"
+          designation: recovery
+          authentication: none
+    
+      - model: authentik_stages_authenticator_webauthn.authenticatorwebauthnstage
+        id: ps-recovery-webauthn-stage
+        identifiers:
+          name: ps-recovery-webauthn
+        attrs:
+          friendly_name: "Passkey"
+          user_verification: required
+          resident_key_requirement: required
+    
+      - model: authentik_stages_user_login.userloginstage
+        id: ps-recovery-user-login-stage
+        identifiers:
+          name: ps-recovery-user-login
+    
+      # Final stage after sign-in: a static redirect to PS Service's public done page. Authentik
+      # and PS Service share one public host, so the relative target needs no templating, and the
+      # session opened by the user-login stage stays authenticated.
+      - model: authentik_stages_redirect.redirectstage
+        id: ps-recovery-done-stage
+        identifiers:
+          name: ps-recovery-done
+        attrs:
+          mode: static
+          target_static: /enrolled
+    
+      # Deletes the deny stage `ps-recovery-confirmation` where it exists, so no flow can bind
+      # it. Deleting a stage also deletes its bindings; on an install without the row the importer
+      # skips the entry.
+      - model: authentik_stages_deny.denystage
+        state: absent
+        identifiers:
+          name: ps-recovery-confirmation
+    
+      - model: authentik_flows.flowstagebinding
+        identifiers:
+          target: !KeyOf ps-recovery-flow
+          stage: !KeyOf ps-recovery-webauthn-stage
+          order: 10
+    
+      - model: authentik_flows.flowstagebinding
+        identifiers:
+          target: !KeyOf ps-recovery-flow
+          stage: !KeyOf ps-recovery-user-login-stage
+          order: 100
+    
+      - model: authentik_flows.flowstagebinding
+        identifiers:
+          target: !KeyOf ps-recovery-flow
+          stage: !KeyOf ps-recovery-done-stage
+          order: 110
+    
+      # --- 5. Reputation Policy, enforced via a dedicated DenyStage in the login flow.
+      # A FlowStageBinding whose bound policies fail is not "denied": the planner leaves the
+      # stage out and the flow continues. Excluding a mandatory stage by policy would therefore
+      # skip it for a locked-out account instead of locking it out. The lockout is built the other
+      # way round, as in Authentik's own conditional-captcha example: an ADDITIONAL Deny stage
+      # whose binding carries the reputation policy unnegated. Bad reputation (score at or below
+      # the threshold) makes the policy pass, which INCLUDES the Deny stage, which ends the flow.
+      # The binding keeps the default `policy_engine_mode: any` and `negate: false` on purpose.
+      # The Deny stage sits at order 25 of the login flow, between identification and the
+      # passkey validate stage, so a locked-out account is refused before any assertion is checked.
+      # threshold -5 is the upstream example's value; every failed typed-username passkey
+      # assertion lowers the score, see the deployment docs for the measured cost per failure.
+      - model: authentik_policies_reputation.reputationpolicy
+        id: ps-login-reputation-policy
+        identifiers:
+          name: ps-login-reputation-policy
+        attrs:
+          check_ip: true
+          check_username: true
+          threshold: -5
+    
+      # Dedicated Deny stage: this blueprint's own object, identified through `!KeyOf`.
+      - model: authentik_stages_deny.denystage
+        id: ps-login-reputation-deny-stage
+        identifiers:
+          name: ps-login-reputation-deny-stage
+        attrs:
+          deny_message: "Too many failed sign-in attempts for this account. Please wait a few minutes and try again."
+    
+      # --- 6. Passkey-only login flow, owned by this blueprint and served as the brand's
+      # authentication flow. No password stage exists in it or anywhere else in this blueprint.
+      # Chain: identification (10), reputation Deny (25), passkey validate (30), user login (100).
+      # Nothing Authentik ships is patched, so an Authentik upgrade or re-apply of its own
+      # blueprints has nothing to undo.
+      #
+      # The validate stage accepts WebAuthn only, requires user verification, denies an account
+      # without a passkey (`not_configured_action: deny`, never `skip`) and never trusts a
+      # remembered earlier login (`last_auth_threshold: seconds=0`).
+      - model: authentik_stages_authenticator_validate.authenticatorvalidatestage
+        id: ps-login-passkey-validate
+        identifiers:
+          name: ps-login-passkey-validate
+        attrs:
+          device_classes:
+            - webauthn
+          not_configured_action: deny
+          webauthn_user_verification: required
+          last_auth_threshold: seconds=0
+    
+      # `webauthn_stage` enables the passkey (autofill) short-circuit of the identification stage:
+      # a valid assertion sets the pending user without a typed username. It must be an
+      # AuthenticatorValidateStage with `webauthn` in `device_classes`, here the stage bound at
+      # order 30, so both paths verify with user verification required. `user_fields` is stated
+      # explicitly because the serializer rejects an empty list.
+      - model: authentik_stages_identification.identificationstage
+        id: ps-login-identification
+        identifiers:
+          name: ps-login-identification
+        attrs:
+          user_fields:
+            - email
+            - username
+          webauthn_stage: !KeyOf ps-login-passkey-validate
+    
+      - model: authentik_stages_user_login.userloginstage
+        id: ps-login-user-login-stage
+        identifiers:
+          name: ps-login-user-login
+    
+      - model: authentik_flows.flow
+        id: ps-login-flow
+        identifiers:
+          slug: ps-login
+        attrs:
+          name: "PS Service Passkey Login"
+          title: "Sign in to PS Service with your passkey"
+          designation: authentication
+          authentication: none
+    
+      - model: authentik_flows.flowstagebinding
+        identifiers:
+          target: !KeyOf ps-login-flow
+          stage: !KeyOf ps-login-identification
+          order: 10
+    
+      - model: authentik_flows.flowstagebinding
+        id: ps-login-reputation-deny-binding
+        identifiers:
+          target: !KeyOf ps-login-flow
+          stage: !KeyOf ps-login-reputation-deny-stage
+          order: 25
+        attrs:
+          # Evaluated when the stage is about to be presented, not once when the plan is built,
+          # so a score changed by this very attempt applies on the next request.
+          evaluate_on_plan: false
+          re_evaluate_policies: true
+    
+      - model: authentik_policies.policybinding
+        identifiers:
+          target: !KeyOf ps-login-reputation-deny-binding
+          order: 0
+        attrs:
+          policy:
+            !Find [
+              authentik_policies_reputation.reputationpolicy,
+              [name, ps-login-reputation-policy],
+            ]
+          negate: false
+    
+      - model: authentik_flows.flowstagebinding
+        id: ps-login-validate-binding
+        identifiers:
+          target: !KeyOf ps-login-flow
+          stage: !KeyOf ps-login-passkey-validate
+          order: 30
+        attrs:
+          evaluate_on_plan: false
+          re_evaluate_policies: true
+    
+      # After a passkey autofill sign-in the identification stage has already verified an
+      # assertion, so the validate stage must not ask for a second one. The stage itself never
+      # reads `auth_method`, so the skip is a policy on its binding. On re-evaluation authentik
+      # merges the flow plan's context into the policy context, and the policy passes unless that
+      # context records a passkey identification. `failure_result: true` keeps the stage
+      # included when the policy cannot be evaluated. The marker is set only after a verified
+      # assertion, and that assertion was verified by this same validate stage (user verification
+      # required), so skipping cannot be used to bypass the passkey check.
+      - model: authentik_policies_expression.expressionpolicy
+        id: ps-login-skip-validate-after-passkey
+        identifiers:
+          name: ps-login-skip-validate-after-passkey
+        attrs:
+          expression: |
+            return context.get("auth_method") != "auth_webauthn_pwl"
+    
+      - model: authentik_policies.policybinding
+        identifiers:
+          target: !KeyOf ps-login-validate-binding
+          order: 0
+        attrs:
+          policy: !KeyOf ps-login-skip-validate-after-passkey
+          negate: false
+          failure_result: true
+    
+      - model: authentik_flows.flowstagebinding
+        identifiers:
+          target: !KeyOf ps-login-flow
+          stage: !KeyOf ps-login-user-login-stage
+          order: 100
+    
+      # --- 7. Brand patch (the one `authentik-default` brand created by `Default - Brand`, applied
+      # first by entry 0): the recovery link flow, the login flow served to browsers, and the flow
+      # the device-code verification page uses (without `flow_device_code` PS-Cli's verification
+      # URI answers 404). Placed after the flows because `!KeyOf` resolves only earlier ids.
+      - model: authentik_brands.brand
+        identifiers:
+          domain: authentik-default
+        attrs:
+          flow_recovery: !KeyOf ps-recovery-flow
+          flow_authentication: !KeyOf ps-login-flow
+          flow_device_code: !KeyOf ps-login-flow
+          # Authentik renders a "Not you?" link on the passkey prompt and a "Go back" button on a
+          # deny page, both pointing at its flow cancel path. That path is not routed through the
+          # ingress (its view signs the user out and lands on the Authentik user interface, which
+          # PS Service does not expose), so these rules hide every link to it, and the empty slot
+          # or fieldset around it. The lockout page keeps its message; only the link is hidden.
+          # Authentik adopts this CSS into each page component's shadow root, so the plain
+          # selectors match there. This blueprint owns the brand's custom CSS: an operator edit is
+          # overwritten on the next apply. Authentik suppresses the CSS only in the safe mode of its
+          # recovery token view, which the ingress does not serve.
+          branding_custom_css: |
+            a[href*="/flows/-/cancel/"] { display: none !important; }
+            div[slot="link"]:has(> a[href*="/flows/-/cancel/"]) { display: none !important; }
+            fieldset:has(> a[href*="/flows/-/cancel/"]) { display: none !important; }
+    
+
+---
+# Source: policy-system/templates/authentik-settings-configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: policy-system-authentik-settings
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: authentik-settings
+data:
+  # Connection settings of this chart's own Authentik Postgres
+  # (authentik-postgres-service.yaml), derived from the release name and
+  # authentik.postgres.*. Settings, not credentials: the password stays in the
+  # credentials Secret.
+  AUTHENTIK_POSTGRESQL__HOST: "ps-policy-system-authentik-postgres"
+  AUTHENTIK_POSTGRESQL__PORT: "5432"
+  AUTHENTIK_POSTGRESQL__USER: "authentik"
+  AUTHENTIK_POSTGRESQL__NAME: "authentik"
+
+---
+# Source: policy-system/templates/falkordb-move-redis-data-configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ps-policy-system-falkordb-move-redis-data
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: falkordb
+data:
+  # Run by the FalkorDB container before the image's entrypoint (issue #454).
+  falkordb-move-redis-data.sh: |-
+    #!/bin/sh
+    # Moves save files that Redis 7.4 or later wrote out of the way of Valkey (issue #454).
+    #
+    # The FalkorDB image from 6.2 on runs Valkey, which refuses to load such files, so the server
+    # would never start on a volume that a Redis-based image wrote (v4.22.1 up to 6.0.3). Runs in the
+    # FalkorDB container before the image's own entrypoint, on every start, so a file that the old
+    # server saves while it shuts down is also caught when the container restarts.
+    #
+    # The check is the one the image's run.sh makes before it starts Valkey: a regular file at the top
+    # of the data directory, or a `*.base.rdb` one level down (the base of an append-only file), whose
+    # header is `REDIS0` and a version of 12 or higher. When it finds one, every top-level entry of the
+    # data directory moves into `redis-data-<UTC time>.rdb/` on the same volume. Valkey then starts
+    # empty, and PS Service rebuilds the graphs from the mutation log in PS Postgres.
+    #
+    # Nothing is ever deleted. The `.rdb` suffix of the directory keeps run.sh handing the data
+    # directory to its unprivileged user, which it does only when every entry matches `*.rdb`,
+    # `nodes*.conf` or `appendonlydir`. Valkey's check does not look inside the directory.
+    set -eu
+    
+    DATA="${FALKORDB_DATA_PATH:-/var/lib/falkordb/data}"
+    
+    log() {
+      printf 'falkordb-move-redis-data: %s\n' "$1"
+    }
+    
+    # Prints each argument that is a save file of Redis 7.4 or later. `1NNN - 1000` keeps a leading
+    # zero from being read as octal.
+    # shellcheck disable=SC2016
+    CHECK='
+    for f; do
+        m=$(head -c 9 "$f" 2>/dev/null) || continue
+        case "$m" in
+            REDIS0[0-9][0-9][0-9])
+                v=$(( 1${m#REDIS0} - 1000 ))
+                [ "$v" -ge 12 ] && printf "%s (Redis RDB version %s)\n" "$f" "$v"
+                ;;
+        esac
+    done
+    exit 0'
+    
+    # Only a Valkey image needs the move. `FALKORDB_SERVER` is the variable the image sets and run.sh
+    # reads, with the same default: an image that does not set it (v4.22.1 to 6.0.3) runs Redis, which
+    # loads these files, so a release pinned to such a tag keeps its data in place.
+    if [ "${FALKORDB_SERVER:-redis}" != "valkey" ]; then
+      log "nothing to move: this image runs ${FALKORDB_SERVER:-redis}, which loads these files"
+      exit 0
+    fi
+    
+    if [ ! -d "$DATA" ]; then
+      log "nothing to move: ${DATA} does not exist"
+      exit 0
+    fi
+    
+    found=$(
+      find -L "$DATA" -mindepth 1 -maxdepth 1 -type f -exec sh -c "$CHECK" sh {} + 2>/dev/null
+      find -L "$DATA" -mindepth 2 -maxdepth 2 -type f -name '*.base.rdb' \
+        ! -path "${DATA}/redis-data-*.rdb/*" -exec sh -c "$CHECK" sh {} + 2>/dev/null
+    )
+    
+    if [ -z "$found" ]; then
+      log "nothing to move"
+      exit 0
+    fi
+    
+    backup="${DATA}/redis-data-$(date -u +%Y%m%dT%H%M%SZ).rdb"
+    while [ -e "$backup" ]; do
+      sleep 1
+      backup="${DATA}/redis-data-$(date -u +%Y%m%dT%H%M%SZ).rdb"
+    done
+    
+    log "Valkey cannot load these files, which Redis wrote:"
+    printf '%s\n' "$found" | sed 's/^/  /'
+    mkdir "$backup"
+    find "$DATA" -mindepth 1 -maxdepth 1 ! -path "$backup" ! -name 'redis-data-*.rdb' \
+      -exec mv {} "$backup"/ \;
+    log "moved every entry of ${DATA} to ${backup}"
+    log "FalkorDB starts empty; PS Service rebuilds the graphs from the mutation log"
+    
+
+---
+# Source: policy-system/templates/postgres-major-upgrade-configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ps-policy-system-postgres-major-upgrade
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+data:
+  # Run by the init containers of both Postgres Deployments, see
+  # policy-system.postgresMajorUpgradeInitContainers in _helpers.tpl.
+  postgres-major-upgrade.sh: |-
+    #!/bin/sh
+    # Upgrades a Postgres data directory to the major version of the server image (issue #453).
+    # Runs as two init containers of both Postgres Deployments, before the server starts:
+    #
+    #   dump     in the OLD image: dumps the old data directory to a work directory on the same volume
+    #   restore  in the NEW image: restores the dump into a new data directory, compares it with the
+    #            old one, and only then swaps the two
+    #
+    # Both phases do nothing when the volume is empty or already has the new version. Until the swap,
+    # which is two renames, PGDATA is the old directory with its data, so a failure at any earlier
+    # point leaves a volume that the old image still opens. After the swap the old directory stays as
+    # `<PGDATA>-<old version>-<UTC time>`; nothing here ever deletes it.
+    #
+    # No password is needed or passed in. Server and client errors are filtered before they are
+    # printed, because their detail lines can contain statements and row values.
+    set -eu
+    
+    : "${PGDATA:?PGDATA is required}"
+    : "${POSTGRES_USER:?POSTGRES_USER is required}"
+    : "${PG_MAJOR:?PG_MAJOR is set by the postgres image}"
+    
+    VOLUME="$(dirname "$PGDATA")"
+    WORK="${VOLUME}/postgres-major-upgrade"
+    NEW_DATA="${WORK}/data"
+    # Longer than the default termination grace period (30 s) of a pod that is still shutting down.
+    OLD_SERVER_STOP_SECONDS=60
+    SERVER_START_SECONDS=3600
+    phase="${1:-}"
+    running_data=""
+    socket_dir=""
+    
+    log() {
+      printf 'postgres-major-upgrade: %s: %s\n' "$phase" "$1"
+    }
+    
+    fail() {
+      log "FAILED: $1" >&2
+      exit 1
+    }
+    
+    as_postgres() {
+      if [ "$(id -u)" != 0 ]; then
+        "$@"
+      elif command -v gosu >/dev/null 2>&1; then
+        gosu postgres "$@"
+      else
+        su-exec postgres "$@"
+      fi
+    }
+    
+    own_by_postgres() {
+      [ "$(id -u)" != 0 ] || chown postgres "$@"
+    }
+    
+    # Prints only the message lines of the logs, never DETAIL, CONTEXT, STATEMENT or "Command was".
+    print_errors() {
+      for file in "${WORK}/client.log" "${WORK}/server.log"; do
+        [ -f "$file" ] || continue
+        grep -aE '(error|ERROR|FATAL|PANIC):' "$file" | tail -n 5 >&2 || true
+      done
+    }
+    
+    cleanup() {
+      status=$?
+      trap - EXIT
+      if [ -n "$running_data" ]; then
+        as_postgres pg_ctl -D "$running_data" -m fast -w stop >/dev/null 2>&1 || true
+      fi
+      [ -z "$socket_dir" ] || rm -rf "$socket_dir"
+      if [ "$status" != 0 ]; then
+        print_errors
+        log "stopped with exit code ${status}" >&2
+      fi
+      exit "$status"
+    }
+    trap cleanup EXIT
+    trap 'exit 143' TERM INT
+    
+    # quiet <command...>: runs a client as postgres with its errors in a file instead of the pod log.
+    quiet() {
+      as_postgres "$@" 2>>"${WORK}/client.log"
+    }
+    
+    data_version() {
+      [ -s "${PGDATA}/PG_VERSION" ] || return 0
+      cat "${PGDATA}/PG_VERSION"
+    }
+    
+    # start_server <data directory> <extra options>: reachable only over a private unix socket, with
+    # its own pg_hba file, so the result does not depend on the one in the data directory.
+    start_server() {
+      socket_dir="$(mktemp -d)"
+      printf 'local all all trust\n' >"${WORK}/pg_hba.conf"
+      own_by_postgres "$socket_dir" "${WORK}/pg_hba.conf"
+      running_data="$1"
+      as_postgres pg_ctl -D "$1" -w -t "$SERVER_START_SECONDS" -l "${WORK}/server.log" \
+        -o "-c listen_addresses='' -c unix_socket_directories=${socket_dir}" \
+        -o "-c hba_file=${WORK}/pg_hba.conf -c log_min_error_statement=panic -c autovacuum=off $2" \
+        start >/dev/null || fail "the Postgres ${PG_MAJOR} server did not start"
+      export PGHOST="$socket_dir" PGUSER="$POSTGRES_USER"
+    }
+    
+    stop_server() {
+      as_postgres pg_ctl -D "$running_data" -m fast -w -t "$SERVER_START_SECONDS" stop >/dev/null
+      running_data=""
+      rm -rf "$socket_dir"
+      socket_dir=""
+    }
+    
+    # fingerprint <database list>: roles, databases, the row count of every table and the result of
+    # the audit chain check. The chain result is compared, not required to be intact, so that a chain
+    # that was already broken does not block the upgrade.
+    fingerprint() {
+      quiet psql -XqAt -v ON_ERROR_STOP=1 -d postgres <<'SQL'
+    SELECT 'role', rolname, rolsuper, rolinherit, rolcreaterole, rolcreatedb, rolcanlogin
+      FROM pg_roles WHERE rolname !~ '^pg_' ORDER BY rolname COLLATE "C";
+    SELECT 'member', r.rolname, m.rolname
+      FROM pg_auth_members a JOIN pg_roles r ON r.oid = a.roleid JOIN pg_roles m ON m.oid = a.member
+      WHERE m.rolname !~ '^pg_' ORDER BY r.rolname COLLATE "C", m.rolname COLLATE "C";
+    SELECT 'database', datname, pg_get_userbyid(datdba), pg_encoding_to_char(encoding)
+      FROM pg_database WHERE NOT datistemplate ORDER BY datname COLLATE "C";
+    SQL
+      while IFS= read -r database; do
+        printf 'tables of %s\n' "$database"
+        quiet psql -XqAt -v ON_ERROR_STOP=1 -d "$database" <<'SQL'
+    BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+    SELECT format('SELECT %L, %L, count(*) FROM ONLY %I.%I',
+                  n.nspname || '.' || c.relname, pg_get_userbyid(c.relowner), n.nspname, c.relname)
+      FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE c.relkind = 'r' AND n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'
+      ORDER BY n.nspname COLLATE "C", c.relname COLLATE "C"
+    \gexec
+    SELECT 'SELECT ''audit chain'', v::text FROM audit_log.verify_chain() v'
+      WHERE to_regprocedure('audit_log.verify_chain()') IS NOT NULL
+    \gexec
+    COMMIT;
+    SQL
+      done <"$1"
+    }
+    
+    # A second server on the same directory would corrupt it. The Deployment stops the old pod first,
+    # but that pod can still be shutting down, so wait for its lock file. One that stays was left by a
+    # crash: inside a container the server ignores it for the same reason (its own PID is the same).
+    wait_for_old_server() {
+      waited=0
+      while [ -e "${PGDATA}/postmaster.pid" ]; do
+        if [ "$waited" -ge "$OLD_SERVER_STOP_SECONDS" ]; then
+          log "removing the lock file that an earlier crash left"
+          rm -f "${PGDATA}/postmaster.pid"
+          return 0
+        fi
+        [ "$waited" != 0 ] || log "waiting for the old server to stop"
+        sleep 2
+        waited=$((waited + 2))
+      done
+    }
+    
+    # The dump and the new directory need room beside the old one.
+    check_free_space() {
+      # shellcheck disable=SC2046 # the output is split into fields on purpose
+      set -- $(du -sk "$PGDATA")
+      needed_mb=$(($1 * 2 / 1024 + 256))
+      # shellcheck disable=SC2046 # the output is split into fields on purpose
+      set -- $(df -Pk "$VOLUME" | tail -n 1)
+      free_mb=$(($4 / 1024))
+      [ "$free_mb" -ge "$needed_mb" ] ||
+        fail "the volume has ${free_mb} MB free and the upgrade needs ${needed_mb} MB. The data is unchanged."
+    }
+    
+    run_dump() {
+      version="$(data_version)"
+      if [ "$version" != "$PG_MAJOR" ]; then
+        log "no Postgres ${PG_MAJOR} data, nothing to dump"
+        return 0
+      fi
+      log "found Postgres ${version} data"
+      wait_for_old_server
+      rm -rf "$WORK"
+      check_free_space
+      mkdir -m 700 "$WORK"
+      own_by_postgres "$WORK"
+    
+      start_server "$PGDATA" "-c default_transaction_read_only=on"
+      quiet psql -XqAt -v ON_ERROR_STOP=1 -d postgres >"${WORK}/databases" -c \
+        'SELECT datname FROM pg_database WHERE NOT datistemplate AND datallowconn ORDER BY datname COLLATE "C"'
+      fingerprint "${WORK}/databases" >"${WORK}/fingerprint.old"
+      quiet pg_dumpall --globals-only >"${WORK}/globals.sql"
+      index=0
+      while IFS= read -r database; do
+        index=$((index + 1))
+        log "dumping database ${database}"
+        quiet pg_dump -Fc --create -d "$database" >"${WORK}/${index}.dump" </dev/null
+      done <"${WORK}/databases"
+      stop_server
+      sync
+      touch "${WORK}/dump.complete"
+      log "dump complete"
+    }
+    
+    # finish_swap: also completes a swap that was interrupted between its two renames.
+    finish_swap() {
+      mv "$NEW_DATA" "$PGDATA"
+      sync
+      rm -rf "$WORK"
+    }
+    
+    restore_databases() {
+      # The bootstrap role exists already. Its attributes and password follow in an ALTER ROLE.
+      grep -vxF -e "CREATE ROLE ${POSTGRES_USER};" -e "CREATE ROLE \"${POSTGRES_USER}\";" \
+        "${WORK}/globals.sql" |
+        quiet psql -Xq -v ON_ERROR_STOP=1 -v VERBOSITY=terse -d postgres >/dev/null
+      index=0
+      while IFS= read -r database; do
+        index=$((index + 1))
+        log "restoring database ${database}"
+        if [ "$database" = postgres ]; then
+          quiet pg_restore --exit-on-error -d postgres <"${WORK}/${index}.dump"
+        else
+          quiet pg_restore --exit-on-error --create -d postgres <"${WORK}/${index}.dump"
+        fi
+      done <"${WORK}/databases"
+    }
+    
+    keep_access_rules() {
+      for file in pg_hba.conf pg_ident.conf; do
+        [ ! -f "${PGDATA}/${file}" ] || cp -p "${PGDATA}/${file}" "${NEW_DATA}/${file}"
+      done
+      if grep -qvE '^[[:space:]]*(#|$)' "${PGDATA}/postgresql.auto.conf" 2>/dev/null; then
+        log "NOTE: settings made with ALTER SYSTEM are not carried over; they are in postgresql.auto.conf of the old directory"
+      fi
+    }
+    
+    run_restore() {
+      version="$(data_version)"
+      if [ -z "$version" ]; then
+        if [ -e "${WORK}/restore.complete" ] && [ ! -e "$PGDATA" ]; then
+          finish_swap
+          log "finished an interrupted upgrade"
+        else
+          log "no data, nothing to upgrade"
+        fi
+        return 0
+      fi
+      if [ "$version" = "$PG_MAJOR" ]; then
+        rm -rf "$WORK"
+        log "the data is already Postgres ${version}, nothing to upgrade"
+        return 0
+      fi
+      [ -e "${WORK}/dump.complete" ] ||
+        fail "the data is Postgres ${version}, and the majorUpgrade image cannot upgrade that version to ${PG_MAJOR}"
+    
+      # A leftover of an earlier attempt that failed in this phase.
+      rm -rf "$NEW_DATA" "${WORK}/restore.complete"
+      mkdir -m 700 "$NEW_DATA"
+      own_by_postgres "$NEW_DATA"
+      log "upgrading Postgres ${version} data to ${PG_MAJOR}"
+      quiet initdb -D "$NEW_DATA" -U "$POSTGRES_USER" --auth-local=trust --auth-host=scram-sha-256 \
+        >/dev/null
+      start_server "$NEW_DATA" "-c synchronous_commit=off -c max_wal_size=256MB"
+      restore_databases
+      fingerprint "${WORK}/databases" >"${WORK}/fingerprint.new"
+      cmp -s "${WORK}/fingerprint.old" "${WORK}/fingerprint.new" ||
+        fail "roles, databases, row counts or the audit chain differ from the old data; see fingerprint.old and fingerprint.new in ${WORK}"
+      log "the new data matches the old data"
+      quiet vacuumdb --all --analyze-only --quiet
+      stop_server
+      keep_access_rules
+      sync
+      touch "${WORK}/restore.complete"
+    
+      kept="${PGDATA}-${version}-$(date -u +%Y%m%dT%H%M%SZ)"
+      mv "$PGDATA" "$kept"
+      finish_swap
+      log "upgrade complete, the old data is kept in ${kept}"
+    }
+    
+    case "$phase" in
+      dump) run_dump ;;
+      restore) run_restore ;;
+      *) fail "usage: postgres-major-upgrade.sh dump|restore" ;;
+    esac
+    
+
+---
+# Source: policy-system/templates/ps-postgres-init-configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ps-policy-system-ps-postgres-init
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: ps-postgres
+data:
+  # Mounted at /docker-entrypoint-initdb.d; the postgres image runs it once, on
+  # first start against an empty PGDATA. The same file is executed by the
+  # postgres_live isolation tests (ps-service/tests/persistence).
+  10-ps-init.sh: |-
+    #!/bin/sh
+    # PS Postgres first-start provisioning (issue #130). Executed by the postgres image
+    # from /docker-entrypoint-initdb.d on an EMPTY data directory only (it does NOT re-run
+    # against an existing PGDATA; re-running by hand fails loudly on CREATE ROLE).
+    #
+    # Creates two databases on one server, each with its own least-privilege role:
+    #   state   (default ps_state)   - audit, authz, runtime config
+    #   signing (default ps_signing) - Passkey Signing
+    # plus a third, NOLOGIN role (default ps_state_graph_owner) that will own the insert-only
+    # graph mutation log tables of the state database (issue #205). It is granted to nobody:
+    # the state role is deliberately NOT a member, so it can never SET ROLE to it. The tables
+    # themselves are created later by the admin-credential provisioning step
+    # (`python -m ps_service.graph_gateway.provision`), which also creates this role on an
+    # existing cluster, because this script never runs against a non-empty PGDATA.
+    # The two databases are isolated from each other: CONNECT is revoked from PUBLIC on
+    # both databases and granted only to the database's own role; CREATE on schema public
+    # is revoked from PUBLIC in each database.
+    #
+    # Names and passwords come from the environment; they reach SQL only as psql
+    # variables (:"ident" / :'literal'), never shell-interpolated. Passwords are never
+    # echoed and tracing is never enabled.
+    set -e
+    
+    : "${POSTGRES_USER:=postgres}"
+    : "${PS_STATE_DATABASE:=ps_state}"
+    : "${PS_STATE_USER:=ps_state}"
+    : "${PS_SIGNING_DATABASE:=ps_signing}"
+    : "${PS_SIGNING_USER:=ps_signing}"
+    : "${PS_STATE_GRAPH_OWNER_ROLE:=ps_state_graph_owner}"
+    : "${PS_STATE_POSTGRES_PASSWORD:?PS_STATE_POSTGRES_PASSWORD is required}"
+    : "${PS_PASSKEYSIGNING_POSTGRES_PASSWORD:?PS_PASSKEYSIGNING_POSTGRES_PASSWORD is required}"
+    
+    psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres \
+      -v state_db="$PS_STATE_DATABASE" -v state_user="$PS_STATE_USER" \
+      -v state_pw="$PS_STATE_POSTGRES_PASSWORD" -v owner_role="$PS_STATE_GRAPH_OWNER_ROLE" \
+      -v signing_db="$PS_SIGNING_DATABASE" -v signing_user="$PS_SIGNING_USER" \
+      -v signing_pw="$PS_PASSKEYSIGNING_POSTGRES_PASSWORD" <<'PSQL'
+    CREATE ROLE :"state_user" LOGIN PASSWORD :'state_pw';
+    CREATE ROLE :"signing_user" LOGIN PASSWORD :'signing_pw';
+    CREATE ROLE :"owner_role" NOLOGIN NOINHERIT;
+    
+    CREATE DATABASE :"state_db" OWNER :"state_user";
+    REVOKE CONNECT ON DATABASE :"state_db" FROM PUBLIC;
+    GRANT CONNECT ON DATABASE :"state_db" TO :"state_user";
+    
+    CREATE DATABASE :"signing_db" OWNER :"signing_user";
+    REVOKE CONNECT ON DATABASE :"signing_db" FROM PUBLIC;
+    GRANT CONNECT ON DATABASE :"signing_db" TO :"signing_user";
+    
+    \connect :"state_db"
+    REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+    
+    \connect :"signing_db"
+    REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+    PSQL
+    
+    echo "ps-postgres-init: created roles (including NOLOGIN $PS_STATE_GRAPH_OWNER_ROLE) and databases $PS_STATE_DATABASE and $PS_SIGNING_DATABASE with isolated CONNECT grants"
+    
+
+---
+# Source: policy-system/templates/authentik-postgres-storageclass.yaml
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: ps-policy-system-authentik-postgres-durable
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: authentik-postgres
+provisioner: disk.csi.azure.com
+parameters:
+  skuName: Premium_LRS
+reclaimPolicy: Retain
+volumeBindingMode: WaitForFirstConsumer
+
+---
+# Source: policy-system/templates/falkordb-storageclass.yaml
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: ps-policy-system-falkordb-durable
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: falkordb
+provisioner: disk.csi.azure.com
+parameters:
+  skuName: Premium_LRS
+reclaimPolicy: Retain
+volumeBindingMode: WaitForFirstConsumer
+
+---
+# Source: policy-system/templates/ps-postgres-storageclass.yaml
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: ps-policy-system-ps-postgres-durable
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: ps-postgres
+provisioner: disk.csi.azure.com
+parameters:
+  skuName: Premium_LRS
+reclaimPolicy: Retain
+volumeBindingMode: WaitForFirstConsumer
+
+---
+# Source: policy-system/templates/authentik-postgres-pvc.yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ps-policy-system-authentik-postgres-data
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: authentik-postgres
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: "ps-policy-system-authentik-postgres-durable"
+  resources:
+    requests:
+      storage: 10Gi
+
+---
+# Source: policy-system/templates/falkordb-pvc.yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ps-policy-system-falkordb-data
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: falkordb
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: "ps-policy-system-falkordb-durable"
+  resources:
+    requests:
+      storage: 1Gi
+
+---
+# Source: policy-system/templates/ps-postgres-pvc.yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ps-policy-system-ps-postgres-data
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: ps-postgres
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: "ps-policy-system-ps-postgres-durable"
+  resources:
+    requests:
+      storage: 10Gi
+
+---
+# Source: policy-system/charts/authentik/charts/serviceAccount/templates/clusterrole.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: "authentik-default"
+  labels:
+    helm.sh/chart: "serviceAccount-2.1.0"
+    app.kubernetes.io/name: "serviceAccount"
+    app.kubernetes.io/instance: "ps"
+    app.kubernetes.io/managed-by: "Helm"
+    app.kubernetes.io/part-of: "authentik"
+    app.kubernetes.io/version: "2.1.0"
+rules:
+  - apiGroups:
+      - apiextensions.k8s.io
+    resources:
+      - customresourcedefinitions
+    verbs:
+      - list
+
+---
+# Source: policy-system/charts/authentik/charts/serviceAccount/templates/clusterrolebinding.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: "authentik-default"
+  labels:
+    helm.sh/chart: "serviceAccount-2.1.0"
+    app.kubernetes.io/name: "serviceAccount"
+    app.kubernetes.io/instance: "ps"
+    app.kubernetes.io/managed-by: "Helm"
+    app.kubernetes.io/part-of: "authentik"
+    app.kubernetes.io/version: "2.1.0"
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: "authentik-default"
+subjects:
+  - kind: ServiceAccount
+    name: authentik
+    namespace: "default"
+
+---
+# Source: policy-system/charts/authentik/charts/serviceAccount/templates/role.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: authentik
+  namespace: "default"
+  labels:
+    helm.sh/chart: "serviceAccount-2.1.0"
+    app.kubernetes.io/name: "serviceAccount"
+    app.kubernetes.io/instance: "ps"
+    app.kubernetes.io/managed-by: "Helm"
+    app.kubernetes.io/part-of: "authentik"
+    app.kubernetes.io/version: "2.1.0"
+rules:
+  - apiGroups:
+      - ""
+    resources:
+      - secrets
+      - services
+      - configmaps
+    verbs:
+      - get
+      - create
+      - delete
+      - list
+      - patch
+  - apiGroups:
+      - extensions
+      - apps
+    resources:
+      - deployments
+    verbs:
+      - get
+      - create
+      - delete
+      - list
+      - patch
+  - apiGroups:
+      - extensions
+      - networking.k8s.io
+    resources:
+      - ingresses
+    verbs:
+      - get
+      - create
+      - delete
+      - list
+      - patch
+  - apiGroups:
+      - traefik.containo.us
+      - traefik.io
+    resources:
+      - middlewares
+    verbs:
+      - get
+      - create
+      - delete
+      - list
+      - patch
+  - apiGroups:
+      - gateway.networking.k8s.io
+    resources:
+      - httproutes
+    verbs:
+      - get
+      - create
+      - delete
+      - list
+      - patch
+  - apiGroups:
+      - monitoring.coreos.com
+    resources:
+      - servicemonitors
+    verbs:
+      - get
+      - create
+      - delete
+      - list
+      - patch
+  - apiGroups:
+      - apiextensions.k8s.io
+    resources:
+      - customresourcedefinitions
+    verbs:
+      - list
+
+---
+# Source: policy-system/charts/authentik/charts/serviceAccount/templates/rolebinding.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: authentik
+  namespace: "default"
+  labels:
+    helm.sh/chart: "serviceAccount-2.1.0"
+    app.kubernetes.io/name: "serviceAccount"
+    app.kubernetes.io/instance: "ps"
+    app.kubernetes.io/managed-by: "Helm"
+    app.kubernetes.io/part-of: "authentik"
+    app.kubernetes.io/version: "2.1.0"
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: authentik
+subjects:
+  - kind: ServiceAccount
+    name: authentik
+    namespace: "default"
+
+---
+# Source: policy-system/charts/authentik/templates/server/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: ps-authentik-server
+  namespace: "default"
+  labels:
+    helm.sh/chart: "authentik-2026.8.5"
+    app.kubernetes.io/name: "authentik"
+    app.kubernetes.io/instance: "ps"
+    app.kubernetes.io/component: "server"
+    app.kubernetes.io/managed-by: "Helm"
+    app.kubernetes.io/part-of: "authentik"
+    app.kubernetes.io/version: "2026.8.5"
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      protocol: TCP
+      port: 80
+      targetPort: 9000
+    - name: https
+      protocol: TCP
+      port: 443
+      targetPort: 9443
+  selector:
+    app.kubernetes.io/name: "authentik"
+    app.kubernetes.io/instance: "ps"
+    app.kubernetes.io/component: "server"
+
+---
+# Source: policy-system/templates/authentik-postgres-service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: ps-policy-system-authentik-postgres
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: authentik-postgres
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/component: authentik-postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+
+---
+# Source: policy-system/templates/falkordb-service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: ps-policy-system-falkordb
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: falkordb
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/component: falkordb
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: 6379
+
+---
+# Source: policy-system/templates/ps-postgres-service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: ps-policy-system-ps-postgres
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: ps-postgres
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/component: ps-postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+
+---
+# Source: policy-system/templates/ps-service-service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: ps-policy-system-ps-service
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: ps-service
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/component: ps-service
+  ports:
+    # "http" — first-class port serving both the REST API and, once built,
+    # the Streamable HTTP MCP endpoint under the same host:port (PLAN.md §3.3).
+    - name: http
+      port: 8000
+      targetPort: http
+
+---
+# Source: policy-system/charts/authentik/templates/server/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ps-authentik-server
+  namespace: "default"
+  labels:
+    helm.sh/chart: "authentik-2026.8.5"
+    app.kubernetes.io/name: "authentik"
+    app.kubernetes.io/instance: "ps"
+    app.kubernetes.io/component: "server"
+    app.kubernetes.io/managed-by: "Helm"
+    app.kubernetes.io/part-of: "authentik"
+    app.kubernetes.io/version: "2026.8.5"
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: "authentik"
+      app.kubernetes.io/instance: "ps"
+      app.kubernetes.io/component: "server"
+  template:
+    metadata:
+      labels:
+        helm.sh/chart: "authentik-2026.8.5"
+        app.kubernetes.io/name: "authentik"
+        app.kubernetes.io/instance: "ps"
+        app.kubernetes.io/component: "server"
+        app.kubernetes.io/managed-by: "Helm"
+        app.kubernetes.io/part-of: "authentik"
+        app.kubernetes.io/version: "2026.8.5"
+      annotations:
+        checksum/secret: 01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: server
+          image: ghcr.io/goauthentik/server:2026.8.5
+          imagePullPolicy: IfNotPresent
+          args:
+            - server
+          env:
+            - name: AUTHENTIK_WEB__PATH
+              value: /auth/
+            - name: AUTHENTIK_BOOTSTRAP_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  key: PS_AUTHENTIK_API_TOKEN
+                  name: policy-system-authentik-api-token
+          envFrom:
+            - secretRef:
+                name: policy-system-authentik-credentials
+            - configMapRef:
+                name: policy-system-authentik-settings
+          ports:
+            - name: http
+              containerPort: 9000
+              protocol: TCP
+            - name: https
+              containerPort: 9443
+              protocol: TCP
+            - name: metrics
+              containerPort: 9300
+              protocol: TCP
+          livenessProbe:
+            
+            failureThreshold: 3
+            httpGet:
+              path: '/-/health/live/'
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            successThreshold: 1
+            timeoutSeconds: 3
+          readinessProbe:
+            
+            failureThreshold: 3
+            httpGet:
+              path: '/-/health/ready/'
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            successThreshold: 1
+            timeoutSeconds: 3
+          startupProbe:
+            
+            failureThreshold: 60
+            httpGet:
+              path: '/-/health/live/'
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            successThreshold: 1
+            timeoutSeconds: 3
+          resources:
+            limits:
+              memory: 1Gi
+            requests:
+              cpu: 100m
+              memory: 768Mi
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: "authentik"
+                    app.kubernetes.io/instance: "ps"
+                    app.kubernetes.io/component: "server"
+                topologyKey: kubernetes.io/hostname
+      enableServiceLinks: true
+
+---
+# Source: policy-system/charts/authentik/templates/worker/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ps-authentik-worker
+  namespace: "default"
+  labels:
+    helm.sh/chart: "authentik-2026.8.5"
+    app.kubernetes.io/name: "authentik"
+    app.kubernetes.io/instance: "ps"
+    app.kubernetes.io/component: "worker"
+    app.kubernetes.io/managed-by: "Helm"
+    app.kubernetes.io/part-of: "authentik"
+    app.kubernetes.io/version: "2026.8.5"
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: "authentik"
+      app.kubernetes.io/instance: "ps"
+      app.kubernetes.io/component: "worker"
+  template:
+    metadata:
+      labels:
+        helm.sh/chart: "authentik-2026.8.5"
+        app.kubernetes.io/name: "authentik"
+        app.kubernetes.io/instance: "ps"
+        app.kubernetes.io/component: "worker"
+        app.kubernetes.io/managed-by: "Helm"
+        app.kubernetes.io/part-of: "authentik"
+        app.kubernetes.io/version: "2026.8.5"
+      annotations:
+        checksum/secret: 01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b
+    spec:
+      serviceAccountName: "authentik"
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: worker
+          image: ghcr.io/goauthentik/server:2026.8.5
+          imagePullPolicy: IfNotPresent
+          args:
+            - worker
+          env:
+            - name: AUTHENTIK_WEB__PATH
+              value: /auth/
+            - name: AUTHENTIK_BOOTSTRAP_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  key: PS_AUTHENTIK_API_TOKEN
+                  name: policy-system-authentik-api-token
+          envFrom:
+            - secretRef:
+                name: policy-system-authentik-credentials
+            - configMapRef:
+                name: policy-system-authentik-settings
+          volumeMounts:
+            - name: blueprints-cm-policy-system-authentik-blueprint
+              mountPath: /blueprints/mounted/cm-policy-system-authentik-blueprint
+          ports:
+            - name: http
+              containerPort: 9000
+              protocol: TCP
+            - name: metrics
+              containerPort: 9300
+              protocol: TCP
+          livenessProbe:
+            
+            exec:
+              command:
+              - ak
+              - healthcheck
+            failureThreshold: 3
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            successThreshold: 1
+            timeoutSeconds: 3
+          readinessProbe:
+            
+            exec:
+              command:
+              - ak
+              - healthcheck
+            failureThreshold: 3
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            successThreshold: 1
+            timeoutSeconds: 3
+          startupProbe:
+            
+            exec:
+              command:
+              - ak
+              - healthcheck
+            failureThreshold: 60
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            successThreshold: 1
+            timeoutSeconds: 3
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 512Mi
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: "authentik"
+                    app.kubernetes.io/instance: "ps"
+                    app.kubernetes.io/component: "worker"
+                topologyKey: kubernetes.io/hostname
+      volumes:
+        - name: blueprints-cm-policy-system-authentik-blueprint
+          configMap:
+            name: policy-system-authentik-blueprint
+      enableServiceLinks: true
+
+---
+# Source: policy-system/templates/authentik-postgres-deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ps-policy-system-authentik-postgres
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: authentik-postgres
+spec:
+  replicas: 1
+  # Stop the old pod before the new one starts: two servers must never share a data directory, and a
+  # disk that attaches to one node cannot move while the old pod holds it. Not `type: Recreate`,
+  # because changing the type of an existing Deployment can be rejected over its defaulted
+  # `rollingUpdate` fields.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: policy-system
+      app.kubernetes.io/instance: ps
+      app.kubernetes.io/component: authentik-postgres
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: policy-system
+        app.kubernetes.io/instance: ps
+        app.kubernetes.io/component: authentik-postgres
+    spec:
+      initContainers:
+        - name: postgres-upgrade-dump
+          image: "postgres:16-alpine"
+          command: ["sh", "/postgres-major-upgrade/postgres-major-upgrade.sh", "dump"]
+          env:
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+            - name: POSTGRES_USER
+              value: "authentik"
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 50m
+              memory: 256Mi
+          volumeMounts:
+            - name: authentik-postgres-data
+              mountPath: /var/lib/postgresql/data
+            - name: postgres-major-upgrade
+              mountPath: /postgres-major-upgrade
+              readOnly: true
+        - name: postgres-upgrade-restore
+          image: "postgres:19-alpine"
+          command: ["sh", "/postgres-major-upgrade/postgres-major-upgrade.sh", "restore"]
+          env:
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+            - name: POSTGRES_USER
+              value: "authentik"
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 50m
+              memory: 256Mi
+          volumeMounts:
+            - name: authentik-postgres-data
+              mountPath: /var/lib/postgresql/data
+            - name: postgres-major-upgrade
+              mountPath: /postgres-major-upgrade
+              readOnly: true
+      containers:
+        - name: authentik-postgres
+          image: "postgres:19-alpine"
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            # A dedicated PGDATA subdirectory avoids the well-known
+            # "initdb: directory not empty" failure some CSI drivers trigger
+            # by pre-seeding the PVC root (e.g. lost+found).
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+            - name: POSTGRES_DB
+              value: "authentik"
+            - name: POSTGRES_USER
+              value: "authentik"
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  # Generated by this chart (authentik-credentials-secret.yaml) via
+                  # lookup+randAlphaNum, or supplied by an operator via
+                  # `authentik.credentialsExistingSecret`. Deliberately the same Secret the
+                  # upstream `authentik` dependency consumes through
+                  # `authentik.existingSecret.secretName` (policy-system.authentikCredentialsSecretName,
+                  # _helpers.tpl), not a second postgres-only Secret: that existingSecret is
+                  # all-or-nothing, so it already carries AUTHENTIK_POSTGRESQL__PASSWORD for the
+                  # upstream server/worker Deployments, and this container reads the same key.
+                  name: ps-policy-system-authentik-credentials
+                  key: AUTHENTIK_POSTGRESQL__PASSWORD
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 50m
+              memory: 256Mi
+          # Readiness only. TCP (`-h`) is required: initdb runs a temporary server that listens on
+          # the unix socket only, so a socket probe would pass before the final server is up. No
+          # credential is used. There is deliberately neither a startup nor a liveness probe:
+          # either one kills the container when it fails, and a kill during first-start initdb
+          # leaves PGDATA half-initialised (the init scripts never run again), while a kill during
+          # crash recovery restarts the recovery in a loop. A start that hangs shows as an unready
+          # pod instead.
+          readinessProbe:
+            exec:
+              command:
+                - pg_isready
+                - -h
+                - 127.0.0.1
+                - -p
+                - "5432"
+                - -d
+                - "authentik"
+                - -U
+                - "authentik"
+            timeoutSeconds: 5
+            periodSeconds: 5
+            failureThreshold: 6
+          volumeMounts:
+            - name: authentik-postgres-data
+              mountPath: /var/lib/postgresql/data
+      volumes:
+        - name: authentik-postgres-data
+          persistentVolumeClaim:
+            claimName: ps-policy-system-authentik-postgres-data
+        - name: postgres-major-upgrade
+          configMap:
+            name: ps-policy-system-postgres-major-upgrade
+            defaultMode: 0555
+
+---
+# Source: policy-system/templates/falkordb-deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ps-policy-system-falkordb
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: falkordb
+spec:
+  replicas: 1
+  # Stop the old pod before the new one starts: two servers must never share the data directory,
+  # and a disk that attaches to one node cannot move while the old pod holds it. Not
+  # `type: Recreate`, because changing the type of an existing Deployment can be rejected over its
+  # defaulted `rollingUpdate` fields.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: policy-system
+      app.kubernetes.io/instance: ps
+      app.kubernetes.io/component: falkordb
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: policy-system
+        app.kubernetes.io/instance: ps
+        app.kubernetes.io/component: falkordb
+    spec:
+      containers:
+        - name: falkordb
+          image: "falkordb/falkordb:6.4.0"
+          # Valkey refuses save files that Redis 7.4 or later wrote. The script moves them aside
+          # before the image's own entrypoint starts the server (issue #454). It runs on every
+          # container start, so a file that the old server saved while it shut down is also
+          # moved when Valkey refuses it and the container restarts.
+          command:
+            - sh
+            - -c
+            - sh /falkordb-move-redis-data/falkordb-move-redis-data.sh && exec /var/lib/falkordb/bin/run.sh
+          ports:
+            - name: redis
+              containerPort: 6379
+          resources:
+            limits:
+              memory: 1Gi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          # Every probe requires a PONG reply: `redis-cli ping` exits 0 on a LOADING or
+          # other error reply, so the reply is compared instead of the exit status.
+          # No credential is used (FalkorDB has no password in this chart).
+          startupProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - 'test "$(redis-cli -p 6379 ping 2>&1)" = PONG'
+            timeoutSeconds: 5
+            periodSeconds: 10
+            failureThreshold: 90
+          readinessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - 'test "$(redis-cli -p 6379 ping 2>&1)" = PONG'
+            timeoutSeconds: 5
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - 'test "$(redis-cli -p 6379 ping 2>&1)" = PONG'
+            timeoutSeconds: 5
+            periodSeconds: 15
+            failureThreshold: 5
+          volumeMounts:
+            - name: falkordb-data
+              mountPath: /var/lib/falkordb/data
+            - name: falkordb-move-redis-data
+              mountPath: /falkordb-move-redis-data
+              readOnly: true
+      volumes:
+        - name: falkordb-data
+          persistentVolumeClaim:
+            claimName: ps-policy-system-falkordb-data
+        - name: falkordb-move-redis-data
+          configMap:
+            name: ps-policy-system-falkordb-move-redis-data
+            defaultMode: 0555
+
+---
+# Source: policy-system/templates/ps-postgres-deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ps-policy-system-ps-postgres
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: ps-postgres
+spec:
+  replicas: 1
+  # Stop the old pod before the new one starts: two servers must never share a data directory, and a
+  # disk that attaches to one node cannot move while the old pod holds it. Not `type: Recreate`,
+  # because changing the type of an existing Deployment can be rejected over its defaulted
+  # `rollingUpdate` fields.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: policy-system
+      app.kubernetes.io/instance: ps
+      app.kubernetes.io/component: ps-postgres
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: policy-system
+        app.kubernetes.io/instance: ps
+        app.kubernetes.io/component: ps-postgres
+    spec:
+      initContainers:
+        - name: postgres-upgrade-dump
+          image: "postgres:16-alpine"
+          command: ["sh", "/postgres-major-upgrade/postgres-major-upgrade.sh", "dump"]
+          env:
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+            - name: POSTGRES_USER
+              value: "postgres_admin"
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          volumeMounts:
+            - name: ps-postgres-data
+              mountPath: /var/lib/postgresql/data
+            - name: postgres-major-upgrade
+              mountPath: /postgres-major-upgrade
+              readOnly: true
+        - name: postgres-upgrade-restore
+          image: "postgres:19-alpine"
+          command: ["sh", "/postgres-major-upgrade/postgres-major-upgrade.sh", "restore"]
+          env:
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+            - name: POSTGRES_USER
+              value: "postgres_admin"
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          volumeMounts:
+            - name: ps-postgres-data
+              mountPath: /var/lib/postgresql/data
+            - name: postgres-major-upgrade
+              mountPath: /postgres-major-upgrade
+              readOnly: true
+      containers:
+        - name: ps-postgres
+          image: "postgres:19-alpine"
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            # A dedicated PGDATA subdirectory avoids the well-known
+            # "initdb: directory not empty" failure some CSI drivers trigger
+            # by pre-seeding the PVC root (e.g. lost+found) -- mirrors
+            # authentik-postgres-deployment.yaml's own PGDATA choice exactly.
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+            # No POSTGRES_DB: the init script (files/ps-postgres-init.sh) creates
+            # ps_state and ps_signing itself. The image runs it ONLY on an empty
+            # PGDATA, so a Secret password rotation never reaches existing roles
+            # (manual ALTER ROLE needed).
+            - name: POSTGRES_USER
+              value: "postgres_admin"
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  # Admin (superuser) Secret: consumed ONLY here, never by the
+                  # ps-service pod, so the application never holds a superuser
+                  # credential.
+                  name: ps-policy-system-ps-postgres-admin-credentials
+                  key: POSTGRES_PASSWORD
+            # Init-script inputs: database/role names and each role's own password
+            # from its own Secret. Read by the init script via psql -v variables.
+            - name: PS_STATE_DATABASE
+              value: "ps_state"
+            - name: PS_STATE_USER
+              value: "ps_state"
+            - name: PS_STATE_GRAPH_OWNER_ROLE
+              value: "ps_state_graph_owner"
+            - name: PS_STATE_POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ps-policy-system-ps-postgres-state-credentials
+                  key: PS_STATE_POSTGRES_PASSWORD
+            - name: PS_SIGNING_DATABASE
+              value: "ps_signing"
+            - name: PS_SIGNING_USER
+              value: "ps_signing"
+            - name: PS_PASSKEYSIGNING_POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ps-policy-system-ps-postgres-signing-credentials
+                  key: PS_PASSKEYSIGNING_POSTGRES_PASSWORD
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          # Ready only once the FINAL server accepts TCP connections. On an empty PGDATA the
+          # image first runs initdb and the init script against a temporary server, restarts,
+          # and only then serves; without this probe the pod is Ready (and routed to) during
+          # that window and ps-service crash-restarts. The TCP host (-h) is essential: over
+          # the unix socket pg_isready also succeeds against the temporary server. No
+          # credentials are needed. There is deliberately neither a startup nor a liveness probe:
+          # either one kills the container when it fails, and a kill during initdb leaves PGDATA
+          # half-initialised (the init script never runs again), while a kill during crash
+          # recovery restarts the recovery in a loop.
+          readinessProbe:
+            exec:
+              command:
+                - pg_isready
+                - -h
+                - 127.0.0.1
+                - -p
+                - "5432"
+                - -d
+                - "ps_state"
+                - -U
+                - "ps_state"
+            timeoutSeconds: 5
+            periodSeconds: 5
+            failureThreshold: 6
+          volumeMounts:
+            - name: ps-postgres-data
+              mountPath: /var/lib/postgresql/data
+            - name: ps-postgres-init
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+      volumes:
+        - name: ps-postgres-data
+          persistentVolumeClaim:
+            claimName: ps-policy-system-ps-postgres-data
+        - name: ps-postgres-init
+          configMap:
+            name: ps-policy-system-ps-postgres-init
+            defaultMode: 0555
+        - name: postgres-major-upgrade
+          configMap:
+            name: ps-policy-system-postgres-major-upgrade
+            defaultMode: 0555
+
+---
+# Source: policy-system/templates/ps-service-deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ps-policy-system-ps-service
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: ps-service
+spec:
+  replicas: 1
+  # Stop the old pod before the new one starts (issue #454). When FalkorDB starts empty on an
+  # upgrade, the old pod would otherwise serve reads from a half-rebuilt graph and write into it
+  # until the new pod is ready. Costs a short outage on every upgrade, as replicas is 1.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: policy-system
+      app.kubernetes.io/instance: ps
+      app.kubernetes.io/component: ps-service
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: policy-system
+        app.kubernetes.io/instance: ps
+        app.kubernetes.io/component: ps-service
+    spec:
+      terminationGracePeriodSeconds: 30
+      initContainers:
+        # Blocks PS Service from starting until PS Postgres accepts TCP connections (issue #223).
+        # Helm creates both Pods at once and PS Service exits on its first failed state-database
+        # connection, so without this a fresh PVC (first-start initdb) costs crash restarts and
+        # their back-off. The Service has no endpoints until ps-postgres' readiness probe passes,
+        # so a successful connect means the final server is serving. Same image as the main
+        # container (python is already there); exits non-zero after the timeout so the Pod fails
+        # visibly instead of waiting forever.
+        - name: wait-for-postgres
+          image: "ghcr.io/mindovermachine-dev/ps-service:<chart-version>"
+          imagePullPolicy: Always
+          securityContext:
+            runAsUser: 10001
+            runAsNonRoot: true
+          command:
+            - python
+            - -c
+            - |
+              import socket, sys, time
+              host, port, timeout = sys.argv[1], int(sys.argv[2]), float(sys.argv[3])
+              deadline = time.monotonic() + timeout
+              while True:
+                  try:
+                      socket.create_connection((host, port), timeout=2).close()
+                      break
+                  except OSError as exc:
+                      if time.monotonic() >= deadline:
+                          sys.exit(f"PS Postgres at {host}:{port} not reachable after {timeout:g}s: {exc}")
+                      time.sleep(1)
+            - "ps-policy-system-ps-postgres"
+            - "5432"
+            - "300"
+        # Blocks PS Service from starting until FalkorDB answers as Valkey (issue #454). During an
+        # upgrade from a Redis-based FalkorDB the old server can still answer for a while; a
+        # startup replay against it would rebuild graphs on a server that is about to be replaced
+        # by an empty one. Same image as the main container (python and the redis client are
+        # already there); exits non-zero after the timeout so the Pod fails visibly.
+        - name: wait-for-falkordb
+          image: "ghcr.io/mindovermachine-dev/ps-service:<chart-version>"
+          imagePullPolicy: Always
+          securityContext:
+            runAsUser: 10001
+            runAsNonRoot: true
+          command:
+            - python
+            - -c
+            - |
+              import sys, time
+              import redis
+              host, port, server, timeout = sys.argv[1], int(sys.argv[2]), sys.argv[3], float(sys.argv[4])
+              deadline = time.monotonic() + timeout
+              seen = "no answer"
+              while True:
+                  try:
+                      client = redis.Redis(host=host, port=port, socket_timeout=2, socket_connect_timeout=2)
+                      seen = str(client.info("server").get("server_name", "redis"))
+                      if seen == server:
+                          break
+                  except redis.exceptions.RedisError as exc:
+                      seen = type(exc).__name__
+                  if time.monotonic() >= deadline:
+                      sys.exit(f"FalkorDB at {host}:{port} did not answer as {server} after {timeout:g}s: {seen}")
+                  time.sleep(2)
+            - "ps-policy-system-falkordb"
+            - "6379"
+            - valkey
+            - "900"
+      containers:
+        - name: ps-service
+          image: "ghcr.io/mindovermachine-dev/ps-service:<chart-version>"
+          # Version tags are mutable across the release pipeline, and local kind/Podman
+          # nodes keep their own containerd image cache — IfNotPresent would silently
+          # keep serving a stale digest already cached under a reused tag name.
+          imagePullPolicy: Always
+          securityContext:
+            # Matches the non-root `ps` user (uid/gid 10001) Dockerfile:46-47
+            # creates specifically for this Kubernetes runAsUser.
+            runAsUser: 10001
+            runAsNonRoot: true
+          ports:
+            - name: http
+              containerPort: 8000
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "512Mi"
+            limits:
+              cpu: "2"
+              memory: "2Gi"
+          startupProbe:
+            httpGet:
+              path: /livez
+              port: http
+            timeoutSeconds: 5
+            periodSeconds: 10
+            failureThreshold: 39
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            timeoutSeconds: 5
+            periodSeconds: 15
+            failureThreshold: 5
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: http
+            timeoutSeconds: 5
+            periodSeconds: 15
+            failureThreshold: 5
+          envFrom:
+            - secretRef:
+                name: ps-policy-system-llm-credentials
+          env:
+            # Settings, not credentials: they come from values, never from the LLM Secret.
+            - name: AZURE_API_BASE
+              value: "https://llm.example.invalid"
+            - name: AZURE_API_VERSION
+              value: "preview"
+            # FalkorDB is reached via its Service DNS name — never a pod IP
+            # (AC-BI-007). Same name templates/falkordb-service.yaml renders,
+            # both derived from the shared _helpers.tpl fullname.
+            - name: PS_FALKORDB_HOST
+              value: ps-policy-system-falkordb
+            - name: PS_FALKORDB_PORT
+              value: "6379"
+            # The single PS Postgres server (issue #130) -- reached via its own Service
+            # DNS name, same "resolved by Service name, never a pod IP" shape as
+            # PS_FALKORDB_HOST above. Two databases on it, each with its own role and
+            # its own password Secret: ps_state (PS_STATE_POSTGRES_*: audit, authz,
+            # runtime config) and ps_signing (PS_PASSKEYSIGNING_POSTGRES_*: Passkey
+            # Signing). Never shares FalkorDB's or Authentik's Postgres
+            # (templates/ps-postgres-*.yaml). No superuser credential reaches this pod.
+            - name: PS_STATE_POSTGRES_HOST
+              value: ps-policy-system-ps-postgres
+            - name: PS_STATE_POSTGRES_PORT
+              value: "5432"
+            - name: PS_STATE_POSTGRES_DATABASE
+              value: "ps_state"
+            - name: PS_STATE_POSTGRES_USER
+              value: "ps_state"
+            - name: PS_STATE_POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ps-policy-system-ps-postgres-state-credentials
+                  key: PS_STATE_POSTGRES_PASSWORD
+            - name: PS_PASSKEYSIGNING_POSTGRES_HOST
+              value: ps-policy-system-ps-postgres
+            - name: PS_PASSKEYSIGNING_POSTGRES_PORT
+              value: "5432"
+            - name: PS_PASSKEYSIGNING_POSTGRES_DATABASE
+              value: "ps_signing"
+            - name: PS_PASSKEYSIGNING_POSTGRES_USER
+              value: "ps_signing"
+            - name: PS_PASSKEYSIGNING_POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ps-policy-system-ps-postgres-signing-credentials
+                  key: PS_PASSKEYSIGNING_POSTGRES_PASSWORD
+            # PS Service's own service credential for calling Authentik's
+            # invitation-stage API (issue #140) -- rendered unconditionally
+            # (never gated behind an `if`, unlike PS_AUTH_ISSUER/PS_AUTH_AUDIENCE
+            # below), since `require_authentik_credential_configured` fails
+            # closed on either being unset with no localTestBypass exemption.
+            - name: PS_AUTHENTIK_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: ps-policy-system-authentik-api-token
+                  key: PS_AUTHENTIK_API_TOKEN
+            - name: PS_AUTHENTIK_BASE_URL
+              value: "https://authentik.example.com"
+            - name: PS_COMPANYMERGE_CAPABILITY_MERGE_THRESHOLD
+              value: "0.59"
+            - name: PS_COMPANYMERGE_CAPABILITY_REVIEW_THRESHOLD
+              value: "0.43"
+            - name: PS_COMPANYMERGE_ROLE_REVIEW_THRESHOLD
+              value: "0.8"
+            - name: PS_GRAPHGATEWAY_DRIFT_CHECK_INTERVAL_SECONDS
+              value: "3600"
+            - name: PS_SERVICE_LOCAL_TEST_BYPASS
+              value: "true"
+            - name: PS_SERVICE_MAX_REQUEST_BODY_BYTES
+              value: "104857600"
+            - name: PS_SERVICE_GRACEFUL_SHUTDOWN_SECONDS
+              value: "10"
+            - name: PS_QUERY_TIMEOUT_MS
+              value: "5000"
+            - name: PS_QUERY_ROW_CAP
+              value: "1000"
+            - name: PS_INGESTIONRUNS_MAX_IN_FLIGHT
+              value: "1"
+            - name: PS_CURATEDSOURCE_ALLOW_INSECURE_HTTP
+              value: "false"
+            - name: PS_AUTH_DISCOVERY_RETRY_BUDGET_SECONDS
+              value: "300"
+            - name: PS_LLMINTERFACE_MODEL
+              value: "azure/gpt-5.4-mini"
+            - name: PS_LLMINTERFACE_EMBED_MODEL
+              value: "azure/text-embedding-3-large"
+
+---
+# Source: policy-system/templates/ps-state-provision-job.yaml
+# Applies the ordinary ps_state migrations (as the application role) and then creates and migrates
+# the owner-protected graph log tables (issue #205) with the admin credential, by running
+# `python -m ps_service.graph_gateway.provision` from the ps-service image. One idempotent step
+# from an empty database to ready, so the Job never depends on ps-service having started first.
+# The same Job serves fresh installs and upgrades of existing deployments (the Postgres init
+# script runs only on an empty PGDATA, so it can never reach an existing cluster).
+#
+# A normal release resource, not a Helm hook: a post-install hook runs only after `--wait`
+# succeeds and ps-service is deliberately not Ready until these tables exist, which would
+# deadlock. `helm upgrade --wait --wait-for-jobs` (scripts/ps-upgrade.sh, scripts/deploy-ps-prod.sh)
+# waits for it, and a Job that exhausts backoffLimit/activeDeadlineSeconds fails the upgrade.
+#
+# Named by release revision: a Job's pod template is immutable, and every upgrade must run the
+# CLI again (new image, re-pushed mutable tag, new migration files or values). The CLI is
+# idempotent, so a no-op run is one connection and one SELECT. Helm removes earlier revisions'
+# Jobs because they leave the manifest. The name budget is 36 + 21 + up to 6 revision digits.
+#
+# Retries: the CLI retries only while the Postgres server is starting (connectTimeoutSeconds);
+# any other failure exits non-zero and restartPolicy OnFailure retries it up to backoffLimit
+# times. The chart refuses to render when (backoffLimit + 1) * connectTimeoutSeconds does not
+# fit in activeDeadlineSeconds.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ps-policy-system-ps-state-provision-r1
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: ps-state-provision
+    policy-system/image-tag: "<chart-version>"
+  annotations:
+    # Argo CD renders every release as revision 1, so the name never changes and an upgrade would
+    # try to edit the immutable Job. This makes Argo CD delete and recreate it. Helm ignores it.
+    argocd.argoproj.io/sync-options: Replace=true,Force=true
+spec:
+  ttlSecondsAfterFinished: 86400
+  backoffLimit: 3
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: policy-system
+        app.kubernetes.io/instance: ps
+        # Must NOT be `ps-service`: the ps-service Service would route traffic to this pod.
+        app.kubernetes.io/component: ps-state-provision
+    spec:
+      # Retries in place after a transient failure, e.g. Postgres restarting mid-run.
+      restartPolicy: OnFailure
+      containers:
+        - name: ps-state-provision
+          image: "ghcr.io/mindovermachine-dev/ps-service:<chart-version>"
+          # Same mutable-tag reasoning as the ps-service container.
+          imagePullPolicy: Always
+          securityContext:
+            runAsUser: 10001
+            runAsNonRoot: true
+          command: ["python", "-m", "ps_service.graph_gateway.provision"]
+          env:
+            - name: PS_STATE_POSTGRES_HOST
+              value: ps-policy-system-ps-postgres
+            - name: PS_STATE_POSTGRES_PORT
+              value: "5432"
+            - name: PS_STATE_POSTGRES_DATABASE
+              value: "ps_state"
+            - name: PS_STATE_POSTGRES_USER
+              value: "ps_state"
+            - name: PS_STATE_PROVISION_CONNECT_TIMEOUT_SECONDS
+              value: "120"
+            - name: PS_STATE_GRAPH_OWNER_ROLE
+              value: "ps_state_graph_owner"
+            - name: PS_STATE_ADMIN_POSTGRES_USER
+              value: "postgres_admin"
+            - name: PS_STATE_ADMIN_POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  # Admin (superuser) Secret: referenced by the Postgres Deployment and this
+                  # Job only, never by the ps-service pod.
+                  name: ps-policy-system-ps-postgres-admin-credentials
+                  key: POSTGRES_PASSWORD
+          resources:
+            limits:
+              memory: 256Mi
+            requests:
+              cpu: 100m
+              memory: 128Mi

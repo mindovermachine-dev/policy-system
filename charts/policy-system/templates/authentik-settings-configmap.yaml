@@ -1,0 +1,19 @@
+{{- if .Values.authentik.enabled }}
+{{- $name := include "policy-system.authentikSettingsConfigMapName" . }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "policy-system.labels" . | nindent 4 }}
+    app.kubernetes.io/component: authentik-settings
+data:
+  # Connection settings of this chart's own Authentik Postgres
+  # (authentik-postgres-service.yaml), derived from the release name and
+  # authentik.postgres.*. Settings, not credentials: the password stays in the
+  # credentials Secret.
+  AUTHENTIK_POSTGRESQL__HOST: {{ printf "%s-authentik-postgres" (include "policy-system.fullname" .) | quote }}
+  AUTHENTIK_POSTGRESQL__PORT: "5432"
+  AUTHENTIK_POSTGRESQL__USER: {{ .Values.authentik.postgres.user | quote }}
+  AUTHENTIK_POSTGRESQL__NAME: {{ .Values.authentik.postgres.database | quote }}
+{{- end }}

@@ -61,6 +61,7 @@ A failing script prints `RULE <rule-id>: <file>:<line>: <what>. How to fix: <one
 | `repo-hygiene` | `tracked-backup-file`, `exec-without-shebang`, `tracked-but-ignored`, `duplicate-gitignore-rule`, `readme-layout-missing-row` | `uv run python scripts/check_repo_hygiene.py` |
 | `docstring-provenance` | No issue, acceptance criterion or plan references in Python docstrings and comments | `uv run python scripts/check_docstring_provenance.py --tracked` |
 | `mock-boundary-guardrail` | Mocks only at the boundaries listed in `scripts/approved-mock-boundaries.yaml` | `uv run python scripts/check_mock_boundaries.py ps-service/tests ps-cli/tests` |
+| `chart-non-azure` | The example `values-non-azure.yaml` renders, its `HTTPRoute` and `ExternalSecret` objects match the schemas in `deploy/schemas`, and no `disk.csi.azure.com`, `Ingress` or NodePort Service is rendered | `./scripts/validate-chart-non-azure.sh` |
 | `ruff-check` | The lint rules, including no `print` in service code (`T201`) | `uv run ruff check .` |
 
 ## Guard tests
@@ -78,6 +79,16 @@ chart is missing. Each exemption is given with its reason at the top of the test
 - **Rendered with:** The default values, and `authentik.enabled=true`.
 - **Run:** `uv run pytest ps-service/tests/guardrails/test_chart_workloads.py`
 - **Fix in:** The chart templates and values
+
+### Chart render
+
+- **Enforces:** The chart renders to the manifests in the `.snap` snapshots under `ps-service/tests/fixtures/chart-render`. A change
+  to what the chart renders fails until the snapshot is re-recorded, so the change shows as a diff in review.
+- **Rendered with:** The default values, and `values-prod.yaml`, each with fixed placeholder credentials. Values that the chart
+  generates at random and the chart version are normalised before the comparison.
+- **Run:** `uv run pytest ps-service/tests/guardrails/test_chart_render_unchanged.py`
+- **Fix in:** The chart templates and values. If the change is intended, re-record with
+  `UPDATE_CHART_RENDER_SNAPSHOTS=1 uv run pytest ps-service/tests/guardrails/test_chart_render_unchanged.py` and review the diff.
 
 ### Migration coverage
 
@@ -106,6 +117,25 @@ chart is missing. Each exemption is given with its reason at the top of the test
   uses the default storage class, no Azure disks, the example host and the Secrets that the page creates.
 - **Run:** `uv run pytest ps-service/tests/guardrails/test_install_page_values.py`
 - **Fix in:** `docs/content/install/server/index.md`
+
+### Non-Azure values
+
+- **Enforces:** The example `values-non-azure.yaml` renders with `helm template`. The check script validates its `HTTPRoute` and
+  `ExternalSecret` objects against the schemas in `deploy/schemas`. The render names no `disk.csi.azure.com`, no `Ingress` and no
+  NodePort Service. The tests also run the script against a render and a schema that it must reject.
+- **Run:** `uv run pytest ps-service/tests/guardrails/test_non_azure_values.py`
+- **Fix in:** `charts/policy-system/values-non-azure.yaml`, or the chart template that renders the object. To update a schema, replace
+  the file in `deploy/schemas` with the one of the new release of the Gateway API or the External Secrets Operator.
+
+### Gateway on kind
+
+- **Enforces:** The chart installs on a kind cluster with Envoy Gateway and a Gateway with a 443 listener, with Authentik on `/auth`
+  through the Gateway API option. PS Service becomes Ready, OIDC discovery answers through the Gateway, and the release has no
+  `hostAliases` and no NodePort Service. The workflow `chart-gateway-kind.yml` runs on a push to an issue branch that changes the chart or
+  `deploy/kind-gateway`, and on request. It is not part of `gh tt deliver`.
+- **Run:** `uv run pytest ps-service/tests/scripts/test_kind_gateway_install.py` checks the values, the Gateway files and the
+  assertions of the script without a cluster.
+- **Fix in:** `deploy/kind-gateway/`, or `scripts/ci/kind-gateway-install.sh`
 
 ### Site links
 

@@ -1,0 +1,86 @@
+# Example values for a cluster that is not Azure: an existing storage class, Gateway API routes and
+# External Secrets, with no NodePort Service and no Ingress. Passed via `-f values-non-azure.yaml`,
+# alone or with your own file after it. Replace every example.com value and every name below with
+# your own: the Gateway, the store and its remote keys, the storage class and the identity provider
+# are yours.
+
+isProductionProfile: true
+
+# A storage class the cluster already has. The chart then renders no StorageClass.
+durableStorageClass:
+  existingClassName: standard
+
+falkordb:
+  persistence:
+    enabled: true
+  browser:
+    # The browser UI is a NodePort Service: off.
+    enabled: false
+
+psService:
+  service:
+    type: ClusterIP
+  publicUrl: https://ps.example.com
+  auth:
+    issuer: https://ps.example.com/auth/application/o/policy-system/
+    audience: ps-service
+  authzBootstrapOwner:
+    subject: first-owner-subject
+    issuer: https://ps.example.com/auth/application/o/policy-system/
+
+llm:
+  provider: azure
+  azure:
+    apiBase: https://llm.example.com
+
+psPostgres:
+  persistence:
+    durableStorageClass:
+      enabled: true
+
+authentik:
+  enabled: true
+  postgres:
+    persistence:
+      durableStorageClass:
+        enabled: true
+  server:
+    service:
+      type: ClusterIP
+  global:
+    env:
+      - name: AUTHENTIK_WEB__PATH
+        value: /auth/
+    envFrom:
+      - configMapRef:
+          name: policy-system-authentik-settings
+  authentik:
+    existingSecret:
+      secretName: policy-system-authentik-credentials
+    postgresql:
+      host: policy-system-authentik-postgres
+      port: 5432
+      name: authentik
+      user: authentik
+
+# Routes through a Gateway that already exists.
+gatewayApi:
+  enabled: true
+  parentRef:
+    name: public-gateway
+    namespace: gateway-system
+    listener: https
+
+# Every credential comes from a secret store through the External Secrets Operator.
+externalSecrets:
+  enabled: true
+  storeKind: ClusterSecretStore
+  storeName: secret-store
+  remoteKeys:
+    llmApiKey: policy-system/llm-api-key
+    psPostgresAdminPassword: policy-system/ps-postgres-admin-password
+    psPostgresStatePassword: policy-system/ps-postgres-state-password
+    psPostgresSigningPassword: policy-system/ps-postgres-signing-password
+    authentikApiToken: policy-system/authentik-api-token
+    authentikSecretKey: policy-system/authentik-secret-key
+    authentikPostgresPassword: policy-system/authentik-postgres-password

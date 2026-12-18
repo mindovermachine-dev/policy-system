@@ -87,15 +87,15 @@ def require_subchart_archives(chart_dir: Path = CHART_DIR) -> dict[str, Path]:
     return archives
 
 
-def render(
+def render_text(
     helm: str,
     chart_dir: Path,
     values: Sequence[str],
     *,
     values_files: Sequence[Path] = (),
     release: str = RELEASE,
-) -> list[dict[str, Any]]:
-    """Return the non-empty documents `helm template` renders for `values` (`key=value`).
+) -> str:
+    """Return the manifest text `helm template` prints for `values` (`key=value`).
 
     `values_files` are passed as `--values` in order; `values` override them.
 
@@ -114,6 +114,19 @@ def render(
     if result.returncode != 0:
         msg = f"helm template exited {result.returncode}: {result.stderr.strip()}"
         raise ChartGuardSetupError(msg)
-    documents: list[object] = list(yaml.safe_load_all(result.stdout))
+    return result.stdout
+
+
+def render(
+    helm: str,
+    chart_dir: Path,
+    values: Sequence[str],
+    *,
+    values_files: Sequence[Path] = (),
+    release: str = RELEASE,
+) -> list[dict[str, Any]]:
+    """Return the non-empty documents `helm template` renders for `values` (`key=value`)."""
+    text = render_text(helm, chart_dir, values, values_files=values_files, release=release)
+    documents: list[object] = list(yaml.safe_load_all(text))
     # `isinstance` narrows only to `dict[Unknown, Unknown]`; a rendered manifest has string keys.
     return [cast("dict[str, Any]", d) for d in documents if isinstance(d, dict)]

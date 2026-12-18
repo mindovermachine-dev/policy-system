@@ -1,0 +1,217 @@
+suite: ps-service httproute
+templates:
+  - httproute-ps-service.yaml
+release:
+  name: policy-system
+tests:
+  - it: renders nothing by default
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: attaches to the given Gateway, listener and namespace and matches the host of psService.publicUrl
+    set:
+      gatewayApi.enabled: true
+      gatewayApi.parentRef.name: shared-gw
+      gatewayApi.parentRef.namespace: gateways
+      gatewayApi.parentRef.listener: https
+      psService.publicUrl: https://ps.example.com:8443
+    asserts:
+      - isKind:
+          of: HTTPRoute
+      - equal:
+          path: metadata.name
+          value: policy-system-ps-service
+      - equal:
+          path: spec.parentRefs
+          value:
+            - group: gateway.networking.k8s.io
+              kind: Gateway
+              name: shared-gw
+              namespace: gateways
+              sectionName: https
+      - equal:
+          path: spec.hostnames
+          value:
+            - ps.example.com
+
+  - it: leaves the parentRef namespace and listener unset when they are empty
+    set:
+      gatewayApi.enabled: true
+      gatewayApi.parentRef.name: shared-gw
+      psService.publicUrl: https://ps.example.com
+    asserts:
+      - notExists:
+          path: spec.parentRefs[0].namespace
+      - notExists:
+          path: spec.parentRefs[0].sectionName
+
+  - it: has exactly the entries of ps-service-public-paths.txt as prefix matches to the http port
+    set:
+      gatewayApi.enabled: true
+      gatewayApi.parentRef.name: shared-gw
+      psService.publicUrl: https://ps.example.com
+    asserts:
+      - lengthEqual:
+          path: spec.rules
+          count: 11
+      - equal:
+          path: spec.rules[0].matches[0].path
+          value:
+            type: PathPrefix
+            value: /status
+      - equal:
+          path: spec.rules[0].backendRefs
+          value:
+            - name: policy-system-ps-service
+              port: 8000
+      - equal:
+          path: spec.rules[1].matches[0].path
+          value:
+            type: PathPrefix
+            value: /enrolled
+      - equal:
+          path: spec.rules[1].backendRefs
+          value:
+            - name: policy-system-ps-service
+              port: 8000
+      - equal:
+          path: spec.rules[2].matches[0].path
+          value:
+            type: PathPrefix
+            value: /.well-known/
+      - equal:
+          path: spec.rules[2].backendRefs
+          value:
+            - name: policy-system-ps-service
+              port: 8000
+      - equal:
+          path: spec.rules[3].matches[0].path
+          value:
+            type: PathPrefix
+            value: /catalog
+      - equal:
+          path: spec.rules[3].backendRefs
+          value:
+            - name: policy-system-ps-service
+              port: 8000
+      - equal:
+          path: spec.rules[4].matches[0].path
+          value:
+            type: PathPrefix
+            value: /ingestions
+      - equal:
+          path: spec.rules[4].backendRefs
+          value:
+            - name: policy-system-ps-service
+              port: 8000
+      - equal:
+          path: spec.rules[5].matches[0].path
+          value:
+            type: PathPrefix
+            value: /restorations
+      - equal:
+          path: spec.rules[5].backendRefs
+          value:
+            - name: policy-system-ps-service
+              port: 8000
+      - equal:
+          path: spec.rules[6].matches[0].path
+          value:
+            type: PathPrefix
+            value: /exports
+      - equal:
+          path: spec.rules[6].backendRefs
+          value:
+            - name: policy-system-ps-service
+              port: 8000
+      - equal:
+          path: spec.rules[7].matches[0].path
+          value:
+            type: PathPrefix
+            value: /change-checks
+      - equal:
+          path: spec.rules[7].backendRefs
+          value:
+            - name: policy-system-ps-service
+              port: 8000
+      - equal:
+          path: spec.rules[8].matches[0].path
+          value:
+            type: PathPrefix
+            value: /near-misses
+      - equal:
+          path: spec.rules[8].backendRefs
+          value:
+            - name: policy-system-ps-service
+              port: 8000
+      - equal:
+          path: spec.rules[9].matches[0].path
+          value:
+            type: PathPrefix
+            value: /approvals
+      - equal:
+          path: spec.rules[9].backendRefs
+          value:
+            - name: policy-system-ps-service
+              port: 8000
+      - equal:
+          path: spec.rules[10].matches[0].path
+          value:
+            type: PathPrefix
+            value: /mcp
+      - equal:
+          path: spec.rules[10].backendRefs
+          value:
+            - name: policy-system-ps-service
+              port: 8000
+
+  - it: matches neither /metrics, nor anything below it, nor a catch-all, by exact or prefix match
+    set:
+      gatewayApi.enabled: true
+      gatewayApi.parentRef.name: shared-gw
+      psService.publicUrl: https://ps.example.com
+    asserts:
+      - notContains:
+          path: spec.rules
+          content:
+            matches:
+              - path:
+                  type: PathPrefix
+                  value: /metrics
+            backendRefs:
+              - name: policy-system-ps-service
+                port: 8000
+      - notContains:
+          path: spec.rules
+          content:
+            matches:
+              - path:
+                  type: Exact
+                  value: /metrics
+            backendRefs:
+              - name: policy-system-ps-service
+                port: 8000
+      - notContains:
+          path: spec.rules
+          content:
+            matches:
+              - path:
+                  type: PathPrefix
+                  value: /
+            backendRefs:
+              - name: policy-system-ps-service
+                port: 8000
+      - notMatchRegex:
+          path: spec.rules[*].matches[0].path.value
+          pattern: ^/(metrics|livez|readyz)
+
+  - it: fails for a NodePort Service type
+    set:
+      gatewayApi.enabled: true
+      gatewayApi.parentRef.name: shared-gw
+      psService.publicUrl: https://ps.example.com
+      psService.service.type: NodePort
+    asserts:
+      - failedTemplate:
+          errorPattern: psService\.service\.type

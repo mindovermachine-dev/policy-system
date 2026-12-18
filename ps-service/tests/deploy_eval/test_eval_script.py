@@ -113,7 +113,10 @@ def test_fresh_run_deploys_once_with_owner_subject_issuer_and_base_url(
     }
     assert "proxy" not in values
     assert "localTls" not in values
-    assert values["llm"] == {"existingSecret": "policy-system-llm-credentials"}
+    assert values["llm"] == {
+        "existingSecret": "policy-system-llm-credentials",
+        "azure": {"apiBase": "https://default.example.test/"},
+    }
 
 
 def test_the_release_pins_the_signing_origin_to_the_configured_name_and_ingress_port(
@@ -633,6 +636,58 @@ def test_a_missing_llm_secret_points_at_the_guide_step(eval_fixture: EvalFixture
     assert "sync-llm-secrets-to-kind.sh" in run.stderr
     assert f"{SITE}get-started/evaluate/server/#5-create-the-ai-models-in-azure" in run.stderr
     assert _mutations(eval_fixture) == []
+
+
+def test_the_azure_address_comes_from_the_environment_when_set(eval_fixture: EvalFixture) -> None:
+    eval_fixture.run("--owner-email", OWNER_EMAIL, AZURE_API_BASE="https://env.example.test/")
+
+    values = eval_fixture.deployed_values()
+    assert values["llm"] == {
+        "existingSecret": "policy-system-llm-credentials",
+        "azure": {"apiBase": "https://env.example.test/"},
+    }
+
+
+def test_the_azure_address_comes_from_the_settings_the_sync_script_stored(
+    eval_fixture: EvalFixture,
+) -> None:
+    eval_fixture.env_extra.pop("AZURE_API_BASE")
+    real = eval_fixture.bin_dir / "kubectl"
+    real.rename(eval_fixture.bin_dir / "kubectl-recording")
+    real.write_text(
+        "#!/usr/bin/env bash\n"
+        'if [[ "$*" == *"get configmap policy-system-llm-settings"* ]]; then\n'
+        "  printf '%s' 'https://stored.example.test/'\n"
+        "  exit 0\n"
+        "fi\n"
+        'exec "$(dirname "$0")/kubectl-recording" "$@"\n',
+        encoding="utf-8",
+    )
+    real.chmod(0o755)
+
+    eval_fixture.run("--owner-email", OWNER_EMAIL)
+
+    values = eval_fixture.deployed_values()
+    assert values["llm"]["azure"] == {"apiBase": "https://stored.example.test/"}
+
+
+def test_without_an_azure_address_the_run_stops_before_helm_naming_the_settings_and_the_script(
+    eval_fixture: EvalFixture,
+) -> None:
+    eval_fixture.env_extra.pop("AZURE_API_BASE")
+
+    run = eval_fixture.run("--owner-email", OWNER_EMAIL, expect=1)
+
+    assert "policy-system-llm-settings" in run.stderr
+    assert "sync-llm-secrets-to-kind.sh" in run.stderr
+    assert _mutations(eval_fixture) == []
+    assert not eval_fixture.helm_log.exists() or "upgrade" not in eval_fixture.helm_log.read_text()
+
+
+def test_the_environment_wins_over_the_stored_azure_address(eval_fixture: EvalFixture) -> None:
+    eval_fixture.run("--owner-email", OWNER_EMAIL, AZURE_API_BASE="https://env.example.test/")
+
+    assert "get configmap" not in "\n".join(eval_fixture.kubectl_log.read_text().splitlines())
 
 
 def test_unknown_flag_is_a_usage_error(eval_fixture: EvalFixture) -> None:

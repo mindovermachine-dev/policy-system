@@ -118,6 +118,18 @@ fail() guard, issue #159, for the safety net when the two disagree).
 {{- end }}
 
 {{/*
+Name of the ConfigMap holding the Authentik Postgres connection settings (host, port,
+user, name), rendered by templates/authentik-settings-configmap.yaml and read by the
+upstream `authentik` dependency's server and worker Deployments through
+`authentik.global.envFrom`. A fixed name, not derived from the release name, so the
+literal in values.yaml/values-prod.yaml (Helm never templates values files) always
+matches it; the settings inside are derived from the release name and values.
+*/}}
+{{- define "policy-system.authentikSettingsConfigMapName" -}}
+policy-system-authentik-settings
+{{- end }}
+
+{{/*
 Name of the durable (Premium SSD, Retain) StorageClass for the single PS
 Postgres server's PVC (AC-BI-006/AC-BI-008, issues #131/#130 Slice 5). Mirrors
 policy-system.authentikPostgresStorageClassName exactly, so
@@ -239,6 +251,59 @@ Blank lines and lines starting with "#" are skipped.
       name: {{ $ctx.service }}
       port:
         name: http
+{{- end }}
+{{- end }}
+{{- end }}
+
+{{/*
+Host name of the public origin for the Gateway API routes, and the failure when the Gateway name is missing.
+*/}}
+{{- define "policy-system.gatewayHost" -}}
+{{- if not .Values.gatewayApi.parentRef.name }}
+{{- fail "gatewayApi.parentRef.name must be set when gatewayApi.enabled=true: it is the Gateway the routes attach to." }}
+{{- end }}
+{{- if not .Values.psService.publicUrl }}
+{{- fail "psService.publicUrl must be set when gatewayApi.enabled=true: the route host is derived from it (for example https://ps.example.com)." }}
+{{- end }}
+{{- $host := (urlParse .Values.psService.publicUrl).hostname }}
+{{- if not $host }}
+{{- fail "psService.publicUrl must be an absolute URL with a host when gatewayApi.enabled=true (for example https://ps.example.com)." }}
+{{- end }}
+{{- $host }}
+{{- end }}
+
+{{/*
+HTTPRoute parentRefs of the Gateway named in gatewayApi.parentRef.
+*/}}
+{{- define "policy-system.gatewayParentRefs" -}}
+- group: gateway.networking.k8s.io
+  kind: Gateway
+  name: {{ .Values.gatewayApi.parentRef.name }}
+  {{- with .Values.gatewayApi.parentRef.namespace }}
+  namespace: {{ . }}
+  {{- end }}
+  {{- with .Values.gatewayApi.parentRef.listener }}
+  sectionName: {{ . }}
+  {{- end }}
+{{- end }}
+
+{{/*
+One HTTPRoute rule per entry of a paths file, each a PathPrefix match to the named Service's port 80 named http.
+Takes a dict with "root" (the chart context), "file" (a path below files/) and "service".
+Blank lines and lines starting with "#" are skipped.
+*/}}
+{{- define "policy-system.httpRouteRules" -}}
+{{- $ctx := . -}}
+{{- range ($ctx.root.Files.Lines $ctx.file) }}
+{{- $path := trim . }}
+{{- if and $path (not (hasPrefix "#" $path)) }}
+- matches:
+    - path:
+        type: PathPrefix
+        value: {{ $path }}
+  backendRefs:
+    - name: {{ $ctx.service }}
+      port: {{ $ctx.port }}
 {{- end }}
 {{- end }}
 {{- end }}
@@ -371,4 +436,12 @@ the same major version as the old image, as when an operator stays on Postgres 1
       readOnly: true
 {{- end }}
 {{- end }}
+{{- end }}
+
+{{/*
+Name of the Secret holding AZURE_API_KEY: the operator-managed llm.existingSecret, else the
+chart's own. Read by ps-service-deployment.yaml and targeted by external-secrets.yaml.
+*/}}
+{{- define "policy-system.llmSecretName" -}}
+{{- .Values.llm.existingSecret | default (printf "%s-llm-credentials" (include "policy-system.fullname" .)) -}}
 {{- end }}

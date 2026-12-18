@@ -39,6 +39,11 @@ DEFAULT_OWNER_EMAIL = "owner@example.test"
 AUTHENTIK_IN_CLUSTER_BASE_URL = "http://policy-system-authentik-server/auth"
 
 
+def _llm_values(values: dict[str, object]) -> dict[str, object]:
+    """Narrows `values["llm"]` to a mapping whose entries may themselves be mappings."""
+    return cast("dict[str, object]", values["llm"])
+
+
 def _llm(values: dict[str, object]) -> dict[str, str]:
     """Narrows `values["llm"]` from `read_helm_release_values`'s generic `dict[str, object]`
     (the release payload's shape is untyped JSON) down to `dict[str, str]` for this module's one
@@ -217,7 +222,7 @@ def test_rerun_only_compares_the_script_set_fields_not_falkordb_or_llm_provider_
 
     deploy_ps_fixture.seed_helm_release(
         {
-            "llm": {"existingSecret": LLM_SECRET_NAME, "provider": "azure"},
+            "llm": {**cast("dict[str, object]", first_values["llm"]), "provider": "azure"},
             "psService": {
                 "auth": dict(first_auth),
                 "authzBootstrapOwner": _bootstrap_owner(first_values),
@@ -240,6 +245,21 @@ def test_rerun_only_compares_the_script_set_fields_not_falkordb_or_llm_provider_
     # (re-stating the exact same fields plus values-prod.yaml-only extras) must compare as
     # unchanged.
     assert len(_upgrade_calls(deploy_ps_fixture)) == upgrade_calls_after_first_run
+
+
+def test_fresh_release_passes_the_azure_address_and_version_as_values_not_secret_keys(
+    deploy_ps_fixture: DeployPsFixture,
+) -> None:
+    _seed(deploy_ps_fixture)
+
+    deploy_ps_fixture.run_deploy("--yes", expect=0)
+
+    values = deploy_ps_fixture.read_helm_release_values(HELM_RELEASE_NAME)
+    assert values is not None, "helm upgrade --install was never called"
+    azure = cast("dict[str, str]", _llm_values(values)["azure"])
+    assert azure["apiBase"].startswith("https://")
+    assert azure["apiBase"].endswith(".cognitiveservices.azure.com/")
+    assert azure["apiVersion"] == "preview"
 
 
 def test_changed_scopes_triggers_a_new_helm_upgrade_call(

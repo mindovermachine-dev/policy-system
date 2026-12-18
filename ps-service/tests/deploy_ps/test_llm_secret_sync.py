@@ -26,7 +26,6 @@ if TYPE_CHECKING:
 SUBSCRIPTION_ID = "11111111-2222-3333-4444-555555555555"
 LLM_SECRET_NAME = "policy-system-llm-credentials"
 DEFAULT_KEY1 = "FAKE-KEY-1-INITIAL"
-AZURE_API_VERSION_LITERAL = "preview"
 
 
 def _hash8(subscription_id: str) -> str:
@@ -57,7 +56,7 @@ def _llm_secret_apply_output_lines(fixture: DeployPsFixture) -> list[str]:
     ]
 
 
-def test_writes_llm_secret_with_underscore_keys_from_the_three_dash_named_kv_secrets(
+def test_writes_llm_secret_with_only_the_api_key_from_the_dash_named_kv_secret(
     deploy_ps_fixture: DeployPsFixture,
 ) -> None:
     _seed(deploy_ps_fixture)
@@ -69,8 +68,10 @@ def test_writes_llm_secret_with_underscore_keys_from_the_three_dash_named_kv_sec
     manifest = deploy_ps_fixture.read_kubectl_applied("Secret", LLM_SECRET_NAME)
     assert manifest is not None, "kubectl apply -f - was never called for the LLM Secret"
     assert f'AZURE_API_KEY: "{DEFAULT_KEY1}"' in manifest
-    assert f'AZURE_API_BASE: "{expected_endpoint}"' in manifest
-    assert f'AZURE_API_VERSION: "{AZURE_API_VERSION_LITERAL}"' in manifest
+    # The address and the version are settings the chart takes from values, never Secret keys.
+    assert "AZURE_API_BASE" not in manifest
+    assert "AZURE_API_VERSION" not in manifest
+    assert expected_endpoint not in manifest
     # The dash-named Key Vault secret names never leak into the Secret manifest itself -- only
     # the underscore-keyed, chart-consumable env-var names do.
     assert "AZURE-API-KEY" not in manifest

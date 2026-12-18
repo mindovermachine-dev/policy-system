@@ -93,8 +93,11 @@ kubectl delete serviceaccount install-agent --namespace policy-system
 
 You need:
 
-- **A Kubernetes cluster** with a default storage class and an NGINX or Traefik ingress controller.
-  Other ingress controllers have not been tested.
+- **A Kubernetes cluster** with a default storage class (or an existing class named in
+  [`durableStorageClass.existingClassName`](../../reference/helm-values/#durable-storage)) and an NGINX or Traefik ingress controller.
+  Other ingress controllers have not been tested. On a cluster with a Gateway instead, see
+  [Use Gateway API](#use-gateway-api).
+  To fill the credentials from a secret store, see [Use External Secrets](#use-external-secrets).
 - **[kubectl](https://kubernetes.io/docs/tasks/tools/) and [Helm](https://helm.sh/docs/intro/install/)**,
   connected to the cluster.
 - **A hostname**, such as `ps.example.com`, that points to the ingress controller. It must also
@@ -138,14 +141,12 @@ Enter the key when the terminal waits for it. It is not shown.
 read -rs AZURE_API_KEY
 ```
 
-Replace `<your-resource>` with the name of your Azure OpenAI resource:
-
 ```bash
 kubectl create secret generic policy-system-llm --namespace policy-system \
-  --from-literal=AZURE_API_KEY="$AZURE_API_KEY" \
-  --from-literal=AZURE_API_BASE="https://<your-resource>.cognitiveservices.azure.com/" \
-  --from-literal=AZURE_API_VERSION="preview"
+  --from-literal=AZURE_API_KEY="$AZURE_API_KEY"
 ```
+
+The address of your Azure OpenAI resource is not a secret. You set it in your values file in the next step.
 
 ## 4. Write your values file
 
@@ -180,6 +181,8 @@ llm:
   model: gpt-5.4-mini
   embedModel: text-embedding-3-large
   existingSecret: policy-system-llm
+  azure:
+    apiBase: https://<your-resource>.cognitiveservices.azure.com/
 
 falkordb:
   browser:
@@ -191,6 +194,14 @@ authentik:
     env:
       - name: AUTHENTIK_WEB__PATH
         value: /auth/
+      - name: AUTHENTIK_POSTGRESQL__HOST
+        value: policy-system-authentik-postgres
+      - name: AUTHENTIK_POSTGRESQL__PORT
+        value: "5432"
+      - name: AUTHENTIK_POSTGRESQL__USER
+        value: authentik
+      - name: AUTHENTIK_POSTGRESQL__NAME
+        value: authentik
 ```
 
 If you use a private certificate authority, add its
@@ -198,6 +209,7 @@ If you use a private certificate authority, add its
 
 Change these if they differ on your side:
 
+- `llm.azure.apiBase`: replace `<your-resource>` with the name of your Azure OpenAI resource.
 - `ingress.className`: the class of your ingress controller.
 - `llm.model` and `llm.embedModel`: the names of your Azure deployments. To use Ollama instead, see
   [Connect a language model](../language-model/).
@@ -275,6 +287,66 @@ localCa:
 ```
 
 Every user's computer must trust the same authority.
+
+## Use Gateway API
+
+Use this when your cluster has a Gateway and no ingress controller. In step 4, replace the `ingress` block in `values.yaml` with:
+
+```yaml
+gatewayApi:
+  enabled: true
+  parentRef:
+    name: <your-gateway>
+    namespace: <gateway-namespace>
+    listener: https
+```
+
+Replace `<your-gateway>` with the name of your Gateway and `<gateway-namespace>` with its namespace. Set `listener` to the name of its
+HTTPS listener. Omit `namespace` if the Gateway is in `policy-system`.
+
+The chart creates one `HTTPRoute` for PS Service and one for Authentik, both for the host of `psService.publicUrl`. The Gateway must
+terminate TLS for that host. The [values reference](../../reference/helm-values/#gateway-api) lists the settings.
+
+The repository installs the chart behind an Envoy Gateway on a kind cluster in CI. `deploy/kind-gateway/` holds the Gateway and the
+values that it uses.
+
+## Use External Secrets
+
+Use this when the External Secrets Operator runs in your cluster and the credentials are in a secret store. You create the store and
+one remote secret for each credential. In step 4, add this to `values.yaml`, and leave out `llm.azure.apiKey`:
+
+```yaml
+externalSecrets:
+  enabled: true
+  storeKind: ClusterSecretStore
+  storeName: <your-store>
+  remoteKeys:
+    llmApiKey: <remote-key>
+    psPostgresAdminPassword: <remote-key>
+    psPostgresStatePassword: <remote-key>
+    psPostgresSigningPassword: <remote-key>
+    authentikApiToken: <remote-key>
+    authentikSecretKey: <remote-key>
+    authentikPostgresPassword: <remote-key>
+```
+
+Replace `<your-store>` with the name of your store, and set `storeKind` to `SecretStore` if it is namespaced. Replace each
+`<remote-key>` with the key of that credential in the store.
+
+The chart creates the `ExternalSecret` objects and none of the Secrets that would hold the credentials. Helm does not wait for the
+operator, so the pods start once the operator has created the Secrets. If a remote key is empty, the install stops and names it. The
+[values reference](../../reference/helm-values/#external-secrets) lists the settings and the Secret each one creates.
+
+## Start from the non-Azure example
+
+Use this on a cluster that is not Azure, with a Gateway and a secret store.
+
+1. Copy `charts/policy-system/values-non-azure.yaml` and replace every `example.com` value and every name in it with your own.
+2. Save the copy as `values.yaml`, and skip the rest of step 4.
+
+The file uses an existing storage class, [Gateway API](#use-gateway-api) routes and [External Secrets](#use-external-secrets). It
+renders no `Ingress` and no NodePort Service. The [values reference](../../reference/helm-values/#example-for-a-non-azure-cluster)
+lists what it sets.
 
 ## Next steps
 

@@ -1,0 +1,59 @@
+# Values for the Gateway API check (scripts/ci/kind-gateway-install.sh): the chart behind the
+# Gateway of deploy/kind-gateway/gateway.yaml, with Authentik on the same host under /auth. Use
+# release name policy-system. The script adds the credentials that this file leaves out.
+isProductionProfile: true
+
+durableStorageClass:
+  existingClassName: standard
+
+falkordb:
+  persistence:
+    enabled: true
+  browser:
+    enabled: false
+
+psService:
+  service:
+    type: ClusterIP
+  publicUrl: https://ps.gateway.test
+  auth:
+    issuer: https://ps.gateway.test/auth/application/o/ps-cli/
+    audience: ps-cli
+    cliClientId: ps-cli
+  authzBootstrapOwner:
+    subject: owner@example.com
+    issuer: https://ps.gateway.test/auth/application/o/ps-cli/
+  authentik:
+    publicUrl: https://ps.gateway.test/auth
+    baseUrl: http://policy-system-authentik-server/auth
+  # The Gateway certificate comes from a CA made for the run; PS Service must trust it to read
+  # the discovery document of the issuer.
+  localCa:
+    secretName: gateway-ca
+
+llm:
+  provider: azure
+  azure:
+    apiBase: https://llm.invalid
+
+psPostgres:
+  persistence:
+    durableStorageClass:
+      enabled: true
+
+authentik:
+  enabled: true
+  postgres:
+    persistence:
+      durableStorageClass:
+        enabled: true
+  server:
+    service:
+      type: ClusterIP
+
+gatewayApi:
+  enabled: true
+  parentRef:
+    name: public-gateway
+    namespace: gateway-system
+    listener: https
