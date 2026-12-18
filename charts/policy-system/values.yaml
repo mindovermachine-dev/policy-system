@@ -323,6 +323,10 @@ externalSecrets:
   storeName: ""
   # How often the operator re-reads the remote keys.
   refreshInterval: 1h
+  # Property to read in every remote key, or empty for the whole value. Vault and
+  # OpenBao (KV v2) return the whole entry as JSON without one: set it to the field
+  # that holds each credential, e.g. `value` (issue #492).
+  remoteProperty: ""
   # Remote key of each credential in the store.
   remoteKeys:
     # AZURE_API_KEY. Needed with llm.provider azure.
