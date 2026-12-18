@@ -164,14 +164,6 @@ spec:
             env:
               - name: AUTHENTIK_WEB__PATH
                 value: /auth/
-              - name: AUTHENTIK_POSTGRESQL__HOST
-                value: policy-system-authentik-postgres
-              - name: AUTHENTIK_POSTGRESQL__PORT
-                value: "5432"
-              - name: AUTHENTIK_POSTGRESQL__USER
-                value: authentik
-              - name: AUTHENTIK_POSTGRESQL__NAME
-                value: authentik
   destination:
     server: https://kubernetes.default.svc
     namespace: policy-system
