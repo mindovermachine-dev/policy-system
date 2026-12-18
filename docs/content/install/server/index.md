@@ -194,14 +194,6 @@ authentik:
     env:
       - name: AUTHENTIK_WEB__PATH
         value: /auth/
-      - name: AUTHENTIK_POSTGRESQL__HOST
-        value: policy-system-authentik-postgres
-      - name: AUTHENTIK_POSTGRESQL__PORT
-        value: "5432"
-      - name: AUTHENTIK_POSTGRESQL__USER
-        value: authentik
-      - name: AUTHENTIK_POSTGRESQL__NAME
-        value: authentik
 ```
 
 If you use a private certificate authority, add its
