@@ -38,6 +38,7 @@ COPIED_FILES = (
     Path("scripts/lib/authentik-owner.sh"),
     Path("scripts/lib/chart-version.sh"),
     Path("scripts/lib/local-tls.sh"),
+    Path("charts/policy-system/values-eval.yaml"),
 )
 
 # Coreutils and friends the scripts and libs call. Everything else (kubectl, helm, jq,
@@ -173,8 +174,8 @@ exit 0
 """
 
 FAKE_HELM = r"""#!/usr/bin/env bash
-# Recording fake helm: `upgrade --install <release> <chart> -f <values.json>` stores the values
-# file; `status`/`get values` answer from it. The script hands helm one JSON values file.
+# Recording fake helm: `upgrade --install <release> <chart> -f <eval.yaml> -f <values.json>` stores
+# the last values file, the script's JSON; `status`/`get values` answer from it.
 printf '%s\n' "$*" >> "$PS_TEST_HELM_LOG"
 state="$PS_TEST_HELM_STATE_DIR"
 mkdir -p "$state"

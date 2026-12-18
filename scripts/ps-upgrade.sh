@@ -6,6 +6,8 @@
 # values the release already has (everything the deploy script or an operator supplied at install:
 # auth, bootstrap owner, Authentik URLs, local-TLS settings) are kept, then the flags below
 # override. A plain `helm upgrade` would reset every value not re-supplied to the chart default.
+# Each branch also passes its profile file (values-eval.yaml or values-azure.yaml), so a release
+# installed before the profile split gets the settings of its profile again.
 # Environment is detected from the active kubectl context, same kind-* convention
 # scripts/sync-llm-secrets-to-kind.sh already uses to distinguish evaluator from a real cluster.
 #
@@ -45,7 +47,8 @@ readonly EXIT_FAILURE=1
 readonly RELEASE_NAME="policy-system"
 readonly CHART_REF="oci://ghcr.io/mindovermachine-dev/charts/policy-system"
 readonly LLM_SECRET="policy-system-llm-credentials"
-readonly PROD_VALUES_FILE="${REPO_ROOT}/charts/policy-system/values-prod.yaml"
+readonly AZURE_VALUES_FILE="${REPO_ROOT}/charts/policy-system/values-azure.yaml"
+readonly EVAL_VALUES_FILE="${REPO_ROOT}/charts/policy-system/values-eval.yaml"
 
 require_command() {
   command -v "$1" >/dev/null 2>&1 || {
@@ -82,6 +85,7 @@ upgrade_local_test() {
   set_chart_version_args "$SCRIPT_DIR" "$CHART_REF"
   helm upgrade --install "$RELEASE_NAME" "$CHART_REF" \
     ${chart_version_args[@]+"${chart_version_args[@]}"} \
+    -f "$EVAL_VALUES_FILE" \
     --reset-then-reuse-values \
     --set llm.existingSecret="$LLM_SECRET" --wait --wait-for-jobs --timeout 15m
 }
@@ -95,7 +99,7 @@ upgrade_production() {
   set_chart_version_args "$SCRIPT_DIR" "$CHART_REF"
   helm upgrade --install "$RELEASE_NAME" "$CHART_REF" \
     ${chart_version_args[@]+"${chart_version_args[@]}"} \
-    -f "$PROD_VALUES_FILE" \
+    -f "$AZURE_VALUES_FILE" \
     --reset-then-reuse-values \
     --set llm.existingSecret="$LLM_SECRET" \
     --wait --wait-for-jobs --timeout 15m

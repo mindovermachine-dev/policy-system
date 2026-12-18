@@ -23,7 +23,8 @@ CHART = "charts/policy-system"
 REFERENCE = "docs/content/reference/helm-values/index.md"
 
 VALUES = "psService:\n  port: 8000\n  mode: fast\n"
-PROD_VALUES = "psService:\n  mode: strict\n"
+AZURE_VALUES = "psService:\n  mode: strict\n"
+EVAL_VALUES = "psService:\n  port: 9000\n"
 TEMPLATE = "port: {{ .Values.psService.port }}\nmode: {{ .Values.psService.mode }}\n"
 REFERENCE_TEXT = "| `psService.port` | `8000` | Port. |\n| `psService.mode` | `fast` | Mode. |\n"
 CODE = 'PORT = "PS_PORT"\n'
@@ -54,7 +55,8 @@ def _write(root: Path, relative: str, content: str) -> None:
 def tree(tmp_path: Path) -> Path:
     """A small repository tree on which every rule passes."""
     _write(tmp_path, f"{CHART}/values.yaml", VALUES)
-    _write(tmp_path, f"{CHART}/values-prod.yaml", PROD_VALUES)
+    _write(tmp_path, f"{CHART}/values-azure.yaml", AZURE_VALUES)
+    _write(tmp_path, f"{CHART}/values-eval.yaml", EVAL_VALUES)
     _write(tmp_path, f"{CHART}/templates/deployment.yaml", TEMPLATE)
     _write(tmp_path, REFERENCE, REFERENCE_TEXT)
     _write(tmp_path, "ps-service/src/ps_service/config.py", CODE)
@@ -128,22 +130,35 @@ def test_chart_value_no_template_reads_fails_naming_the_rule(
 def test_production_override_missing_from_default_values_fails_naming_the_rule(
     tree: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    _write(tree, f"{CHART}/values-prod.yaml", PROD_VALUES + "  stray: 1\n")
+    _write(tree, f"{CHART}/values-azure.yaml", AZURE_VALUES + "  stray: 1\n")
     _write(tree, REFERENCE, REFERENCE_TEXT + "| `psService.stray` | `1` | Stray. |\n")
 
     code, out = _run(tree, capsys)
 
     assert code == 1
-    assert "RULE helm-prod-orphan" in out
+    assert "RULE helm-profile-orphan" in out
     assert "psService.stray" in out
+
+
+def test_eval_override_missing_from_default_values_fails_naming_the_rule(
+    tree: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _write(tree, f"{CHART}/values-eval.yaml", EVAL_VALUES + "  stray: 1\n")
+    _write(tree, REFERENCE, REFERENCE_TEXT + "| `psService.stray` | `1` | Stray. |\n")
+
+    code, out = _run(tree, capsys)
+
+    assert code == 1
+    assert "RULE helm-profile-orphan" in out
+    assert f"{CHART}/values-eval.yaml" in out
 
 
 def test_production_override_in_the_pass_through_baseline_is_accepted(
     tree: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     baselined = "authentik.global.env"
-    assert baselined in drift.PROD_ORPHAN_BASELINE
-    _write(tree, f"{CHART}/values-prod.yaml", PROD_VALUES + "authentik:\n  global:\n    env: 1\n")
+    assert baselined in drift.PROFILE_ORPHAN_BASELINE
+    _write(tree, f"{CHART}/values-azure.yaml", AZURE_VALUES + "authentik:\n  global:\n    env: 1\n")
     _write(tree, REFERENCE, REFERENCE_TEXT + f"| `{baselined}` | | Pass-through. |\n")
 
     code, out = _run(tree, capsys)

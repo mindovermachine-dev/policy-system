@@ -1,11 +1,11 @@
-suite: prod profile
+suite: azure profile
 values:
-  - ../values-prod.yaml
+  - ../values-azure.yaml
 set:
   llm.provider: azure
   llm.azure.apiKey: test-azure-key
   llm.azure.apiBase: https://example-test.openai.azure.com/
-  # Prod never uses localTestBypass — simulate a real IdP config so the
+  # Production never uses localTestBypass — simulate a real IdP config so the
   # ps-service-deployment.yaml fail-closed guards (#58, #144) don't block
   # unrelated assertions in this suite.
   psService.auth.issuer: https://example-issuer.test
@@ -30,7 +30,7 @@ templates:
   - falkordb-storageclass.yaml
   - authentik-postgres-storageclass.yaml
 tests:
-  - it: the prod values alone render Azure Premium SSD StorageClasses
+  - it: the azure values alone render Azure Premium SSD StorageClasses
     asserts:
       - equal:
           path: provisioner
@@ -57,13 +57,13 @@ tests:
           value: Premium_LRS
         template: authentik-postgres-storageclass.yaml
 
-  - it: falkordb deployment uses the pinned image from values.yaml under prod values
+  - it: falkordb deployment uses the pinned image from values.yaml under azure values
     template: falkordb-deployment.yaml
     asserts:
       - equal:
           path: spec.template.spec.containers[0].image
           value: falkordb/falkordb:6.4.0
-  - it: falkordb browser service does not render under prod values
+  - it: falkordb browser service does not render under azure values
     template: falkordb-browser-service.yaml
     asserts:
       - hasDocuments:
@@ -96,7 +96,7 @@ tests:
       - notExists:
           path: stringData.AZURE_API_BASE
 
-  - it: prod profile renders the Azure model pair by default
+  - it: azure profile renders the Azure model pair by default
     template: ps-service-deployment.yaml
     asserts:
       - equal:
@@ -106,7 +106,7 @@ tests:
           path: spec.template.spec.containers[0].env[?(@.name=="PS_LLMINTERFACE_EMBED_MODEL")].value
           value: azure/text-embedding-3-large
 
-  - it: authentik server Service remains ClusterIP under prod values
+  - it: authentik server Service remains ClusterIP under azure values
     template: charts/authentik/templates/server/service.yaml
     asserts:
       - equal:
@@ -117,10 +117,10 @@ tests:
       - notExists:
           path: spec.ports[1].nodePort
 
-  # Issue #165 D-03: values-prod.yaml sets authentik.global.env (a list; Helm replaces lists, it
-  # never merges them), so the bootstrap token must live in a key prod does not override, or prod
+  # Issue #165 D-03: profiles set authentik.global.env (a list; Helm replaces lists, it never
+  # merges them), so the bootstrap token must live in a key no profile overrides, or a profile
   # silently loses one of the two entries.
-  - it: authentik server and worker keep BOTH the /auth/ web path and the bootstrap token under prod values
+  - it: authentik server and worker keep BOTH the /auth/ web path and the bootstrap token under azure values
     set:
       authentik.enabled: true
     template: charts/authentik/templates/server/deployment.yaml
@@ -132,7 +132,7 @@ tests:
           path: spec.template.spec.containers[0].env[?(@.name=="AUTHENTIK_BOOTSTRAP_TOKEN")].valueFrom.secretKeyRef.name
           value: policy-system-authentik-api-token
 
-  - it: authentik worker keeps both env entries under prod values too
+  - it: authentik worker keeps both env entries under azure values too
     set:
       authentik.enabled: true
     template: charts/authentik/templates/worker/deployment.yaml
@@ -159,7 +159,7 @@ tests:
           path: spec.template.spec.containers[0].env[?(@.name=="PS_CURATEDSOURCE_ALLOW_INSECURE_HTTP")].value
           value: "false"
 
-  - it: falkordb keeps its default resources under prod values
+  - it: falkordb keeps its default resources under azure values
     template: falkordb-deployment.yaml
     asserts:
       - equal:
@@ -171,7 +171,7 @@ tests:
             limits:
               memory: 1Gi
 
-  - it: ps-postgres keeps its default resources under prod values
+  - it: ps-postgres keeps its default resources under azure values
     template: ps-postgres-deployment.yaml
     asserts:
       - equal:
@@ -183,7 +183,7 @@ tests:
             limits:
               memory: 512Mi
 
-  - it: authentik postgres keeps its default resources under prod values
+  - it: authentik postgres keeps its default resources under azure values
     template: authentik-postgres-deployment.yaml
     set:
       authentik.enabled: true
@@ -197,7 +197,7 @@ tests:
             limits:
               memory: 512Mi
 
-  - it: provision job keeps its default resources under prod values
+  - it: provision job keeps its default resources under azure values
     template: ps-state-provision-job.yaml
     asserts:
       - equal:
@@ -209,7 +209,7 @@ tests:
             limits:
               memory: 256Mi
 
-  - it: authentik server keeps its default resources under prod values
+  - it: authentik server keeps its default resources under azure values
     template: charts/authentik/templates/server/deployment.yaml
     set:
       authentik.enabled: true
@@ -223,7 +223,7 @@ tests:
             limits:
               memory: 1Gi
 
-  - it: authentik worker keeps its default resources under prod values
+  - it: authentik worker keeps its default resources under azure values
     template: charts/authentik/templates/worker/deployment.yaml
     set:
       authentik.enabled: true
@@ -237,7 +237,7 @@ tests:
             limits:
               memory: 512Mi
 
-  - it: ps-service keeps its default resources under prod values
+  - it: ps-service keeps its default resources under azure values
     template: ps-service-deployment.yaml
     asserts:
       - equal:

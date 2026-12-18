@@ -6,10 +6,11 @@ Four rules, each reported with its rule id:
   nowhere in the chart, the scripts, the CI configuration, `.env.example` or the documentation.
 - `helm-value-unused`: a leaf key of `charts/policy-system/values.yaml` that no chart template
   reads as `.Values.<path>`.
-- `helm-prod-orphan`: a key of `values-prod.yaml` that `values.yaml` does not declare. Keys that
-  pass through to a sub-chart are listed in `PROD_ORPHAN_BASELINE` with the reason.
-- `helm-value-undocumented`: a leaf key of either values file that the values reference
-  document does not name in backticks.
+- `helm-profile-orphan`: a key of a profile file (`values-eval.yaml`, `values-azure.yaml`) that
+  `values.yaml` does not declare. Keys that pass through to a sub-chart are listed in
+  `PROFILE_ORPHAN_BASELINE` with the reason.
+- `helm-value-undocumented`: a leaf key of `values.yaml` or a profile file that the values
+  reference document does not name in backticks.
 
 The scan reads files as text and parses the values files with `yaml.safe_load`. It never
 imports or executes scanned code.
@@ -52,7 +53,8 @@ SKIPPED_DIRS = frozenset({"__pycache__", "node_modules", ".venv", ".git"})
 SKIPPED_SUFFIXES = (".pyc", ".png", ".gz", ".tgz", ".jpg", ".ico")
 CHART_DIR = "charts/policy-system"
 REFERENCE_DOC = "docs/content/reference/helm-values/index.md"
-PROD_ORPHAN_BASELINE: dict[str, str] = {
+PROFILE_FILES = ("values-eval.yaml", "values-azure.yaml")
+PROFILE_ORPHAN_BASELINE: dict[str, str] = {
     "authentik.global.env": "passed through to the Authentik sub-chart, which defines the key",
 }
 
@@ -258,8 +260,8 @@ def find_helm_value_unused(root: Path) -> list[Finding]:
     ]
 
 
-def find_helm_prod_orphan(root: Path) -> list[Finding]:
-    """Find production override keys that the default values file does not declare.
+def find_helm_profile_orphan(root: Path) -> list[Finding]:
+    """Find profile file keys that the default values file does not declare.
 
     Args:
         root: Repository root.
@@ -268,17 +270,17 @@ def find_helm_prod_orphan(root: Path) -> list[Finding]:
         One finding per undeclared key that is not in the baseline.
     """
     declared = set(_leaves(_load_values(root, "values.yaml")))
-    relative = f"{CHART_DIR}/values-prod.yaml"
     return [
         Finding(
-            "helm-prod-orphan",
-            relative,
-            _key_line(root, relative, leaf),
-            f"production override {leaf} has no counterpart in values.yaml",
-            "declare the key in values.yaml or add it to PROD_ORPHAN_BASELINE with a reason",
+            "helm-profile-orphan",
+            f"{CHART_DIR}/{name}",
+            _key_line(root, f"{CHART_DIR}/{name}", leaf),
+            f"profile override {leaf} has no counterpart in values.yaml",
+            "declare the key in values.yaml or add it to PROFILE_ORPHAN_BASELINE with a reason",
         )
-        for leaf in _leaves(_load_values(root, "values-prod.yaml"))
-        if leaf not in PROD_ORPHAN_BASELINE and not _related(leaf, declared)
+        for name in PROFILE_FILES
+        for leaf in _leaves(_load_values(root, name))
+        if leaf not in PROFILE_ORPHAN_BASELINE and not _related(leaf, declared)
     ]
 
 
@@ -289,12 +291,12 @@ def find_helm_value_undocumented(root: Path) -> list[Finding]:
         root: Repository root.
 
     Returns:
-        One finding per undocumented leaf of either values file.
+        One finding per undocumented leaf of values.yaml or a profile file.
     """
     named = set(_BACKTICKED_KEY_PATTERN.findall(_read(root / REFERENCE_DOC)))
     findings: list[Finding] = []
     seen: set[str] = set()
-    for name in ("values.yaml", "values-prod.yaml"):
+    for name in ("values.yaml", *PROFILE_FILES):
         relative = f"{CHART_DIR}/{name}"
         for leaf in _leaves(_load_values(root, name)):
             if leaf in seen or _related(leaf, named):
@@ -324,7 +326,7 @@ def run_checks(root: Path) -> list[Finding]:
     return [
         *find_env_var_unlisted(root),
         *find_helm_value_unused(root),
-        *find_helm_prod_orphan(root),
+        *find_helm_profile_orphan(root),
         *find_helm_value_undocumented(root),
     ]
 

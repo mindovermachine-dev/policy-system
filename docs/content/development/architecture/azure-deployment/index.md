@@ -123,13 +123,14 @@ operator with only `Contributor` passes the permission check in step 3 but fails
 
 ## Helm release
 
-The script installs the published chart with `charts/policy-system/values-prod.yaml`, read from the chart folder and not from a copy
+The script installs the published chart with `charts/policy-system/values-azure.yaml`, read from the chart folder and not from a copy
 that could differ. This profile turns on Authentik and
-[disks that survive the volume claim](../../../reference/helm-values/#durable-storage), and turns off the FalkorDB browser.
+[disks that survive the volume claim](../../../reference/helm-values/#durable-storage). The FalkorDB browser is already off in
+`values.yaml`, the production-safe base.
 
 On top of that, the script sets the [values that it manages](../../../operate/production/#values-that-the-script-manages).
 All of them are known once the hostname is. On a new run it compares only these values with the release. Comparing
-all values would always find a difference, because the release also holds those of `values-prod.yaml`.
+all values would always find a difference, because the release also holds those of `values-azure.yaml`.
 
 A deploy bundle installs the chart of its own release, and refuses to downgrade. A clone installs the newest published chart. See
 [when the deploy script upgrades](../../../operate/production/#when-the-deploy-script-upgrades).
@@ -303,7 +304,7 @@ The script trusts the operator's computer and subscription. The result is differ
 
 ### Not verified on Azure
 
-The script and `values-prod.yaml` were run on `kind`, with a stand-in for `az` and without cert-manager and Let's Encrypt. That run showed that the eight paths work, that
+The script and its Azure values file were run on `kind`, with a stand-in for `az` and without cert-manager and Let's Encrypt. That run showed that the eight paths work, that
 the admin paths are blocked and that a passkey can be registered through the Ingress. Its Ingresses were applied by the script. Those that the chart creates now
 are covered by unit tests only.
 

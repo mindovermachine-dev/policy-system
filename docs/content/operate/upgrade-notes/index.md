@@ -16,7 +16,8 @@ These notes apply to the evaluator and to production. For the upgrade steps, see
 | [Owner links from before the upgrade](#owner-links-from-before-the-upgrade) | Upgrades to a release whose registration ends on `/enrolled` |
 | [Authentik API token](#authentik-api-token) | Instances that were installed when the chart still had a fixed API token |
 | [Client status endpoint](#client-status-endpoint) | Upgrades from a release whose PS Service served `/health` and `/ready` |
-| [Settings moved out of Secrets](#settings-moved-out-of-secrets) | Instances whose `existingSecret`s hold the Azure address, the Authentik database address, or that use per-component durable classes without `values-prod.yaml` |
+| [Settings moved out of Secrets](#settings-moved-out-of-secrets) | Instances whose `existingSecret`s hold the Azure address, the Authentik database address, or that use per-component durable classes without `values-azure.yaml` |
+| [Values profiles](#values-profiles) | Upgrades from 12.x that run `helm` by hand, with no `-f` file or with `-f values-prod.yaml` |
 | [Graph mutation log](#graph-mutation-log) | Every upgrade, and new installations |
 
 ## Postgres 16 data
@@ -378,11 +379,38 @@ Run `scripts/sync-llm-secrets-to-kind.sh` once before you upgrade. It creates th
 
 ### Durable storage class
 
-The Azure provisioner and parameters of the durable storage classes moved from `values.yaml` to `values-prod.yaml`. A custom value
-set that enables a per-component durable class without `values-prod.yaml` now fails the render and names
-`durableStorageClass.provisioner`. Add `values-prod.yaml` to your values, or set a provisioner or an existing class name.
+The Azure provisioner and parameters of the durable storage classes moved from `values.yaml` to `values-azure.yaml`. A custom value
+set that enables a per-component durable class without `values-azure.yaml` now fails the render and names
+`durableStorageClass.provisioner`. Add `values-azure.yaml` to your values, or set a provisioner or an existing class name.
 
 For the values, see [Language model](../../reference/helm-values/#language-model) and [Durable storage](../../reference/helm-values/#durable-storage) in the values reference.
+
+## Values profiles
+
+`values.yaml` is now safe for production, and each profile has its own file:
+
+| File | Profile |
+| --- | --- |
+| `values.yaml` | The production-safe base. An install with no `-f` file renders it. |
+| `values-eval.yaml` | The evaluator on kind. It holds the settings that were the defaults of `values.yaml`. |
+| `values-azure.yaml` | Production on Azure. It was named `values-prod.yaml`. |
+| `values-non-azure.yaml` | Production on a cluster that is not Azure. It is unchanged. |
+
+The base now sets `isProductionProfile: true`, renders no FalkorDB browser, and sets no `AUTHENTIK_LISTEN__TRUSTED_PROXY_CIDRS` for
+Authentik. `values-eval.yaml` sets all three as the defaults did before.
+
+`scripts/deploy-ps-eval.sh`, `scripts/deploy-ps-prod.sh` and `scripts/ps-upgrade.sh` pass the right file. If you use only these
+scripts, you have nothing to do.
+
+### What to do
+
+If you run `helm install` or `helm upgrade` yourself, change the command before the upgrade:
+
+1. If the release is an evaluator on kind, add `-f charts/policy-system/values-eval.yaml` before your own values files.
+2. If the command has `-f values-prod.yaml`, replace it with `-f charts/policy-system/values-azure.yaml`.
+
+An evaluator release that is upgraded without `values-eval.yaml` loses the FalkorDB browser and the trusted proxy addresses of
+Authentik. It also refuses `psService.curatedSource.allowInsecureHttp=true`.
 
 ## Graph mutation log
 

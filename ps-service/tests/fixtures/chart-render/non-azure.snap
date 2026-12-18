@@ -143,122 +143,6 @@ metadata:
     app.kubernetes.io/version: "2.1.0"
 
 ---
-# Source: policy-system/templates/authentik-api-token-secret.yaml
-apiVersion: v1
-kind: Secret
-metadata:
-  name: ps-policy-system-authentik-api-token
-  labels:
-    helm.sh/chart: policy-system-<chart-version>
-    app.kubernetes.io/name: policy-system
-    app.kubernetes.io/instance: ps
-    app.kubernetes.io/managed-by: Helm
-    app.kubernetes.io/component: ps-service
-type: Opaque
-stringData:
-  # Key name matches the env var it ultimately becomes (PS_AUTHENTIK_API_TOKEN),
-  # same convention ps-postgres-secret.yaml's PS_PASSKEYSIGNING_POSTGRES_PASSWORD
-  # key follows. ONE generated value (lookup+randAlphaNum, survives upgrades),
-  # consumed by PS Service's PS_AUTHENTIK_API_TOKEN (issue #140: its own service
-  # credential for Authentik's invitation-stage API) AND by Authentik's
-  # AUTHENTIK_BOOTSTRAP_TOKEN (issue #165), so Authentik creates an API token
-  # equal to the one PS Service sends. Authentik applies the bootstrap token
-  # once per tenant (first start); it does not rotate.
-  # The retired chart placeholder is treated as absent so an upgraded release
-  # never keeps a publicly known literal as its live credential (F-1).
-  PS_AUTHENTIK_API_TOKEN: "<generated>"
-
----
-# Source: policy-system/templates/authentik-credentials-secret.yaml
-apiVersion: v1
-kind: Secret
-metadata:
-  name: ps-policy-system-authentik-credentials
-  labels:
-    helm.sh/chart: policy-system-<chart-version>
-    app.kubernetes.io/name: policy-system
-    app.kubernetes.io/instance: ps
-    app.kubernetes.io/managed-by: Helm
-    app.kubernetes.io/component: authentik-credentials
-type: Opaque
-stringData:
-  # Generated once via lookup+randAlphaNum (issue #159) -- see
-  # policy-system.generateOrReuseSecretValue's own doc comment (_helpers.tpl) for the
-  # mechanism. AUTHENTIK_SECRET_KEY is Django's session-signing key (>=60 chars,
-  # AC-BI-007, matching the bash-generated entropy this replaces). Consumed by the
-  # upstream `authentik` dependency's server/worker Deployments exclusively via
-  # envFrom once authentik.authentik.existingSecret.secretName resolves to this
-  # Secret's name (see values.yaml/values-prod.yaml).
-  AUTHENTIK_SECRET_KEY: "<generated>"
-  # >=32 chars (AC-BI-007). Also consumed by authentik-postgres-deployment.yaml's own
-  # POSTGRES_PASSWORD secretKeyRef against this exact Secret/key (one source of truth).
-  AUTHENTIK_POSTGRESQL__PASSWORD: "<generated>"
-
----
-# Source: policy-system/templates/ps-postgres-secret.yaml
-apiVersion: v1
-kind: Secret
-metadata:
-  name: ps-policy-system-ps-postgres-admin-credentials
-  labels:
-    helm.sh/chart: policy-system-<chart-version>
-    app.kubernetes.io/name: policy-system
-    app.kubernetes.io/instance: ps
-    app.kubernetes.io/managed-by: Helm
-    app.kubernetes.io/component: ps-postgres
-type: Opaque
-stringData:
-  POSTGRES_PASSWORD: "<generated>"
-
----
-# Source: policy-system/templates/ps-postgres-secret.yaml
-apiVersion: v1
-kind: Secret
-metadata:
-  name: ps-policy-system-ps-postgres-state-credentials
-  labels:
-    helm.sh/chart: policy-system-<chart-version>
-    app.kubernetes.io/name: policy-system
-    app.kubernetes.io/instance: ps
-    app.kubernetes.io/managed-by: Helm
-    app.kubernetes.io/component: ps-postgres
-type: Opaque
-stringData:
-  PS_STATE_POSTGRES_PASSWORD: "<generated>"
-
----
-# Source: policy-system/templates/ps-postgres-secret.yaml
-apiVersion: v1
-kind: Secret
-metadata:
-  name: ps-policy-system-ps-postgres-signing-credentials
-  labels:
-    helm.sh/chart: policy-system-<chart-version>
-    app.kubernetes.io/name: policy-system
-    app.kubernetes.io/instance: ps
-    app.kubernetes.io/managed-by: Helm
-    app.kubernetes.io/component: ps-postgres
-type: Opaque
-stringData:
-  PS_PASSKEYSIGNING_POSTGRES_PASSWORD: "<generated>"
-
----
-# Source: policy-system/templates/secret.yaml
-apiVersion: v1
-kind: Secret
-metadata:
-  name: ps-policy-system-llm-credentials
-  labels:
-    helm.sh/chart: policy-system-<chart-version>
-    app.kubernetes.io/name: policy-system
-    app.kubernetes.io/instance: ps
-    app.kubernetes.io/managed-by: Helm
-    app.kubernetes.io/component: ps-service
-type: Opaque
-stringData:
-  AZURE_API_KEY: "placeholder-api-key"
-
----
 # Source: policy-system/templates/authentik-blueprint-configmap.yaml
 apiVersion: v1
 kind: ConfigMap
@@ -272,7 +156,7 @@ metadata:
     app.kubernetes.io/component: authentik
 data:
   # Key must be .yaml/.yml-suffixed -- Authentik's own blueprint discovery
-  # (wired via authentik.blueprints.configMaps in values-prod.yaml) only
+  # (wired via authentik.blueprints.configMaps in values.yaml) only
   # scans keys with that suffix, applying them on startup and on change.
   authentik-blueprint.yaml: |-
     # Authentik declarative blueprint — issue #129, S4.
@@ -1353,60 +1237,6 @@ data:
     
 
 ---
-# Source: policy-system/templates/authentik-postgres-storageclass.yaml
-apiVersion: storage.k8s.io/v1
-kind: StorageClass
-metadata:
-  name: ps-policy-system-authentik-postgres-durable
-  labels:
-    helm.sh/chart: policy-system-<chart-version>
-    app.kubernetes.io/name: policy-system
-    app.kubernetes.io/instance: ps
-    app.kubernetes.io/managed-by: Helm
-    app.kubernetes.io/component: authentik-postgres
-provisioner: disk.csi.azure.com
-parameters:
-  skuName: Premium_LRS
-reclaimPolicy: Retain
-volumeBindingMode: WaitForFirstConsumer
-
----
-# Source: policy-system/templates/falkordb-storageclass.yaml
-apiVersion: storage.k8s.io/v1
-kind: StorageClass
-metadata:
-  name: ps-policy-system-falkordb-durable
-  labels:
-    helm.sh/chart: policy-system-<chart-version>
-    app.kubernetes.io/name: policy-system
-    app.kubernetes.io/instance: ps
-    app.kubernetes.io/managed-by: Helm
-    app.kubernetes.io/component: falkordb
-provisioner: disk.csi.azure.com
-parameters:
-  skuName: Premium_LRS
-reclaimPolicy: Retain
-volumeBindingMode: WaitForFirstConsumer
-
----
-# Source: policy-system/templates/ps-postgres-storageclass.yaml
-apiVersion: storage.k8s.io/v1
-kind: StorageClass
-metadata:
-  name: ps-policy-system-ps-postgres-durable
-  labels:
-    helm.sh/chart: policy-system-<chart-version>
-    app.kubernetes.io/name: policy-system
-    app.kubernetes.io/instance: ps
-    app.kubernetes.io/managed-by: Helm
-    app.kubernetes.io/component: ps-postgres
-provisioner: disk.csi.azure.com
-parameters:
-  skuName: Premium_LRS
-reclaimPolicy: Retain
-volumeBindingMode: WaitForFirstConsumer
-
----
 # Source: policy-system/templates/authentik-postgres-pvc.yaml
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -1421,7 +1251,7 @@ metadata:
 spec:
   accessModes:
     - ReadWriteOnce
-  storageClassName: "ps-policy-system-authentik-postgres-durable"
+  storageClassName: "standard"
   resources:
     requests:
       storage: 10Gi
@@ -1441,7 +1271,7 @@ metadata:
 spec:
   accessModes:
     - ReadWriteOnce
-  storageClassName: "ps-policy-system-falkordb-durable"
+  storageClassName: "standard"
   resources:
     requests:
       storage: 1Gi
@@ -1461,7 +1291,7 @@ metadata:
 spec:
   accessModes:
     - ReadWriteOnce
-  storageClassName: "ps-policy-system-ps-postgres-durable"
+  storageClassName: "standard"
   resources:
     requests:
       storage: 10Gi
@@ -2635,6 +2465,16 @@ spec:
               value: "azure/gpt-5.4-mini"
             - name: PS_LLMINTERFACE_EMBED_MODEL
               value: "azure/text-embedding-3-large"
+            - name: PS_AUTH_ISSUER
+              value: "https://ps.example.com/auth/application/o/policy-system/"
+            - name: PS_PUBLIC_URL
+              value: "https://ps.example.com"
+            - name: PS_AUTH_AUDIENCE
+              value: "ps-service"
+            - name: PS_AUTHZ_BOOTSTRAP_OWNER_SUBJECT
+              value: "first-owner-subject"
+            - name: PS_AUTHZ_BOOTSTRAP_OWNER_ISSUER
+              value: "https://ps.example.com/auth/application/o/policy-system/"
 
 ---
 # Source: policy-system/templates/ps-state-provision-job.yaml
@@ -2725,3 +2565,329 @@ spec:
             requests:
               cpu: 100m
               memory: 128Mi
+
+---
+# Source: policy-system/templates/external-secrets.yaml
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: ps-policy-system-llm-credentials
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+spec:
+  refreshInterval: "1h"
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: secret-store
+  target:
+    name: ps-policy-system-llm-credentials
+    creationPolicy: Owner
+  data:
+    - secretKey: AZURE_API_KEY
+      remoteRef:
+        key: "policy-system/llm-api-key"
+
+---
+# Source: policy-system/templates/external-secrets.yaml
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: ps-policy-system-ps-postgres-admin-credentials
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+spec:
+  refreshInterval: "1h"
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: secret-store
+  target:
+    name: ps-policy-system-ps-postgres-admin-credentials
+    creationPolicy: Owner
+  data:
+    - secretKey: POSTGRES_PASSWORD
+      remoteRef:
+        key: "policy-system/ps-postgres-admin-password"
+
+---
+# Source: policy-system/templates/external-secrets.yaml
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: ps-policy-system-ps-postgres-state-credentials
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+spec:
+  refreshInterval: "1h"
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: secret-store
+  target:
+    name: ps-policy-system-ps-postgres-state-credentials
+    creationPolicy: Owner
+  data:
+    - secretKey: PS_STATE_POSTGRES_PASSWORD
+      remoteRef:
+        key: "policy-system/ps-postgres-state-password"
+
+---
+# Source: policy-system/templates/external-secrets.yaml
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: ps-policy-system-ps-postgres-signing-credentials
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+spec:
+  refreshInterval: "1h"
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: secret-store
+  target:
+    name: ps-policy-system-ps-postgres-signing-credentials
+    creationPolicy: Owner
+  data:
+    - secretKey: PS_PASSKEYSIGNING_POSTGRES_PASSWORD
+      remoteRef:
+        key: "policy-system/ps-postgres-signing-password"
+
+---
+# Source: policy-system/templates/external-secrets.yaml
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: ps-policy-system-authentik-api-token
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+spec:
+  refreshInterval: "1h"
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: secret-store
+  target:
+    name: ps-policy-system-authentik-api-token
+    creationPolicy: Owner
+  data:
+    - secretKey: PS_AUTHENTIK_API_TOKEN
+      remoteRef:
+        key: "policy-system/authentik-api-token"
+
+---
+# Source: policy-system/templates/external-secrets.yaml
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: ps-policy-system-authentik-credentials
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+spec:
+  refreshInterval: "1h"
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: secret-store
+  target:
+    name: ps-policy-system-authentik-credentials
+    creationPolicy: Owner
+  data:
+    - secretKey: AUTHENTIK_SECRET_KEY
+      remoteRef:
+        key: "policy-system/authentik-secret-key"
+    - secretKey: AUTHENTIK_POSTGRESQL__PASSWORD
+      remoteRef:
+        key: "policy-system/authentik-postgres-password"
+
+---
+# Source: policy-system/templates/httproute-authentik.yaml
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: ps-policy-system-authentik-server
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: authentik-route
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: public-gateway
+      namespace: gateway-system
+      sectionName: https
+  hostnames:
+    - ps.example.com
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /auth/application/o/
+      backendRefs:
+        - name: ps-policy-system-authentik-server
+          port: 80
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /auth/device
+      backendRefs:
+        - name: ps-policy-system-authentik-server
+          port: 80
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /auth/flows/-/default/
+      backendRefs:
+        - name: ps-policy-system-authentik-server
+          port: 80
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /auth/if/flow/
+      backendRefs:
+        - name: ps-policy-system-authentik-server
+          port: 80
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /auth/api/v3/flows/executor/
+      backendRefs:
+        - name: ps-policy-system-authentik-server
+          port: 80
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /auth/api/v3/root/config/
+      backendRefs:
+        - name: ps-policy-system-authentik-server
+          port: 80
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /auth/api/v3/core/brands/current/
+      backendRefs:
+        - name: ps-policy-system-authentik-server
+          port: 80
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /auth/static/
+      backendRefs:
+        - name: ps-policy-system-authentik-server
+          port: 80
+
+---
+# Source: policy-system/templates/httproute-ps-service.yaml
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: ps-policy-system-ps-service
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: ps-service
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: public-gateway
+      namespace: gateway-system
+      sectionName: https
+  hostnames:
+    - ps.example.com
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /status
+      backendRefs:
+        - name: ps-policy-system-ps-service
+          port: 8000
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /enrolled
+      backendRefs:
+        - name: ps-policy-system-ps-service
+          port: 8000
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /.well-known/
+      backendRefs:
+        - name: ps-policy-system-ps-service
+          port: 8000
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /catalog
+      backendRefs:
+        - name: ps-policy-system-ps-service
+          port: 8000
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /ingestions
+      backendRefs:
+        - name: ps-policy-system-ps-service
+          port: 8000
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /restorations
+      backendRefs:
+        - name: ps-policy-system-ps-service
+          port: 8000
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /exports
+      backendRefs:
+        - name: ps-policy-system-ps-service
+          port: 8000
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /change-checks
+      backendRefs:
+        - name: ps-policy-system-ps-service
+          port: 8000
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /near-misses
+      backendRefs:
+        - name: ps-policy-system-ps-service
+          port: 8000
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /approvals
+      backendRefs:
+        - name: ps-policy-system-ps-service
+          port: 8000
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /mcp
+      backendRefs:
+        - name: ps-policy-system-ps-service
+          port: 8000

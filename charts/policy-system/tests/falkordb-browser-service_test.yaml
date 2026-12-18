@@ -2,7 +2,13 @@ suite: falkordb browser service
 templates:
   - falkordb-browser-service.yaml
 tests:
-  - it: default values render a NodePort Service on 3000/30300
+  - it: the default values render no browser Service
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: values-eval.yaml renders a NodePort Service on 3000/30300
+    values:
+      - ../values-eval.yaml
     asserts:
       - hasDocuments:
           count: 1
@@ -18,6 +24,8 @@ tests:
           path: spec.ports[0].nodePort
           value: 30300
   - it: browser.enabled=false renders no document
+    values:
+      - ../values-eval.yaml
     set:
       falkordb.browser.enabled: false
     asserts:

@@ -1,5 +1,5 @@
 suite: authentik trusts only the ingress controller network
-# The evaluator profile sets the trusted proxy CIDRs on every Authentik workload explicitly to the
+# The evaluator profile (values-eval.yaml) sets the trusted proxy CIDRs on every Authentik workload explicitly to the
 # pod network of the kind cluster, where the ingress controller runs.
 release:
   name: policy-system
@@ -14,13 +14,23 @@ templates:
 tests:
   - it: the server sets the trusted proxy CIDRs
     template: charts/authentik/templates/server/deployment.yaml
+    values:
+      - ../values-eval.yaml
     asserts:
       - equal:
           path: spec.template.spec.containers[0].env[?(@.name=="AUTHENTIK_LISTEN__TRUSTED_PROXY_CIDRS")].value
           value: 10.244.0.0/16
 
+  - it: the production-safe base sets no trusted proxy CIDRs
+    template: charts/authentik/templates/server/deployment.yaml
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].env[?(@.name=="AUTHENTIK_LISTEN__TRUSTED_PROXY_CIDRS")]
+
   - it: the worker sets the trusted proxy CIDRs
     template: charts/authentik/templates/worker/deployment.yaml
+    values:
+      - ../values-eval.yaml
     asserts:
       - equal:
           path: spec.template.spec.containers[0].env[?(@.name=="AUTHENTIK_LISTEN__TRUSTED_PROXY_CIDRS")].value

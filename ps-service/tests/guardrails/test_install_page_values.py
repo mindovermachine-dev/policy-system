@@ -34,7 +34,7 @@ def rendered(tmp_path_factory: pytest.TempPathFactory) -> str:
     """Return the chart rendered with the page's values file, as one YAML text."""
     page = INSTALL_PAGE.read_text("utf-8")
     blocks = re.findall(r"^```yaml\n(.*?)^```$", page, flags=re.MULTILINE | re.DOTALL)
-    examples = [block for block in blocks if block.startswith("isProductionProfile:")]
+    examples = [block for block in blocks if block.startswith("psService:\n  publicUrl:")]
     assert len(examples) == 1, f"expected one full values file on {INSTALL_PAGE}"
     values: Path = tmp_path_factory.mktemp("install-page") / "values.yaml"
     values.write_text(examples[0], "utf-8")

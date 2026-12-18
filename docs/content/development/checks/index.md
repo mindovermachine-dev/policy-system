@@ -56,7 +56,7 @@ A failing script prints `RULE <rule-id>: <file>:<line>: <what>. How to fix: <one
 | --- | --- | --- |
 | `unused-symbols` | No unused functions, variables, arguments or imports in production code (vulture, confidence 80) | `uv run vulture` |
 | `import-layering` | The layers between packages, set in `[tool.importlinter]` | `uv run lint-imports` |
-| `config-drift` | `env-var-unlisted`, `helm-value-unused`, `helm-prod-orphan`, `helm-value-undocumented` | `uv run python scripts/check_config_drift.py` |
+| `config-drift` | `env-var-unlisted`, `helm-value-unused`, `helm-profile-orphan`, `helm-value-undocumented` | `uv run python scripts/check_config_drift.py` |
 | `doc-links` | `doc-link-missing`, `doc-link-anchor`, `doc-path-missing` | `uv run python scripts/check_doc_links.py --tracked` |
 | `repo-hygiene` | `tracked-backup-file`, `exec-without-shebang`, `tracked-but-ignored`, `duplicate-gitignore-rule`, `readme-layout-missing-row` | `uv run python scripts/check_repo_hygiene.py` |
 | `docstring-provenance` | No issue, acceptance criterion or plan references in Python docstrings and comments | `uv run python scripts/check_docstring_provenance.py --tracked` |
@@ -84,11 +84,21 @@ chart is missing. Each exemption is given with its reason at the top of the test
 
 - **Enforces:** The chart renders to the manifests in the `.snap` snapshots under `ps-service/tests/fixtures/chart-render`. A change
   to what the chart renders fails until the snapshot is re-recorded, so the change shows as a diff in review.
-- **Rendered with:** The default values, and `values-prod.yaml`, each with fixed placeholder credentials. Values that the chart
+- **Rendered with:** The default values (`base.snap`), and each profile file: `values-eval.yaml`, `values-azure.yaml` and
+  `values-non-azure.yaml`. Each render has fixed placeholder credentials. Values that the chart
   generates at random and the chart version are normalised before the comparison.
 - **Run:** `uv run pytest ps-service/tests/guardrails/test_chart_render_unchanged.py`
 - **Fix in:** The chart templates and values. If the change is intended, re-record with
   `UPDATE_CHART_RENDER_SNAPSHOTS=1 uv run pytest ps-service/tests/guardrails/test_chart_render_unchanged.py` and review the diff.
+
+### Production profiles
+
+- **Enforces:** The renders of `values.yaml`, `values-azure.yaml` and `values-non-azure.yaml` have no NodePort Service, no `ollama`
+  language model and no FalkorDB browser. A failure names the values file and the resource. The test also renders a copy of the
+  chart with a NodePort default, which must fail. `isProductionProfile` is `false` only in `values-eval.yaml`, and
+  `values-azure.yaml` repeats no value of `values.yaml`.
+- **Run:** `uv run pytest ps-service/tests/guardrails/test_production_profiles.py`
+- **Fix in:** `charts/policy-system/values.yaml`. Move an evaluator setting to `values-eval.yaml`.
 
 ### Migration coverage
 
@@ -152,7 +162,7 @@ Fix the cause first. Add an exception only when the code is correct as it is.
 | --- | --- |
 | Unused symbol that a fixed signature needs | `# noqa: V107` for an argument or `# noqa: V104` for an import, on the line, with the reason after it. There is no global list of names. |
 | Import layering | An entry in `ignore_imports` of the `entry-layer` contract, with a comment that names the open issue that removes it. Do not add one for new code. |
-| Config drift | Document the value or variable where the rule points. The only exceptions are in `PROD_ORPHAN_BASELINE` in `scripts/check_config_drift.py`, each with a reason. |
+| Config drift | Document the value or variable where the rule points. The only exceptions are in `PROFILE_ORPHAN_BASELINE` in `scripts/check_config_drift.py`, each with a reason. |
 | Broken link after a file was moved or deleted | Change the files that link to it. |
 
 ### Update the API snapshot

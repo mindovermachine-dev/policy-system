@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import re
 import subprocess
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import pytest
 import yaml
@@ -2253,3 +2253,79 @@ def test_help_documents_the_lan_address_flag(eval_fixture: EvalFixture) -> None:
     helped = eval_fixture.run("--help")
 
     assert "--lan-address" in helped.stdout
+
+
+EVAL_SCRIPT_TEXT_PATH = ("scripts", "deploy-ps-eval.sh")
+EVAL_VALUES_PATH = ("charts", "policy-system", "values-eval.yaml")
+
+
+def _repo_file(*parts: str) -> str:
+    import pathlib
+
+    return pathlib.Path(__file__).resolve().parents[3].joinpath(*parts).read_text("utf-8")
+
+
+def _eval_filter_paths() -> list[str]:
+    match = re.search(
+        r"readonly EVAL_PROFILE_KEYS_FILTER='del\(([^)]*)\)'", _repo_file(*EVAL_SCRIPT_TEXT_PATH)
+    )
+    assert match, "EVAL_PROFILE_KEYS_FILTER not found in scripts/deploy-ps-eval.sh"
+    return [path.strip().lstrip(".") for path in match.group(1).split(",")]
+
+
+def _leaf_paths(values: dict[str, Any], prefix: str = "") -> list[str]:
+    paths: list[str] = []
+    for key, value in values.items():
+        if isinstance(value, dict) and value:
+            paths.extend(_leaf_paths(cast("dict[str, Any]", value), f"{prefix}{key}."))
+        else:
+            paths.append(f"{prefix}{key}")
+    return paths
+
+
+def test_helm_gets_the_eval_profile_before_the_script_values(eval_fixture: EvalFixture) -> None:
+    eval_fixture.run("--owner-email", OWNER_EMAIL)
+
+    upgrade = eval_fixture.helm_upgrades()[0].split()
+    files = [upgrade[i + 1] for i, argument in enumerate(upgrade) if argument == "-f"]
+    assert len(files) == 2, upgrade
+    assert files[0].endswith("charts/policy-system/values-eval.yaml")
+    assert files[1].endswith("release-values.json")
+
+
+def test_a_release_holding_the_eval_profile_values_is_unchanged(
+    eval_fixture: EvalFixture,
+) -> None:
+    eval_fixture.run("--owner-email", OWNER_EMAIL)
+    desired = eval_fixture.deployed_values()
+    profile = yaml.safe_load(_repo_file(*EVAL_VALUES_PATH))
+    merged = {**profile, **desired}
+    merged["authentik"] = {**profile["authentik"], **desired["authentik"]}
+    eval_fixture.seed_release(merged)
+
+    run = eval_fixture.run("--owner-email", OWNER_EMAIL)
+
+    assert "Helm release policy-system unchanged." in run.stderr
+    assert len(eval_fixture.helm_upgrades()) == 1
+
+
+def test_the_comparison_filter_covers_exactly_the_eval_profile(eval_fixture: EvalFixture) -> None:
+    filtered = _eval_filter_paths()
+    leaves = _leaf_paths(yaml.safe_load(_repo_file(*EVAL_VALUES_PATH)))
+    eval_fixture.run("--owner-email", OWNER_EMAIL)
+    script_leaves = _leaf_paths(eval_fixture.deployed_values())
+
+    uncovered = [
+        leaf for leaf in leaves if not any(leaf.startswith(f"{p}.") or leaf == p for p in filtered)
+    ]
+    unused = [
+        p for p in filtered if not any(leaf.startswith(f"{p}.") or leaf == p for leaf in leaves)
+    ]
+    clashing = [
+        leaf
+        for leaf in script_leaves
+        if any(leaf.startswith(f"{p}.") or leaf == p for p in filtered)
+    ]
+    assert uncovered == [], f"add {uncovered} to EVAL_PROFILE_KEYS_FILTER"
+    assert unused == [], f"remove {unused} from EVAL_PROFILE_KEYS_FILTER"
+    assert clashing == [], f"the script sets {clashing}, which the comparison leaves out"

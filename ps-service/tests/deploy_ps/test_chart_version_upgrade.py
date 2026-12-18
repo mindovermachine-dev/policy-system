@@ -133,7 +133,7 @@ def _seed_operator_values(fixture: DeployPsFixture, chart_version: str) -> dict[
 
 
 def _write_file_layer(fixture: DeployPsFixture) -> dict[str, str]:
-    """Stand in for `values-prod.yaml`, which the fake helm cannot parse."""
+    """Stand in for `values-azure.yaml`, which the fake helm cannot parse."""
     path = fixture.root / "file-values.json"
     path.write_text(
         json.dumps({"falkordb": {"persistence": {"durableStorageClass": {"name": "file-class"}}}}),

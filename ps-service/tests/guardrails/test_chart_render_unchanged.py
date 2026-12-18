@@ -1,7 +1,8 @@
 """Chart render guard: the rendered chart matches committed snapshots.
 
-The chart is rendered with the real `helm` for the default values and for `values-prod.yaml`,
-each with fixed placeholder credentials, and compared with the snapshots in
+The chart is rendered with the real `helm` for the production-safe base (no profile file) and
+for each profile file (`values-eval.yaml`, `values-azure.yaml`, `values-non-azure.yaml`), each
+with fixed placeholder credentials, and compared with the snapshots in
 `ps-service/tests/fixtures/chart-render`. A chart change that alters a rendered manifest fails
 here until the snapshot is re-recorded, so every change to what the chart renders is a visible
 diff in review.
@@ -48,13 +49,15 @@ PLACEHOLDER_VALUES = (
     f"llm.azure.apiBase={PLACEHOLDER_API_BASE}",
     "psService.localTestBypass.enabled=true",
 )
-"""Settings both profiles need to render: they keep the azure provider and no identity provider,
+"""Settings every profile needs to render: they keep the azure provider and no identity provider,
 and the chart refuses to render without credentials or authentication. The LLM Secret is not
 supplied through `llm.existingSecret`, so the chart renders it and the snapshot shows its keys."""
 
 PROFILES: Mapping[str, Sequence[str]] = {
-    "default": (),
-    "prod": ("values-prod.yaml",),
+    "base": (),
+    "eval": ("values-eval.yaml",),
+    "azure": ("values-azure.yaml",),
+    "non-azure": ("values-non-azure.yaml",),
 }
 
 SECRET_ENTRY = re.compile(r'^(  [A-Za-z0-9_.-]+): "(.*)"$', re.MULTILINE)
@@ -122,6 +125,6 @@ def test_chart_render_matches_the_committed_snapshot(profile: str) -> None:
 
 
 def test_generated_secret_values_do_not_change_the_normalised_render() -> None:
-    first = _render_profile(PROFILES["default"])
-    second = _render_profile(PROFILES["default"])
+    first = _render_profile(PROFILES["eval"])
+    second = _render_profile(PROFILES["eval"])
     assert first == second

@@ -3,10 +3,22 @@ title: Helm chart values
 description: Every setting of the Policy System Helm chart, with its default and effect.
 ---
 
-The defaults are those of `charts/policy-system/values.yaml`. Where `values-prod.yaml` sets another value, the table gives it
-as *production*. For the installation steps, see [Install the server](../../install/server/).
+The defaults are those of `charts/policy-system/values.yaml`. Where a profile file sets another value, the tables give it as
+*evaluator* for `values-eval.yaml` and *Azure* for `values-azure.yaml`. For the installation steps, see
+[Install the server](../../install/server/).
 
 The release name must be `policy-system`, because some defaults contain the names of Secrets and ConfigMaps as fixed text.
+
+## Values files
+
+Pass a profile file with `-f`, before your own values files. All files are in `charts/policy-system`.
+
+| File | Purpose |
+| --- | --- |
+| `values.yaml` | The defaults of the chart, safe for production and for any cloud. An install with no `-f` file uses only this file. |
+| `values-eval.yaml` | The evaluator on kind: the FalkorDB browser, the trusted proxy network of kind, and `isProductionProfile: false`. `scripts/deploy-ps-eval.sh` passes it. |
+| `values-azure.yaml` | Production on Azure: Premium SSD storage classes and Authentik. `scripts/deploy-ps-prod.sh` passes it. |
+| `values-non-azure.yaml` | An [example](#example-for-a-non-azure-cluster) for production on a cluster that is not Azure. Replace its example names with your own. |
 
 ## Values that the scripts set
 
@@ -33,7 +45,7 @@ The release name must be `policy-system`, because some defaults contain the name
 | `ingress.annotations` | Not set | `cert-manager.io/cluster-issuer: letsencrypt-prod` |
 | `ingress.tls.secretName` | `policy-system-local-tls` | `policy-system-ps-service-tls` |
 | `llm.existingSecret` | `policy-system-llm-credentials` | `policy-system-llm-credentials` |
-| `authentik.enabled` | `true` | `true`, from `values-prod.yaml` |
+| `authentik.enabled` | `true` | `true`, from `values-azure.yaml` |
 
 ## General
 
@@ -41,7 +53,7 @@ The release name must be `policy-system`, because some defaults contain the name
 | --- | --- | --- |
 | `nameOverride` | `""` | Replaces the chart name in the names of resources. Cut to 63 characters. |
 | `fullnameOverride` | `""` | Replaces the whole prefix of the names of resources. Cut to 63 characters. |
-| `isProductionProfile` | `false`, production `true` | Turns on the checks that apply to production only, such as refusing `psService.curatedSource.allowInsecureHttp`. Any value other than `true` or `false` stops the render. |
+| `isProductionProfile` | `true`, evaluator `false` | Turns on the checks that apply to production only, such as refusing `psService.curatedSource.allowInsecureHttp`. Any value other than `true` or `false` stops the render. |
 
 Do not set `isProductionProfile` to `false` on a production installation. That turns the checks off.
 
@@ -256,8 +268,8 @@ For the steps, see [Connect a language model](../../install/language-model/).
 | `falkordb.image.repository` / `falkordb.image.tag` | `falkordb/falkordb` / `6.4.0` | Image of FalkorDB |
 | `falkordb.persistence.enabled` | `true` | Keeps the graph on a volume. With `false`, the graph is in the pod only. |
 | `falkordb.persistence.storageClassName` | `""` | Storage class of the volume. Empty uses the default of the cluster. |
-| `falkordb.persistence.durableStorageClass.enabled` | `false`, production `true` | Uses a [durable storage class](#durable-storage) instead |
-| `falkordb.browser.enabled` | `true`, production `false` | Creates a Service for the FalkorDB Browser |
+| `falkordb.persistence.durableStorageClass.enabled` | `false`, Azure `true` | Uses a [durable storage class](#durable-storage) instead |
+| `falkordb.browser.enabled` | `false`, evaluator `true` | Creates a NodePort Service for the FalkorDB Browser |
 | `falkordb.browser.nodePort` | `30300` | Node port of the FalkorDB Browser. The evaluator cluster maps it to port `3001` of the host. |
 | `falkordb.resources` | Requests `cpu: 100m`, `memory: 256Mi`. Limits `memory: 1Gi`. | [Resources](#resources-of-the-other-containers) of the container |
 | `falkordb.probes.startup.timeoutSeconds` / `falkordb.probes.startup.periodSeconds` / `falkordb.probes.startup.failureThreshold` | `5` / `10` / `90` | Startup probe. FalkorDB has 15 minutes to load its data. |
@@ -287,7 +299,7 @@ See [What PS Postgres holds](../../operate/backup/#what-ps-postgres-holds).
 | `psPostgres.signing.database` / `psPostgres.signing.user` | `ps_signing` / `ps_signing` | `PS_PASSKEYSIGNING_POSTGRES_DATABASE` and `PS_PASSKEYSIGNING_POSTGRES_USER`: the signing database and its role |
 | `psPostgres.persistence.size` | `10Gi` | Size of the volume |
 | `psPostgres.persistence.storageClassName` | `""` | Storage class of the volume. Empty uses the default of the cluster. |
-| `psPostgres.persistence.durableStorageClass.enabled` | `false`, production `true` | Uses a [durable storage class](#durable-storage) instead |
+| `psPostgres.persistence.durableStorageClass.enabled` | `false`, Azure `true` | Uses a [durable storage class](#durable-storage) instead |
 | `psPostgres.resources` | Requests `cpu: 100m`, `memory: 256Mi`. Limits `memory: 512Mi`. | [Resources](#resources-of-the-other-containers) of the container |
 | `psPostgres.probes.readiness.timeoutSeconds` / `psPostgres.probes.readiness.periodSeconds` / `psPostgres.probes.readiness.failureThreshold` | `5` / `5` / `6` | [Readiness probe](#postgres-probes) |
 
@@ -343,9 +355,9 @@ Keys under `authentik` that are not listed here go to the
 
 | Key | Default | Effect |
 | --- | --- | --- |
-| `authentik.enabled` | `false`, production `true` | Installs Authentik |
+| `authentik.enabled` | `false`, Azure `true` | Installs Authentik |
 | `authentik.blueprints.configMaps` | `["policy-system-authentik-blueprint"]` | Loads the [configuration that Policy System needs](../identity-provider/#the-bundled-authentik) |
-| `authentik.global.env` | `AUTHENTIK_WEB__PATH=/auth/` and `AUTHENTIK_LISTEN__TRUSTED_PROXY_CIDRS=10.244.0.0/16`, production only the first | Serves Authentik under `/auth/`, and names the network whose forwarding headers Authentik trusts. `10.244.0.0/16` is the pod network of kind. Without it, Authentik uses its own default. |
+| `authentik.global.env` | `AUTHENTIK_WEB__PATH=/auth/`, evaluator also `AUTHENTIK_LISTEN__TRUSTED_PROXY_CIDRS=10.244.0.0/16` | Serves Authentik under `/auth/`, and names the network whose forwarding headers Authentik trusts. `10.244.0.0/16` is the pod network of kind. Without it, Authentik uses its own default. |
 | `authentik.global.envFrom` | The ConfigMap `policy-system-authentik-settings` | Gives the Authentik pods the [settings of their database](#credentials-of-authentik) |
 | `authentik.server.env` / `authentik.worker.env` | `AUTHENTIK_BOOTSTRAP_TOKEN`, from the Secret `policy-system-authentik-api-token` | Gives Authentik the API token that PS Service uses. Authentik reads it only on the first start. |
 | `authentik.server.service.type` | `ClusterIP` | Type of the Authentik Service |
@@ -387,11 +399,11 @@ The settings of the database are not in the Secret. The chart renders them into 
 | `authentik.postgres.database` / `authentik.postgres.user` | `authentik` / `authentik` | Database and role |
 | `authentik.postgres.persistence.size` | `10Gi` | Size of the volume |
 | `authentik.postgres.persistence.storageClassName` | `""` | Storage class of the volume. Empty uses the default of the cluster. |
-| `authentik.postgres.persistence.durableStorageClass.enabled` | `false`, production `true` | Uses a [durable storage class](#durable-storage) instead |
+| `authentik.postgres.persistence.durableStorageClass.enabled` | `false`, Azure `true` | Uses a [durable storage class](#durable-storage) instead |
 | `authentik.postgres.resources` | Requests `cpu: 50m`, `memory: 256Mi`. Limits `memory: 512Mi`. | [Resources](#resources-of-the-other-containers) of the container |
 | `authentik.postgres.probes.readiness.timeoutSeconds` / `authentik.postgres.probes.readiness.periodSeconds` / `authentik.postgres.probes.readiness.failureThreshold` | `5` / `5` / `6` | [Readiness probe](#postgres-probes) |
 | `authentik.postgresql.enabled` | `false` | Installs the Postgres of the Authentik chart. Keep it off, because Policy System brings its own. |
-| `authentik.authentik.postgresql.host` / `authentik.authentik.postgresql.port` / `authentik.authentik.postgresql.name` / `authentik.authentik.postgresql.user` | `""` / `5432` / `""` / `""`, production `policy-system-authentik-postgres` / `5432` / `authentik` / `authentik` | No effect. Authentik gets its connection from the credentials Secret. |
+| `authentik.authentik.postgresql.host` / `authentik.authentik.postgresql.port` / `authentik.authentik.postgresql.name` / `authentik.authentik.postgresql.user` | `""` / `5432` / `""` / `""`, Azure `policy-system-authentik-postgres` / `5432` / `authentik` / `authentik` | No effect. Authentik gets its connection from the credentials Secret. |
 
 ## Durable storage
 
@@ -402,8 +414,8 @@ top-level `durableStorageClass` values below apply to all three.
 | Value | Default | Effect |
 | --- | --- | --- |
 | `durableStorageClass.existingClassName` | `""` | Name of an existing storage class. When set, no storage class is rendered and the three volume claims name it. |
-| `durableStorageClass.provisioner` | `""`, production `disk.csi.azure.com` | Provisioner of the rendered storage classes. Required when a `durableStorageClass` is enabled and `existingClassName` is empty. |
-| `durableStorageClass.parameters` | `{}`, production `skuName: Premium_LRS` | Parameters of the rendered storage classes |
+| `durableStorageClass.provisioner` | `""`, Azure `disk.csi.azure.com` | Provisioner of the rendered storage classes. Required when a `durableStorageClass` is enabled and `existingClassName` is empty. |
+| `durableStorageClass.parameters` | `{}`, Azure `skuName: Premium_LRS` | Parameters of the rendered storage classes |
 
 ## Resources of the other containers
 

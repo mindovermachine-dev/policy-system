@@ -99,15 +99,14 @@ policy-system.psPostgresSigningSecretName's exact
 "operator-managed-name-or-chart-generates" shape.
 
 IMPORTANT: this helper's output cannot be embedded as live `{{ }}` template
-syntax inside values.yaml/values-prod.yaml -- Helm never templates values
+syntax inside a values file -- Helm never templates values
 files, and the upstream chart's own `authentik.secret.name` helper
 (charts/authentik/templates/_helpers.tpl) substitutes
 `authentik.existingSecret.secretName` verbatim with no `tpl` re-evaluation
 (embedding template syntax there breaks `helm template` outright with a YAML
 parse error, verified empirically -- see IMPL_SLICE_3.md). This helper exists
-as the single documented definition of the pattern; values.yaml/
-values-prod.yaml's own `authentik.authentik.existingSecret.secretName`
-comments cite it and hardcode its *resolved* literal output for this repo's
+as the single documented definition of the pattern; the
+`authentik.authentik.existingSecret.secretName` comment in values.yaml cites it and hardcode its *resolved* literal output for this repo's
 one fixed Helm release name ("policy-system", scripts/deploy-ps-prod.sh's
 HELM_RELEASE_NAME) -- kept in sync by hand with this helper's default output,
 not by any automatic Helm wiring (see authentik-credentials-secret.yaml's own
@@ -122,7 +121,7 @@ Name of the ConfigMap holding the Authentik Postgres connection settings (host, 
 user, name), rendered by templates/authentik-settings-configmap.yaml and read by the
 upstream `authentik` dependency's server and worker Deployments through
 `authentik.global.envFrom`. A fixed name, not derived from the release name, so the
-literal in values.yaml/values-prod.yaml (Helm never templates values files) always
+literal in the values files (Helm never templates values files) always
 matches it; the settings inside are derived from the release name and values.
 */}}
 {{- define "policy-system.authentikSettingsConfigMapName" -}}
@@ -369,7 +368,7 @@ a margin for process exit.
 
 {{/*
 Whether the release uses the production profile, as "true" or "" (empty means false).
-Input: the root context; reads .Values.isProductionProfile, which values-prod.yaml sets to true.
+Input: the root context; reads .Values.isProductionProfile: true in values.yaml, false in values-eval.yaml.
 Fails the render with "isProductionProfile must be true or false, got <v>." when the value is
 not a boolean.
 */}}

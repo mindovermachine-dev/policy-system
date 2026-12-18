@@ -9,7 +9,7 @@ Every week, Dependabot opens pull requests for uv, npm, Docker, Helm and GitHub 
 
 1. Review the pull request.
 2. If it updates the Authentik chart, also update these files in the same pull request:
-   - `charts/policy-system/values-prod.yaml`
+   - `charts/policy-system/values-azure.yaml`
    - `charts/policy-system/templates/_helpers.tpl`
 3. Approve the pull request.
 

@@ -1,12 +1,19 @@
-# Local-test profile — THE DEFAULT (no -f flag needed).
-# Final key set per PLAN.md §5 S10 (finalized in batch 3).
+# Production-safe, cloud-neutral base. Every profile adds its own file on top:
+#   values-eval.yaml       the evaluator and kind clusters (scripts/deploy-ps-eval.sh)
+#   values-azure.yaml      production on Azure (scripts/deploy-ps-prod.sh)
+#   values-non-azure.yaml  example for production on a cluster that is not Azure
+# Keep every default here safe for production: an evaluator convenience (a NodePort Service, the
+# FalkorDB browser, a kind-only address) belongs in values-eval.yaml. A guardrail test renders
+# the base and both production profiles and fails on a NodePort Service, the ollama provider or
+# the FalkorDB browser.
 
 nameOverride: ""
 fullnameOverride: ""
 
-# Marks the production profile; values-prod.yaml sets it to true. Production-only refusals (for
-# example psService.curatedSource.allowInsecureHttp=true) key on it. Do not override it.
-isProductionProfile: false
+# Marks a production install. Production-only refusals (for example
+# psService.curatedSource.allowInsecureHttp=true) key on it. True here, so they also apply to an
+# install with no profile file; only values-eval.yaml sets it to false.
+isProductionProfile: true
 
 # Durable storage class shared by the PS Postgres, FalkorDB and Authentik Postgres volumes. It
 # applies where the component's own `persistence.durableStorageClass.enabled` is true, except
@@ -17,7 +24,7 @@ durableStorageClass:
   existingClassName: ""
   # Provisioner and parameters of the StorageClass the chart renders when
   # `persistence.durableStorageClass.enabled` is true and `existingClassName` is empty. The
-  # provisioner is required then. values-prod.yaml sets the Azure Premium SSD pair.
+  # provisioner is required then. values-azure.yaml sets the Azure Premium SSD pair.
   provisioner: ""
   parameters: {}
 
@@ -64,11 +71,13 @@ falkordb:
     enabled: true
     storageClassName: ""
     durableStorageClass:
-      # Off by default (local-test/kind). See values-prod.yaml — Premium SSD,
-      # Retain-reclaim StorageClass for FalkorDB's data volume (AC-BI-014).
+      # Off by default: the volume uses persistence.storageClassName or the cluster default. The
+      # production profiles turn it on (values-azure.yaml: Premium SSD, Retain-reclaim).
       enabled: false
   browser:
-    enabled: true
+    # The FalkorDB browser UI, published on a NodePort Service. An evaluator convenience: only
+    # values-eval.yaml turns it on.
+    enabled: false
     nodePort: 30300
 
 psService:
@@ -168,8 +177,8 @@ psService:
       timeoutSeconds: 5
       periodSeconds: 10
   localTestBypass:
-    # Opt-in only — even under the local-test profile this stays off by
-    # default; an evaluator flips it with --set psService.localTestBypass.enabled=true.
+    # Opt-in only: off in every profile, values-eval.yaml included. A local test turns it on
+    # with --set psService.localTestBypass.enabled=true.
     enabled: false
   # Public origin clients use to reach PS Service, as https://host[:port] with no path, query or
   # fragment (for example https://ps.example.com). Required (render fails naming it) whenever
@@ -441,16 +450,17 @@ psPostgres:
     size: 10Gi
     storageClassName: ""
     durableStorageClass:
-      # Off by default (local-test/kind), mirroring
-      # authentik.postgres.persistence.durableStorageClass below exactly.
-      # See values-prod.yaml -- Premium SSD, Retain-reclaim StorageClass for
-      # this Postgres volume.
+      # Off by default, mirroring
+      # authentik.postgres.persistence.durableStorageClass below exactly. The
+      # production profiles turn it on (values-azure.yaml: Premium SSD,
+      # Retain-reclaim).
       enabled: false
 
 authentik:
-  # Off by default (local-test/kind). See values-prod.yaml — bundled as the
-  # production auth broker (invite-only local-account signup), gated on this
-  # same condition at the Chart.yaml dependency level (see #129).
+  # Off by default, for an install that brings its own identity provider. The
+  # production profiles and the evaluator script turn it on: the bundled auth
+  # broker (invite-only local-account signup), gated on this same condition at
+  # the Chart.yaml dependency level (see #129).
   enabled: false
   # Set to reuse an operator-managed Secret name instead of this chart generating
   # its own Authentik credentials Secret (issue #159) -- mirrors
@@ -506,31 +516,31 @@ authentik:
       size: 10Gi
       storageClassName: ""
       durableStorageClass:
-        # Off by default (local-test/kind), mirroring
+        # Off by default, mirroring
         # falkordb.persistence.durableStorageClass above: when off, the PVC uses
         # authentik.postgres.persistence.storageClassName (or the cluster default)
         # instead of the Azure-only disk.csi.azure.com StorageClass. See
-        # values-prod.yaml -- Premium SSD, Retain-reclaim StorageClass for
+        # values-azure.yaml -- Premium SSD, Retain-reclaim StorageClass for
         # Authentik's Postgres volume.
         enabled: false
   postgresql:
-    # Off by default (local-test/kind, matches authentik.enabled: false
-    # above). See values-prod.yaml -- disables the upstream `authentik`
+    # Off by default (matches authentik.enabled: false
+    # above). See values-azure.yaml -- disables the upstream `authentik`
     # dependency's own nested Bitnami Postgres subchart so it never runs
     # alongside authentik.postgres.* above (PLAN.md §0.3, #129 S3).
     enabled: false
   # Mount this chart's own blueprint ConfigMap (authentik-blueprint-configmap.yaml: the fixed
-  # ps-cli OAuth2 Provider + Application, enrollment flow) on the evaluator/kind profile too --
+  # ps-cli OAuth2 Provider + Application, enrollment flow) whenever Authentik is on --
   # without it OIDC discovery for psService.auth.issuer returns 404 and ps-service never starts.
-  # Same literal as values-prod.yaml (Helm never templates values files; the release name is fixed).
+  # A literal, because Helm never templates values files; the release name is fixed.
   blueprints:
     configMaps:
       - "policy-system-authentik-blueprint"
   # Authentik creates an API token equal to this value on first start (bootstrap). Same Secret
   # and key PS Service reads as PS_AUTHENTIK_API_TOKEN (templates/authentik-api-token-secret.yaml).
   # The Secret name is a literal: Helm never templates values files and the release name is fixed
-  # ("policy-system"); see values-prod.yaml -- it sets authentik.global.env (a list, which Helm
-  # replaces rather than merges), so these live under server/worker.env, which prod never sets.
+  # ("policy-system"). Profiles set authentik.global.env (a list, which Helm replaces rather than
+  # merges), so these live under server/worker.env, which no profile sets.
   # Authentik is served under /auth/, as in production. The AUTHENTIK_WEB__PATH env var on every
   # Authentik Deployment is the effective switch; authentik.authentik.web.path is left at its
   # default so the probes keep the unprefixed health path, exactly as production does.
@@ -538,11 +548,6 @@ authentik:
     env:
       - name: AUTHENTIK_WEB__PATH
         value: /auth/
-      # Source addresses whose forwarding headers Authentik honours: the pod network of the kind
-      # cluster (networking.podSubnet in deploy/kind/cluster.yaml), where the ingress controller runs and
-      # is the TCP peer Authentik sees. Replaces Authentik's built-in default list.
-      - name: AUTHENTIK_LISTEN__TRUSTED_PROXY_CIDRS
-        value: 10.244.0.0/16
     # Postgres connection settings (host, port, user, name) come from the ConfigMap
     # named here, rendered by templates/authentik-settings-configmap.yaml from the release
     # name and authentik.postgres.*. The name is the fixed output of
@@ -596,7 +601,7 @@ authentik:
     # top-level `authentik:` key IS the entire subchart values context --
     # the subchart's own app-config lives one level further down, under its
     # own `authentik:` key, hence `authentik.authentik.*` here and in
-    # values-prod.yaml.
+    # values-azure.yaml.
     existingSecret:
       # Never left empty (issue #159) -- an empty value here makes the upstream
       # chart's own authentik.secret.name helper
@@ -605,17 +610,13 @@ authentik:
       # is the *resolved literal* output of
       # policy-system.authentikCredentialsSecretName (_helpers.tpl) for this
       # repo's one fixed Helm release name -- NOT a live `{{ include ... }}`
-      # call (Helm never templates values files; see values-prod.yaml's own
-      # comment). Local-test/kind still renders this chart's own Secret from
-      # authentik-credentials-secret.yaml (authentik.enabled: false above means
-      # the whole dependency -- and this literal -- is inert regardless, but it
-      # must still never be empty on principle, matching values-prod.yaml
-      # exactly).
+      # call (Helm never templates values files). With Authentik off this
+      # literal is inert, but it must still never be empty on principle.
       secretName: "policy-system-authentik-credentials"
     postgresql:
       # Non-secret connection values only -- never a password/secret_key
-      # here (see values-prod.yaml's own comment on why, and secret.yaml's
-      # "never a real value here" convention). See values-prod.yaml for the
+      # here (see secret.yaml's "never a real value here" convention). See
+      # values-azure.yaml for the
       # real (still non-secret) values pointed at S2's hand-rolled Postgres.
       host: ""
       port: 5432

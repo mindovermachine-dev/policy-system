@@ -23,7 +23,8 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = REPO_ROOT / "scripts" / "ps-upgrade.sh"
-PROD_VALUES = REPO_ROOT / "charts" / "policy-system" / "values-prod.yaml"
+AZURE_VALUES = REPO_ROOT / "charts" / "policy-system" / "values-azure.yaml"
+EVAL_VALUES = REPO_ROOT / "charts" / "policy-system" / "values-eval.yaml"
 CHART_VERSION_LIB = REPO_ROOT / "scripts" / "lib" / "chart-version.sh"
 
 SUBPROCESS_TIMEOUT_SECONDS = 30.0
@@ -64,7 +65,8 @@ def _run_upgrade(
     shutil.copy(CHART_VERSION_LIB, tree / "scripts" / "lib" / "chart-version.sh")
     if bundle_version is not None:
         (tree / "VERSION").write_text(f"{bundle_version}\n")
-    shutil.copy(PROD_VALUES, tree / "charts" / "policy-system" / "values-prod.yaml")
+    shutil.copy(AZURE_VALUES, tree / "charts" / "policy-system" / "values-azure.yaml")
+    shutil.copy(EVAL_VALUES, tree / "charts" / "policy-system" / "values-eval.yaml")
     _write_executable(tree / "ps-cli" / "install.sh", "#!/usr/bin/env bash\nexit 0\n")
 
     bin_dir = tmp_path / "bin"
@@ -116,9 +118,21 @@ def test_production_upgrade_does_not_overwrite_stored_values_with_flags(tmp_path
     assert code == 0, stderr
     upgrade = _upgrade_call(calls)
     assert "-f " in upgrade
-    assert "values-prod.yaml" in upgrade
+    assert "values-azure.yaml" in upgrade
+    assert "values-eval.yaml" not in upgrade
     assert "psService.auth." not in upgrade
     assert "authzBootstrapOwner" not in upgrade
+
+
+def test_evaluator_upgrade_applies_the_eval_profile(tmp_path: Path) -> None:
+    code, calls, stderr = _run_upgrade(
+        tmp_path, context="kind-policy-system", release_values=RELEASE_VALUES
+    )
+
+    assert code == 0, stderr
+    upgrade = _upgrade_call(calls).split()
+    assert upgrade[upgrade.index("-f") + 1].endswith("charts/policy-system/values-eval.yaml")
+    assert "values-azure.yaml" not in " ".join(upgrade)
 
 
 def test_production_upgrade_refuses_a_release_without_auth_values(tmp_path: Path) -> None:
