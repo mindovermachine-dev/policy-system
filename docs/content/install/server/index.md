@@ -154,8 +154,6 @@ Save this as `values.yaml`. Replace `ps.example.com` everywhere with your hostna
 `owner@example.com` with the owner's email address.
 
 ```yaml
-isProductionProfile: true
-
 psService:
   publicUrl: https://ps.example.com
   auth:
@@ -184,10 +182,6 @@ llm:
   azure:
     apiBase: https://<your-resource>.cognitiveservices.azure.com/
 
-falkordb:
-  browser:
-    enabled: false
-
 authentik:
   enabled: true
   global:
@@ -195,6 +189,8 @@ authentik:
       - name: AUTHENTIK_WEB__PATH
         value: /auth/
 ```
+
+The defaults of the chart are safe for production, so the file sets only what differs for your installation.
 
 If you use a private certificate authority, add its
 [`localCa` setting](#use-a-private-certificate-authority).

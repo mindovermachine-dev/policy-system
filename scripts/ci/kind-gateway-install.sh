@@ -30,6 +30,7 @@ readonly LLM_PLACEHOLDER_KEY="dummy-not-a-credential"
 chart_args() {
   printf '%s\n' "$CHART_DIR" \
     --namespace "$NAMESPACE" \
+    --values "$CHART_DIR/values-eval.yaml" \
     --values "$KIND_DIR/values.yaml" \
     --set "llm.azure.apiKey=$LLM_PLACEHOLDER_KEY"
 }

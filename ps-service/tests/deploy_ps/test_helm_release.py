@@ -197,11 +197,11 @@ def test_rerun_with_unchanged_inputs_makes_no_helm_upgrade_call(
     assert second_calls == first_calls
 
 
-def test_rerun_only_compares_the_script_set_fields_not_falkordb_or_llm_provider_from_values_prod(
+def test_rerun_only_compares_the_script_set_fields_not_falkordb_or_llm_provider_from_values_azure(
     deploy_ps_fixture: DeployPsFixture,
 ) -> None:
     """Seeds `helm get values` with the fields a fresh run would itself produce, PLUS extra
-    fields that only ever come from `-f values-prod.yaml` and this script never sets itself
+    fields that only ever come from `-f values-azure.yaml` and this script never sets itself
     (`falkordb.persistence.durableStorageClass`, `llm.provider`, `psService.service.type`) --
     proving the no-op comparison still reports "unchanged" (no new `helm upgrade` call) despite
     those extra fields being present. A whole-object comparison (the bug this guards, per the
@@ -242,7 +242,7 @@ def test_rerun_only_compares_the_script_set_fields_not_falkordb_or_llm_provider_
     deploy_ps_fixture.run_deploy("--yes", expect=0)
 
     # No NEW upgrade call beyond the one the first, real run already made -- the seeded release
-    # (re-stating the exact same fields plus values-prod.yaml-only extras) must compare as
+    # (re-stating the exact same fields plus values-azure.yaml-only extras) must compare as
     # unchanged.
     assert len(_upgrade_calls(deploy_ps_fixture)) == upgrade_calls_after_first_run
 

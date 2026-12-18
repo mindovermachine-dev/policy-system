@@ -111,6 +111,7 @@ render() {
     tag_args=(--set "falkordb.image.tag=$1")
   fi
   helm template "${RELEASE}" "${CHART_DIR}" --namespace "${NAMESPACE}" \
+    -f "${CHART_DIR}/values-eval.yaml" \
     --set falkordb.persistence.enabled=true \
     --set llm.azure.apiKey=unused --set llm.azure.apiBase=https://unused.invalid \
     --set psService.localTestBypass.enabled=true \

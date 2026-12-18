@@ -44,7 +44,7 @@ If an unmerge approval is pending, read
 
 `scripts/ps-upgrade.sh` upgrades with `--reset-then-reuse-values`. It keeps the values that the release
 already has, such as `psService.auth.*`, the first owner and `psService.authentik.{baseUrl,publicUrl}`, and
-applies `values-prod.yaml` and the defaults of the new chart. It refuses to run if the release has no stored
+applies `values-azure.yaml` and the defaults of the new chart. It refuses to run if the release has no stored
 `psService.auth.issuer` or `psService.publicUrl`. This was tested against a fake `helm`, not in an upgrade of a live AKS cluster.
 
 The upgrade also runs a provisioning Job. See
@@ -64,8 +64,8 @@ script compares chart versions as well as values.
 | `helm list -f ^policy-system$ -o json` does not give the deployed chart version | Refuses. Reinstall the matching release with `scripts/ps-upgrade.sh`. |
 | There is no bundle version, because you use a clone or a local chart path | Compares the values only |
 
-The values that the script sets and the values in `values-prod.yaml` are always applied again. A value on the
-release that `values-prod.yaml` also defines is reset to the value in the file.
+The values that the script sets and the values in `values-azure.yaml` are always applied again. A value on the
+release that `values-azure.yaml` also defines is reset to the value in the file.
 
 The version checks run after the script gets the Azure credentials and before it changes the cluster.
 
@@ -155,7 +155,7 @@ reach its database.
 
    ```bash
    helm upgrade policy-system oci://ghcr.io/mindovermachine-dev/charts/policy-system \
-     --version <version> --reset-then-reuse-values -f charts/policy-system/values-prod.yaml \
+     --version <version> --reset-then-reuse-values -f charts/policy-system/values-azure.yaml \
      --wait --wait-for-jobs
    ```
 

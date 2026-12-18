@@ -5,7 +5,7 @@
 # Usage: build-deploy-bundle.sh <image_tag> <out_dir>
 #
 # Writes <out_dir>/ps-deploy-bundle.tgz. The archive unpacks into one `policy-system-deploy/` folder
-# that keeps the repo-relative layout (`deploy/kind/cluster.yaml`, `scripts/...`, `charts/policy-system/values-prod.yaml`), so every command
+# that keeps the repo-relative layout (`deploy/kind/cluster.yaml`, `scripts/...`, `charts/policy-system/values-azure.yaml`), so every command
 # in the guide is identical to a run from a clone. A `VERSION` file holds <image_tag>; scripts/
 # deploy-ps-eval.sh and deploy-ps-prod.sh read it to install the chart of the same release instead of the latest one.
 # Must run from the repository root.
@@ -34,7 +34,9 @@ readonly BUNDLE_FILES=(
   scripts/grant-access-role.sh
   scripts/grant_access_role_client.py
   ps-cli/install.sh
-  charts/policy-system/values-prod.yaml
+  charts/policy-system/values-eval.yaml
+  charts/policy-system/values-azure.yaml
+  charts/policy-system/values-non-azure.yaml
 )
 
 if [[ $# -ne 2 || -z "$1" || -z "$2" ]]; then

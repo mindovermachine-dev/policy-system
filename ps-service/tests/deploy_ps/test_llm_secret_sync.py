@@ -1,4 +1,4 @@
-"""LLM secret sync into AKS + `values-prod.yaml` direct reference.
+"""LLM secret sync into AKS + `values-azure.yaml` direct reference.
 
 `ensure_llm_secret` reads the three LLM credentials already written to Key Vault
 (`AZURE-API-KEY`/`AZURE-API-BASE`/`AZURE-API-VERSION`, dash-named to match Key Vault's own
@@ -107,8 +107,8 @@ def test_rerun_with_unchanged_values_reports_no_change_via_kubectl_apply_unchang
     ]
 
 
-def test_values_prod_file_constant_resolves_to_the_real_chart_file_path() -> None:
-    """Parses the literal `readonly VALUES_PROD_FILE=...` assignment straight out of the real,
+def test_values_azure_file_constant_resolves_to_the_real_chart_file_path() -> None:
+    """Parses the literal `readonly VALUES_AZURE_FILE=...` assignment straight out of the real,
     checked-in `scripts/deploy-ps-prod.sh` (never the fixture's isolated `tmp_path` copy, which has
     no `charts/` tree alongside it) and resolves it exactly as bash would -- `${SCRIPT_DIR}`
     substituted with the real `scripts/` directory's own absolute path -- then asserts the
@@ -129,11 +129,11 @@ def test_values_prod_file_constant_resolves_to_the_real_chart_file_path() -> Non
     script_dir = script_path.parent
     text = script_path.read_text(encoding="utf-8")
 
-    match = re.search(r'readonly VALUES_PROD_FILE="([^"]+)"', text)
-    assert match, "VALUES_PROD_FILE constant not found in scripts/deploy-ps-prod.sh"
+    match = re.search(r'readonly VALUES_AZURE_FILE="([^"]+)"', text)
+    assert match, "VALUES_AZURE_FILE constant not found in scripts/deploy-ps-prod.sh"
 
     literal = match.group(1).replace("${SCRIPT_DIR}", str(script_dir))
     resolved = Path(literal).resolve()
 
-    assert resolved.exists(), f"VALUES_PROD_FILE resolves to {resolved}, which does not exist"
-    assert resolved == (repo_root / "charts" / "policy-system" / "values-prod.yaml").resolve()
+    assert resolved.exists(), f"VALUES_AZURE_FILE resolves to {resolved}, which does not exist"
+    assert resolved == (repo_root / "charts" / "policy-system" / "values-azure.yaml").resolve()

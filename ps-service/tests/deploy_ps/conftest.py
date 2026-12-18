@@ -1703,8 +1703,8 @@ class DeployPsFixture:
     ) -> None:
         """Pre-populate an already-deployed Helm release's full `helm get values` shape --
         for idempotent-rerun tests, and for
-        `test_rerun_only_compares_the_five_script_set_fields_not_falkordb_or_llm_provider_from_values_prod`,
-        which seeds this with extra `-f values-prod.yaml`-sourced fields
+        `test_rerun_only_compares_the_five_script_set_fields_not_falkordb_or_llm_provider_from_values_azure`,
+        which seeds this with extra `-f values-azure.yaml`-sourced fields
         `scripts/deploy-ps-prod.sh` never sets itself (e.g.
         `falkordb.persistence.durableStorageClass`) alongside the 5 fields it does, proving
         the no-op comparison still reports "unchanged" despite the extra fields it was never asked

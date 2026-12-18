@@ -363,7 +363,7 @@ fetch_signed_in_user_upn() {
 # call. Git Bash auto-rewrites any argument that looks like a POSIX absolute path (leading "/")
 # into a Windows path before a non-MSYS binary ever sees it -- helpful for a real filesystem path,
 # but it mangles an Azure resource ID/scope like "/subscriptions/..." into garbage. This script has
-# exactly one real filesystem path (VALUES_PROD_FILE, passed to `helm -f` in ensure_release) that
+# exactly one real filesystem path (VALUES_AZURE_FILE, passed to `helm -f` in ensure_release) that
 # depends on that conversion happening, so MSYS_NO_PATHCONV can't be exported globally (that
 # breaks the `helm -f` lookup under Git Bash on Windows) -- it must be scoped to only the
 # `az` calls below that take a leading-"/" resource ID: fetch_role_assignments,
@@ -475,19 +475,20 @@ readonly PS_SERVICE_NAME="${HELM_RELEASE_NAME}-ps-service"
 readonly AUTHENTIK_SERVICE_NAME="${HELM_RELEASE_NAME}-authentik-server"
 # PS Service calls Authentik in-cluster: the Ingress routes only the login/enrolment paths (the
 # chart's files/authentik-public-paths.txt), so the invitation API PS Service needs for
-# `invite_user` is reachable only through the Service. `/auth` is Authentik's web path (AUTHENTIK_WEB__PATH in
-# values-prod.yaml); the Service's port 80 is the default and needs no port here.
+# `invite_user` is reachable only through the Service. `/auth` is Authentik's web path
+# (AUTHENTIK_WEB__PATH in the chart's values.yaml); the Service's port 80 is the default and needs
+# no port here.
 readonly AUTHENTIK_IN_CLUSTER_BASE_URL="http://${AUTHENTIK_SERVICE_NAME}/auth"
 # The Secret holding the one shared API token (chart-generated: templates/authentik-api-token-
 # secret.yaml) that Authentik also reads as its bootstrap token.
 readonly AUTHENTIK_API_TOKEN_SECRET_NAME="${HELM_RELEASE_NAME}-authentik-api-token"
 readonly AUTHENTIK_ROLLOUT_TIMEOUT="${AUTHENTIK_ROLLOUT_TIMEOUT:-900s}"
-# Resolves the REAL chart file directly -- reads charts/policy-system/values-prod.yaml from the
+# Resolves the REAL chart file directly -- reads charts/policy-system/values-azure.yaml from the
 # repo's actual chart directory, never a local copy that could silently drift from it. This
 # script (scripts/deploy-ps-prod.sh) lives ONE directory below the repo root (scripts/), so one
 # "../" from SCRIPT_DIR is correct here; a path-existence test reads this exact assignment back
 # out of this file, so a wrong "../" count fails it.
-readonly VALUES_PROD_FILE="${SCRIPT_DIR}/../charts/policy-system/values-prod.yaml"
+readonly VALUES_AZURE_FILE="${SCRIPT_DIR}/../charts/policy-system/values-azure.yaml"
 
 # Env-var-overridable so tests can poll on a millisecond timescale instead of the real ~5-minute
 # worst case; the defaults are the values that cover a real registration. Other polling loops in
@@ -1135,7 +1136,7 @@ release_values_json() {
 #
 # Compares only the 16 fields release_values_json sets, extracted from `helm get values`'s output
 # via the same jq shape, rather than the whole object -- `helm get values` also echoes back
-# everything from `-f values-prod.yaml` (falkordb.*, llm.provider, psService.service.type), which
+# everything from `-f values-azure.yaml` (durableStorageClass, falkordb.*, authentik.*), which
 # this script never sets itself via --set and doesn't need to compare; a whole-object comparison
 # against a JSON built from only the --set flags would never match, since that JSON never
 # contains those values-file-only fields at all -- permanently defeating this idempotency check
@@ -1175,7 +1176,7 @@ ensure_release() {
   fi
   helm upgrade --install "$HELM_RELEASE_NAME" "$CHART_REF" \
     ${chart_version_args[@]+"${chart_version_args[@]}"} \
-    ${reuse_args[@]+"${reuse_args[@]}"} -f "$VALUES_PROD_FILE" \
+    ${reuse_args[@]+"${reuse_args[@]}"} -f "$VALUES_AZURE_FILE" \
     --set llm.existingSecret="$LLM_SECRET_NAME" \
     --set llm.azure.apiBase="$llm_api_base" \
     --set llm.azure.apiVersion="$llm_api_version" \

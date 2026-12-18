@@ -928,6 +928,7 @@ tests:
 
   - it: PS_CURATEDSOURCE_ALLOW_INSECURE_HTTP renders true when psService.curatedSource.allowInsecureHttp=true outside the production profile
     set:
+      isProductionProfile: false
       psService.curatedSource.allowInsecureHttp: true
     asserts:
       - equal:
@@ -944,6 +945,13 @@ tests:
   - it: psService.curatedSource.allowInsecureHttp=true with isProductionProfile=true fails the render naming the key
     set:
       isProductionProfile: true
+      psService.curatedSource.allowInsecureHttp: true
+    asserts:
+      - failedTemplate:
+          errorPattern: psService\.curatedSource\.allowInsecureHttp=true is refused
+
+  - it: psService.curatedSource.allowInsecureHttp=true with the default values fails the render naming the key
+    set:
       psService.curatedSource.allowInsecureHttp: true
     asserts:
       - failedTemplate:

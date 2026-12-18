@@ -126,6 +126,7 @@ You need Docker, `kind`, `kubectl`, `helm` and `uv`.
    helm repo add authentik https://charts.goauthentik.io
    helm dependency build charts/policy-system
    helm install policy-system charts/policy-system \
+     -f charts/policy-system/values-eval.yaml \
      --set psService.image.repository=kind-registry:5000/ps-service \
      --set psService.image.tag=local \
      --set psService.auth.issuer=http://oidc-stub.default.svc:8080 \

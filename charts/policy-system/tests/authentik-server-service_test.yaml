@@ -32,9 +32,9 @@ tests:
 
   # Regression (found during #130 kind verification): the evaluator profile deployed with
   # `authentik.enabled=true` and default values never mounted this chart's blueprint
-  # ConfigMap (only values-prod.yaml did), so the fixed ps-cli OAuth2 application never
+  # ConfigMap (only the production profile did), so the fixed ps-cli OAuth2 application never
   # existed, OIDC discovery returned 404 and ps-service crash-looped.
-  - it: authentik enabled on the local-test/kind default profile mounts the ps-cli blueprint ConfigMap into the worker
+  - it: authentik enabled on the default values mounts the ps-cli blueprint ConfigMap into the worker
     set:
       authentik.enabled: true
     template: charts/authentik/templates/worker/deployment.yaml

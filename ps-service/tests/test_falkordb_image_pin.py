@@ -142,11 +142,11 @@ def test_deleted_and_excluded_files_are_skipped(tmp_path: Path) -> None:
     assert files == {"kept.md": "plain"}
 
 
-def test_prod_values_do_not_override_the_falkordb_image() -> None:
-    values_prod = _REPO_ROOT / "charts" / "policy-system" / "values-prod.yaml"
-    prod = yaml.safe_load(values_prod.read_text())
+def test_azure_values_do_not_override_the_falkordb_image() -> None:
+    values_azure = _REPO_ROOT / "charts" / "policy-system" / "values-azure.yaml"
+    azure = yaml.safe_load(values_azure.read_text())
 
-    assert "image" not in (prod.get("falkordb") or {})
+    assert "image" not in (azure.get("falkordb") or {})
 
 
 def test_every_tracked_falkordb_image_reference_matches_the_chart_tag() -> None:

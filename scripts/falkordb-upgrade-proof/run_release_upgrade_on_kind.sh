@@ -116,8 +116,9 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# The values of the scratch release: a stub issuer instead of Authentik, a dummy LLM, and no
-# NodePort, so it can run beside another release on the same cluster.
+# The values of the scratch release, on top of values-eval.yaml: a stub issuer instead of Authentik,
+# a dummy LLM, and no NodePort, so it can run beside another release on the same cluster. The
+# upgrade reuses them and passes no profile file, which would turn the NodePort back on.
 values_file() {
   cat >"${OUT_DIR}/values.yaml" <<YAML
 psService:
@@ -255,7 +256,8 @@ readonly VALUES
 
 printf '\n-- phase before (chart %s)\n' "${FROM_VERSION}"
 start_oidc_stub
-hc install "${RELEASE}" "${CHART_REF}" --version "${FROM_VERSION}" -f "${VALUES}" \
+hc install "${RELEASE}" "${CHART_REF}" --version "${FROM_VERSION}" \
+  -f "${CHART_DIR}/values-eval.yaml" -f "${VALUES}" \
   --wait --wait-for-jobs --timeout 30m >/dev/null
 wait_ready
 seed_args=()

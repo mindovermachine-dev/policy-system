@@ -35,7 +35,7 @@ tests:
   - it: prod profile Secret holds exactly the secret key and the password
     template: authentik-credentials-secret.yaml
     values:
-      - ../values-prod.yaml
+      - ../values-azure.yaml
     asserts:
       - notExists:
           path: stringData.AUTHENTIK_POSTGRESQL__HOST
@@ -64,7 +64,7 @@ tests:
   - it: prod profile ConfigMap carries the host, port, user and name
     template: authentik-settings-configmap.yaml
     values:
-      - ../values-prod.yaml
+      - ../values-azure.yaml
     asserts:
       - equal:
           path: data
@@ -95,7 +95,7 @@ tests:
   - it: prod profile server reads the settings ConfigMap through envFrom
     template: charts/authentik/templates/server/deployment.yaml
     values:
-      - ../values-prod.yaml
+      - ../values-azure.yaml
     asserts:
       - contains:
           path: spec.template.spec.containers[0].envFrom
@@ -106,7 +106,7 @@ tests:
   - it: prod profile worker reads the settings ConfigMap through envFrom
     template: charts/authentik/templates/worker/deployment.yaml
     values:
-      - ../values-prod.yaml
+      - ../values-azure.yaml
     asserts:
       - contains:
           path: spec.template.spec.containers[0].envFrom

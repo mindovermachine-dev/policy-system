@@ -55,7 +55,7 @@ tests:
   - it: prod profile Secret holds exactly AZURE_API_KEY
     template: secret.yaml
     values:
-      - ../values-prod.yaml
+      - ../values-azure.yaml
     asserts:
       - equal:
           path: stringData
@@ -65,7 +65,7 @@ tests:
   - it: prod profile passes the address and version as env from values
     template: ps-service-deployment.yaml
     values:
-      - ../values-prod.yaml
+      - ../values-azure.yaml
     asserts:
       - equal:
           path: spec.template.spec.containers[0].env[?(@.name=="AZURE_API_BASE")].value

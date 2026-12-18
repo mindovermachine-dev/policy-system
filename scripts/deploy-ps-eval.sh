@@ -96,6 +96,13 @@ readonly USAGE
 
 readonly HELM_RELEASE_NAME="policy-system"
 readonly DEFAULT_CHART_REF="oci://ghcr.io/mindovermachine-dev/charts/policy-system"
+# The evaluator profile of the chart, read from the clone or the bundle; values.yaml alone is the
+# production-safe base. Passed before the script's own values file.
+readonly EVAL_VALUES_FILE="${SCRIPT_DIR}/../charts/policy-system/values-eval.yaml"
+# The subtrees of `helm get values` that come from EVAL_VALUES_FILE and that the script never sets.
+# They are left out of the comparison with the script's values. Keep it in step with the file; a
+# test compares the two.
+readonly EVAL_PROFILE_KEYS_FILTER='del(.isProductionProfile, .falkordb, .authentik.global)'
 readonly EVALUATOR_HOSTNAME="ps.test"
 readonly LLM_SECRET_NAME="policy-system-llm-credentials"
 readonly LLM_SETTINGS_NAME="policy-system-llm-settings"
@@ -776,7 +783,8 @@ assert_bypass_disabled() {
 
 # ensure_release <values-json>: write-if-changed. Plain `helm upgrade --install` always creates a
 # new revision, so the desired values are compared with `helm get values` first; the script
-# passes every value it sets in one file and no other, so the comparison is on the whole object.
+# passes every value it sets in one file, so the comparison is on the whole object once the keys
+# of the evaluator profile (EVAL_PROFILE_KEYS_FILTER) are left out.
 # A bundle chart version newer than the installed one (chart_version_action, planned before any
 # cluster change) upgrades the release without comparing values.
 ensure_release() {
@@ -785,7 +793,7 @@ ensure_release() {
   assert_bypass_disabled "$desired_json"
   set_chart_version_args "$SCRIPT_DIR" "$chart_ref"
   if [[ "$chart_version_action" != upgrade ]] && helm status "$HELM_RELEASE_NAME" >/dev/null 2>&1; then
-    current_json="$(helm get values "$HELM_RELEASE_NAME" -o json)"
+    current_json="$(helm get values "$HELM_RELEASE_NAME" -o json | jq "$EVAL_PROFILE_KEYS_FILTER")"
     if [[ "$(jq -S . <<<"$current_json")" == "$(jq -S . <<<"$desired_json")" ]]; then
       printf 'Helm release %s unchanged.\n' "$HELM_RELEASE_NAME" >&2
       return 0
@@ -794,7 +802,7 @@ ensure_release() {
   values_file="$(local_tls_state_dir)/release-values.json"
   printf '%s\n' "$desired_json" >"$values_file"
   helm upgrade --install "$HELM_RELEASE_NAME" "$chart_ref" ${chart_version_args[@]+"${chart_version_args[@]}"} \
-    -f "$values_file" >/dev/null
+    -f "$EVAL_VALUES_FILE" -f "$values_file" >/dev/null
 }
 
 # wait_for_rollouts <name...>: blocks until each named Deployment of the release is Ready. Image

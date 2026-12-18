@@ -53,8 +53,15 @@ def test_bundle_has_the_ingress_controller_manifest_the_guide_applies(unpacked: 
 
 
 def test_bundle_has_the_production_values_and_defaults(unpacked: Path) -> None:
-    assert (unpacked / "charts" / "policy-system" / "values-prod.yaml").is_file()
+    assert (unpacked / "charts" / "policy-system" / "values-azure.yaml").is_file()
     assert (unpacked / "scripts" / "ps-defaults.conf").is_file()
+
+
+def test_bundle_has_every_profile_and_no_old_prod_file(unpacked: Path) -> None:
+    chart = unpacked / "charts" / "policy-system"
+    profiles = {"values-eval.yaml", "values-azure.yaml", "values-non-azure.yaml"}
+
+    assert {path.name for path in chart.iterdir()} == profiles
 
 
 def test_every_file_the_entry_scripts_source_is_in_the_bundle(unpacked: Path) -> None:

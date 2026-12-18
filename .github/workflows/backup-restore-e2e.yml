@@ -153,6 +153,7 @@ jobs:
       - name: Install the chart
         run: |
           helm install policy-system charts/policy-system \
+            -f charts/policy-system/values-eval.yaml \
             --set psService.image.repository=kind-registry:5000/ps-service \
             --set psService.image.tag="$GITHUB_SHA" \
             --set psService.auth.issuer=http://oidc-stub.default.svc:8080 \

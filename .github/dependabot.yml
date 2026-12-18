@@ -17,7 +17,7 @@
 #       .insitu.yml (check `verify-uv`)
 #   - kubectl and the devcontainer Node version
 #   - the npm `overrides` block in package.json (katex, re2js)
-# An Authentik chart bump also needs values-prod.yaml and templates/_helpers.tpl updated, so that
+# An Authentik chart bump also needs values-azure.yaml and templates/_helpers.tpl updated, so that
 # pull request is a trigger and not merge-ready as opened.
 version: 2
 

@@ -1,0 +1,56 @@
+# Production profile for Azure (AKS), passed via `-f values-azure.yaml`; scripts/deploy-ps-prod.sh
+# and scripts/ps-upgrade.sh pass it. values.yaml is already production-safe, so this file sets only
+# what Azure production adds to it. A test fails when a key here repeats the value of values.yaml.
+
+# Azure Premium SSD for every durable StorageClass (PS Postgres, FalkorDB, Authentik Postgres).
+durableStorageClass:
+  provisioner: disk.csi.azure.com
+  parameters:
+    skuName: Premium_LRS
+
+falkordb:
+  persistence:
+    durableStorageClass:
+      # A dedicated Premium SSD, Retain-reclaim StorageClass, computed by templates/_helpers.tpl
+      # (policy-system.falkordbStorageClassName) and referenced by both falkordb-storageclass.yaml
+      # and falkordb-pvc.yaml.
+      enabled: true
+
+psPostgres:
+  # existingSecret is intentionally not set here (issue #159): the chart provisions the three PS
+  # Postgres credentials Secrets (ps-postgres-{admin,state,signing}-credentials) itself, through
+  # the lookup+randAlphaNum idiom of ps-postgres-secret.yaml. No Key Vault or other external call.
+  persistence:
+    durableStorageClass:
+      # Premium SSD, Retain-reclaim StorageClass for this Postgres volume.
+      enabled: true
+
+authentik:
+  # The bundled auth broker (invite-only local-account signup). Gates the `authentik` Chart.yaml
+  # dependency (see #129).
+  enabled: true
+
+  # Premium SSD, Retain-reclaim StorageClass for Authentik's own Postgres.
+  postgres:
+    persistence:
+      durableStorageClass:
+        enabled: true
+
+  # Authentik is served from the /auth subpath of PS Service's hostname. AUTHENTIK_WEB__PATH comes
+  # from authentik.global.env in values.yaml.
+
+  # The upstream `authentik` dependency has no alias, so this chart's own top-level `authentik:`
+  # key is the entire subchart values context; the subchart's own app-config lives one level
+  # further down, hence the doubled `authentik.authentik.*` nesting below.
+  authentik:
+    postgresql:
+      # Non-secret Postgres connection values, pointed at the hand-rolled Postgres
+      # Service/database/user (templates/authentik-postgres-service.yaml, values.yaml
+      # authentik.postgres.database/user). Inert in this chart's own render
+      # (authentik.authentik.existingSecret.secretName in values.yaml makes the Authentik chart
+      # consume the chart-generated Secret exclusively); kept as the documented, test-asserted
+      # source of truth for that Secret's AUTHENTIK_POSTGRESQL__* keys
+      # (tests/authentik-credentials-secret_test.yaml). The port is the default of values.yaml.
+      host: "policy-system-authentik-postgres"
+      name: "authentik"
+      user: "authentik"

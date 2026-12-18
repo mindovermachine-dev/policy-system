@@ -36,7 +36,7 @@ See [what has been verified](#verification-status).
 
 ### Azure script on kind
 
-The real `scripts/deploy-ps-prod.sh` and `values-prod.yaml` were used. The run showed that:
+The real `scripts/deploy-ps-prod.sh` and its Azure values file were used. The run showed that:
 
 - The Ingress routes exactly the [eight public paths of Authentik](../reference/production-security/#public-paths-of-authentik), and
   blocks the admin UI and the admin APIs.

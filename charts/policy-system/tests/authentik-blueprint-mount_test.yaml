@@ -21,7 +21,7 @@ tests:
 ---
 suite: authentik blueprint ConfigMap mounted on the worker, prod profile (issue #165 Slice 1A)
 values:
-  - ../values-prod.yaml
+  - ../values-azure.yaml
 set:
   llm.provider: azure
   llm.azure.apiKey: test-azure-key

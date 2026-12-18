@@ -14,7 +14,7 @@ import yaml
 
 CHART_DIR = Path(__file__).resolve().parents[3] / "charts" / "policy-system"
 RETIRED_PLACEHOLDER = "ps-service-authentik-dev-token"
-VALUES_FILES = ("values.yaml", "values-prod.yaml")
+VALUES_FILES = ("values.yaml", "values-azure.yaml")
 
 
 def _load(name: str) -> dict[str, Any]:

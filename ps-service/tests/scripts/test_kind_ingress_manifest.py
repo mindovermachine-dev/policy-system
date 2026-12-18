@@ -17,7 +17,7 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[3]
 MANIFEST_PATH = REPO_ROOT / "deploy" / "kind" / "ingress-nginx.yaml"
 CLUSTER_CONFIG_PATH = REPO_ROOT / "deploy" / "kind" / "cluster.yaml"
-VALUES_PATH = REPO_ROOT / "charts" / "policy-system" / "values.yaml"
+VALUES_PATH = REPO_ROOT / "charts" / "policy-system" / "values-eval.yaml"
 
 PINNED_RELEASE = "controller-v1.15.1"
 UPSTREAM_SHA256 = "2a3ae008c8786431115502644e77ab398fdebfb721a5d1195ed3089cde3299df"

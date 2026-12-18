@@ -1,0 +1,26 @@
+# Evaluator profile: a kind cluster on one machine. Passed via `-f values-eval.yaml`, before the
+# values of the install itself. scripts/deploy-ps-eval.sh and the kind checks pass it. Never use it
+# for production: values.yaml is the production-safe base.
+
+# Not a production install: the production-only refusals do not apply.
+isProductionProfile: false
+
+falkordb:
+  browser:
+    # The FalkorDB browser UI on NodePort falkordb.browser.nodePort, for looking at the graph.
+    enabled: true
+
+authentik:
+  global:
+    # Replaces the list of values.yaml, because Helm replaces lists. Keep its entries.
+    env:
+      - name: AUTHENTIK_WEB__PATH
+        value: /auth/
+      # Source addresses whose forwarding headers Authentik honours: the pod network of the kind
+      # cluster (networking.podSubnet in deploy/kind/cluster.yaml), where the ingress controller
+      # runs and is the TCP peer Authentik sees. Replaces Authentik's built-in default list.
+      - name: AUTHENTIK_LISTEN__TRUSTED_PROXY_CIDRS
+        value: 10.244.0.0/16
+    envFrom:
+      - configMapRef:
+          name: policy-system-authentik-settings
