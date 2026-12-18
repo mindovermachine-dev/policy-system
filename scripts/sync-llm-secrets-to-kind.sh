@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Reads the three Azure LLM credentials scripts/deploy-llm.sh wrote into Key Vault and writes
-# them into the active local kind cluster as a Kubernetes Secret, ready for charts/policy-system
-# to consume (issue #105). See docs/content/development/architecture/azure-language-model/index.md for the full
-# design; docs/content/development/coding-standards/index.md for the conventions below.
+# Reads the Azure API key scripts/deploy-llm.sh wrote into Key Vault and writes it into the
+# active local kind cluster as a Kubernetes Secret, ready for charts/policy-system to consume
+# (issue #105). The address is a setting, not a credential, so it goes into a ConfigMap
+# next to the Secret; the API version keeps the chart default. See docs/content/development/architecture/azure-language-model/index.md for
+# the full design; docs/content/development/coding-standards/index.md for the conventions below.
 #
 # Usage:
 #   scripts/sync-llm-secrets-to-kind.sh
@@ -17,6 +18,9 @@ source "${SCRIPT_DIR}/lib/deploy-llm-common.sh"
 
 readonly EXIT_FAILURE=1
 readonly SECRET_NAME="policy-system-llm-credentials"
+# Holds the address of the Azure resource, a setting and not a credential. scripts/deploy-ps-eval.sh
+# reads it and gives it to the chart as llm.azure.apiBase.
+readonly SETTINGS_NAME="policy-system-llm-settings"
 
 # require_kind_context: aborts before any other call (Azure or kubectl) unless the active
 # kubectl context matches kind-* (AC-BI-015) -- protects against writing Azure credentials into
@@ -55,18 +59,31 @@ require_secret_value() {
   jq -r '.value' <<< "$secret_json"
 }
 
-# apply_credentials_secret <api_key> <api_base> <api_version>: writes/updates the Secret via the
+# apply_credentials_secret <api_key>: writes/updates the Secret via the
 # create --dry-run=client -o yaml | apply -f - idiom (idempotent in-place update on rerun,
 # AC-BI-017) -- deliberately never passes -n/--namespace to either half; "the active namespace"
 # is whatever the current context already resolves to (design doc). Values are only ever passed
 # as arguments/piped, never printed (AC-BI-013).
 apply_credentials_secret() {
-  local api_key="$1" api_base="$2" api_version="$3"
+  local api_key="$1"
   kubectl create secret generic "$SECRET_NAME" \
     --from-literal="AZURE_API_KEY=$api_key" \
-    --from-literal="AZURE_API_BASE=$api_base" \
-    --from-literal="AZURE_API_VERSION=$api_version" \
     --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+}
+
+# apply_settings_configmap <api_base>: writes/updates the ConfigMap that carries the address, in the
+# active namespace, by the same idiom. The value is quoted as a JSON string, which is valid YAML.
+apply_settings_configmap() {
+  local api_base="$1" quoted
+  quoted="$(jq -Rn --arg value "$api_base" '$value')"
+  kubectl apply -f - >/dev/null <<MANIFEST
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ${SETTINGS_NAME}
+data:
+  AZURE_API_BASE: ${quoted}
+MANIFEST
 }
 
 main() {
@@ -76,12 +93,12 @@ main() {
   subscription_id="$(fetch_subscription_id)"
   vault_name="$(llm_keyvault_name "$subscription_id")"
 
-  local api_key api_base api_version
+  local api_key api_base
   api_key="$(require_secret_value "$vault_name" "AZURE-API-KEY")"
   api_base="$(require_secret_value "$vault_name" "AZURE-API-BASE")"
-  api_version="$(require_secret_value "$vault_name" "AZURE-API-VERSION")"
 
-  apply_credentials_secret "$api_key" "$api_base" "$api_version"
+  apply_credentials_secret "$api_key"
+  apply_settings_configmap "$api_base"
 
   printf 'Synced %s into the active namespace.\n' "$SECRET_NAME"
 }

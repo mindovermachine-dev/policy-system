@@ -1072,21 +1072,23 @@ apply_output_changed() {
   [[ "$1" != *unchanged* ]]
 }
 
-# ensure_llm_secret <vault_name>: reads the three LLM credentials already written to Key Vault
-# and writes them into the cluster as a Kubernetes Secret, underscore-keyed (K8s env-var
-# convention) from the dash-named Key Vault secret names -- same create --dry-run=client -o yaml
-# | apply idiom as scripts/sync-llm-secrets-to-kind.sh, minus its kind-only context guard (this
-# script already pointed kubectl at the right cluster via ensure_aks_credentials).
+# ensure_llm_secret <vault_name>: reads the Azure API key already written to Key Vault and
+# writes it into the cluster as a Kubernetes Secret, underscore-keyed (K8s env-var convention)
+# from the dash-named Key Vault secret name -- same create --dry-run=client -o yaml | apply
+# idiom as scripts/sync-llm-secrets-to-kind.sh, minus its kind-only context guard (this script
+# already pointed kubectl at the right cluster via ensure_aks_credentials). The address and the
+# API version are settings, not credentials: they are read into llm_api_base/llm_api_version for
+# ensure_release to pass to the chart as values.
+llm_api_base=""
+llm_api_version=""
 ensure_llm_secret() {
   local vault_name="$1"
-  local api_key api_base api_version apply_output
+  local api_key apply_output
   api_key="$(read_secret_value "$vault_name" "AZURE-API-KEY")"
-  api_base="$(read_secret_value "$vault_name" "AZURE-API-BASE")"
-  api_version="$(read_secret_value "$vault_name" "AZURE-API-VERSION")"
+  llm_api_base="$(read_secret_value "$vault_name" "AZURE-API-BASE")"
+  llm_api_version="$(read_secret_value "$vault_name" "AZURE-API-VERSION")"
   apply_output="$(kubectl create secret generic "$LLM_SECRET_NAME" \
     --from-literal="AZURE_API_KEY=$api_key" \
-    --from-literal="AZURE_API_BASE=$api_base" \
-    --from-literal="AZURE_API_VERSION=$api_version" \
     --dry-run=client -o yaml | kubectl apply -f -)"
   apply_output_changed "$apply_output" && made_changes=true
   return 0
@@ -1095,8 +1097,9 @@ ensure_llm_secret() {
 # release_values_json <issuer> <audience> <cli_client_id> <scopes> <owner_subject> <owner_issuer>
 # <authentik_base_url> <authentik_public_url> <public_url>: prints the JSON shape of the --set
 # values this script passes to `helm upgrade --install`, in the same structure `helm get values
-# -o json` returns -- lets ensure_release compare desired vs. deployed. Exactly 14 leaf fields:
-# llm.existingSecret, psService.auth.{issuer,audience,cliClientId,scopes},
+# -o json` returns -- lets ensure_release compare desired vs. deployed. Exactly 16 leaf fields:
+# llm.existingSecret, llm.azure.{apiBase,apiVersion} (from llm_api_base/llm_api_version),
+# psService.auth.{issuer,audience,cliClientId,scopes},
 # psService.authzBootstrapOwner.{subject,issuer} -- the owner's email and the issuer, both known
 # before Authentik exists -- psService.authentik.{baseUrl,publicUrl}: the in-cluster API address
 # PS Service calls, and the public address used only for the invitee-facing link --
@@ -1111,7 +1114,8 @@ release_values_json() {
     --arg base "$authentik_base_url" --arg public "$authentik_public_url" \
     --arg ps_public "$public_url" --arg ingress_class "$INGRESS_CLASS" \
     --arg cluster_issuer "$CLUSTER_ISSUER_NAME" --arg tls_secret "${PS_SERVICE_NAME}-tls" \
-    '{llm: {existingSecret: $secret},
+    --arg llm_base "$llm_api_base" --arg llm_version "$llm_api_version" \
+    '{llm: {existingSecret: $secret, azure: {apiBase: $llm_base, apiVersion: $llm_version}},
       psService: {auth: {issuer: $issuer, audience: $audience, cliClientId: $cli, scopes: $scopes},
         authzBootstrapOwner: {subject: $owner_subject, issuer: $owner_issuer},
         authentik: {baseUrl: $base, publicUrl: $public}, publicUrl: $ps_public},
@@ -1129,7 +1133,7 @@ release_values_json() {
 # <owner_issuer> the issuer: rerunning with the same values is a no-op here, and
 # ps_service's own "grantable once" bootstrap is unaffected either way.
 #
-# Compares only the 14 fields release_values_json sets, extracted from `helm get values`'s output
+# Compares only the 16 fields release_values_json sets, extracted from `helm get values`'s output
 # via the same jq shape, rather than the whole object -- `helm get values` also echoes back
 # everything from `-f values-prod.yaml` (falkordb.*, llm.provider, psService.service.type), which
 # this script never sets itself via --set and doesn't need to compare; a whole-object comparison
@@ -1149,7 +1153,8 @@ ensure_release() {
     local current_json current_subset_json
     current_json="$(helm get values "$HELM_RELEASE_NAME" -o json)"
     current_subset_json="$(jq \
-      '{llm: {existingSecret: .llm.existingSecret},
+      '{llm: {existingSecret: .llm.existingSecret,
+          azure: {apiBase: .llm.azure.apiBase, apiVersion: .llm.azure.apiVersion}},
         psService: {auth: {issuer: .psService.auth.issuer, audience: .psService.auth.audience,
           cliClientId: .psService.auth.cliClientId, scopes: .psService.auth.scopes},
           authzBootstrapOwner: {subject: .psService.authzBootstrapOwner.subject,
@@ -1172,6 +1177,8 @@ ensure_release() {
     ${chart_version_args[@]+"${chart_version_args[@]}"} \
     ${reuse_args[@]+"${reuse_args[@]}"} -f "$VALUES_PROD_FILE" \
     --set llm.existingSecret="$LLM_SECRET_NAME" \
+    --set llm.azure.apiBase="$llm_api_base" \
+    --set llm.azure.apiVersion="$llm_api_version" \
     --set psService.auth.issuer="$issuer" \
     --set psService.auth.audience="$audience" \
     --set psService.auth.cliClientId="$cli_client_id" \

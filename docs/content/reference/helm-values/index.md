@@ -168,6 +168,63 @@ The host alias lets the evaluator's PS Service reach Authentik at the same addre
   `psService.maxRequestBodyBytes` instead.
 - The Ingresses route only the paths in `files/ps-service-public-paths.txt` and `files/authentik-public-paths.txt` of the chart.
 
+## Gateway API
+
+Use this instead of [Ingress](#ingress) on a cluster with a Gateway. You create the Gateway, its listener and its certificate.
+
+| Key | Default | Effect |
+| --- | --- | --- |
+| `gatewayApi.enabled` | `false` | Creates an `HTTPRoute` for PS Service and, with `authentik.enabled`, one for Authentik. Both match the host of `psService.publicUrl`, which must be set. |
+| `gatewayApi.parentRef.name` | `""` | Name of the Gateway. Required when `gatewayApi.enabled=true`. |
+| `gatewayApi.parentRef.namespace` | `""` | Namespace of the Gateway. Empty sets no namespace, so the Gateway is in the release namespace. |
+| `gatewayApi.parentRef.listener` | `""` | Listener of the Gateway, set as `sectionName`. Empty attaches to every listener that accepts the route. |
+
+- The routes use `PathPrefix` matches for only the paths in `files/ps-service-public-paths.txt` and `files/authentik-public-paths.txt` of the
+  chart. No route matches `/metrics`.
+- With `gatewayApi.enabled=true`, any `psService.service.type` other than `ClusterIP` stops the render.
+- A missing `gatewayApi.parentRef.name` or `psService.publicUrl` stops the render with a message that names the value.
+
+## External Secrets
+
+Use this to fill the credential Secrets from a secret store through the External Secrets Operator. You install the operator and create
+the store and the remote secrets.
+
+| Key | Default | Effect |
+| --- | --- | --- |
+| `externalSecrets.enabled` | `false` | Creates the `ExternalSecret` objects below and no chart-generated Secret for any credential. |
+| `externalSecrets.storeKind` | `""` | `SecretStore` or `ClusterSecretStore`. Required when enabled. |
+| `externalSecrets.storeName` | `""` | Name of the store. Required when enabled. |
+| `externalSecrets.refreshInterval` | `1h` | How often the operator reads the remote keys again. |
+| `externalSecrets.remoteKeys.llmApiKey` | `""` | Remote key of `AZURE_API_KEY`. Required with `llm.provider` `azure`. |
+| `externalSecrets.remoteKeys.psPostgresAdminPassword` | `""` | Remote key of `POSTGRES_PASSWORD`. |
+| `externalSecrets.remoteKeys.psPostgresStatePassword` | `""` | Remote key of `PS_STATE_POSTGRES_PASSWORD`. |
+| `externalSecrets.remoteKeys.psPostgresSigningPassword` | `""` | Remote key of `PS_PASSKEYSIGNING_POSTGRES_PASSWORD`. |
+| `externalSecrets.remoteKeys.authentikApiToken` | `""` | Remote key of `PS_AUTHENTIK_API_TOKEN`. |
+| `externalSecrets.remoteKeys.authentikSecretKey` | `""` | Remote key of `AUTHENTIK_SECRET_KEY`. Required with `authentik.enabled`. |
+| `externalSecrets.remoteKeys.authentikPostgresPassword` | `""` | Remote key of `AUTHENTIK_POSTGRESQL__PASSWORD`. Required with `authentik.enabled`. |
+
+- Each `ExternalSecret` creates the Secret that the matching `existingSecret` value names: `llm.existingSecret`,
+  `psPostgres.admin.existingSecret`, `psPostgres.state.existingSecret`, `psPostgres.signing.existingSecret`,
+  `psService.authentik.existingSecret` and `authentik.credentialsExistingSecret`. An empty value uses the chart's default name.
+- Credentials that share a Secret share one `ExternalSecret`. The two Authentik credentials always do.
+- A credential in use with an empty remote key stops the render with a message that names the `externalSecrets.remoteKeys` value.
+  An invalid `externalSecrets.storeKind` or an empty `externalSecrets.storeName` also stops it.
+
+## Example for a non-Azure cluster
+
+`charts/policy-system/values-non-azure.yaml` is an example file for a cluster that is not Azure. Use it as the base of your values file, and replace
+the example names with your own.
+
+| Key | Value in the example | Effect |
+| --- | --- | --- |
+| `durableStorageClass.existingClassName` | `standard` | The three volumes use an existing storage class, so no storage class is rendered. |
+| `gatewayApi.enabled` | `true` | Routes through a Gateway, so no `Ingress` is rendered. |
+| `externalSecrets.enabled` | `true` | Every credential comes from a secret store. |
+| `falkordb.browser.enabled` | `false` | No NodePort Service is rendered. |
+
+The `trunk-worthy` check `chart-non-azure` renders the file and validates the routes and the `ExternalSecret` objects against the
+schemas in `deploy/schemas`.
+
 ## Language model
 
 For the steps, see [Connect a language model](../../install/language-model/).
@@ -177,19 +234,20 @@ For the steps, see [Connect a language model](../../install/language-model/).
 | `llm.provider` | `azure` | The provider: `azure` or `ollama` |
 | `llm.model` | `""` | Name of the chat model. Empty uses `gpt-5.4-mini` for `azure` and `phi3:mini` for `ollama`. |
 | `llm.embedModel` | `""` | Name of the embedding model. Empty uses `text-embedding-3-large` for `azure` and `nomic-embed-text` for `ollama`. |
-| `llm.existingSecret` | `""` | Your own Secret with the Azure credentials. It replaces the `llm.azure` values. |
-| `llm.azure.apiKey` | `""` | Azure API key |
-| `llm.azure.apiBase` | `""` | Address of the Azure resource |
-| `llm.azure.apiVersion` | `preview` | `AZURE_API_VERSION`: version of the Azure API |
+| `llm.existingSecret` | `""` | Your own Secret with the Azure API key, in the key `AZURE_API_KEY`. It replaces `llm.azure.apiKey`. |
+| `llm.azure.apiKey` | `""` | Azure API key. The chart stores it in a Secret with the key `AZURE_API_KEY`. |
+| `llm.azure.apiBase` | `""` | `AZURE_API_BASE`: address of the Azure resource. Set on the PS Service pod from the value. |
+| `llm.azure.apiVersion` | `preview` | `AZURE_API_VERSION`: version of the Azure API. Set on the PS Service pod from the value. |
 | `llm.ollama.apiBase` | `http://host.containers.internal:11434` | `OLLAMA_API_BASE`: address of Ollama. Used only with `ollama`. |
 | `psService.ollamaHostGatewayIP` | `""` | The address that the pod uses for `host.containers.internal`. Used only with `ollama`. |
 
-- With `azure`, the chart does not render without `llm.existingSecret`, or both `llm.azure.apiKey` and `llm.azure.apiBase`.
+- With `azure`, the chart does not render without `llm.existingSecret` or `llm.azure.apiKey`. It also does not render with an empty `llm.azure.apiBase`, and the message names that value.
+- The Secret holds only the key. The address and the version are settings, so they never go in the Secret.
 - Give `llm.model` and `llm.embedModel` without the provider. The chart adds it, so `PS_LLMINTERFACE_MODEL` is
   `azure/gpt-5.4-mini` and `PS_LLMINTERFACE_EMBED_MODEL` is `azure/text-embedding-3-large`.
 - Put quotes around a name that YAML reads as a number or boolean, or use `--set-string`. Otherwise the chart treats it as
   empty.
-- Never save a key in a file that you commit. The chart stores the `llm.azure` values in a Kubernetes Secret.
+- Never save a key in a file that you commit. The chart stores `llm.azure.apiKey` in a Kubernetes Secret.
 
 ## FalkorDB
 
@@ -288,12 +346,13 @@ Keys under `authentik` that are not listed here go to the
 | `authentik.enabled` | `false`, production `true` | Installs Authentik |
 | `authentik.blueprints.configMaps` | `["policy-system-authentik-blueprint"]` | Loads the [configuration that Policy System needs](../identity-provider/#the-bundled-authentik) |
 | `authentik.global.env` | `AUTHENTIK_WEB__PATH=/auth/` and `AUTHENTIK_LISTEN__TRUSTED_PROXY_CIDRS=10.244.0.0/16`, production only the first | Serves Authentik under `/auth/`, and names the network whose forwarding headers Authentik trusts. `10.244.0.0/16` is the pod network of kind. Without it, Authentik uses its own default. |
+| `authentik.global.envFrom` | The ConfigMap `policy-system-authentik-settings` | Gives the Authentik pods the [settings of their database](#credentials-of-authentik) |
 | `authentik.server.env` / `authentik.worker.env` | `AUTHENTIK_BOOTSTRAP_TOKEN`, from the Secret `policy-system-authentik-api-token` | Gives Authentik the API token that PS Service uses. Authentik reads it only on the first start. |
 | `authentik.server.service.type` | `ClusterIP` | Type of the Authentik Service |
 | `authentik.server.resources` | Requests `cpu: 100m`, `memory: 768Mi`. Limits `memory: 1Gi`. | [Resources](#resources-of-the-other-containers) of the server |
 | `authentik.worker.resources` | Requests `cpu: 100m`, `memory: 512Mi`. Limits `memory: 512Mi`. | [Resources](#resources-of-the-other-containers) of the worker |
 
-Helm replaces a list and does not merge it. If you set `authentik.global.env`, include `AUTHENTIK_WEB__PATH`.
+Helm replaces a list and does not merge it. If you set `authentik.global.env`, include `AUTHENTIK_WEB__PATH`. If you set `authentik.global.envFrom`, include the ConfigMap `policy-system-authentik-settings`.
 
 ### Credentials of Authentik
 
@@ -302,12 +361,17 @@ Helm replaces a list and does not merge it. If you set `authentik.global.env`, i
 | `authentik.credentialsExistingSecret` | `""` | Your own Secret with the secret key and database password of Authentik. Empty uses generated values that are kept on upgrade. |
 | `authentik.authentik.existingSecret.secretName` | `policy-system-authentik-credentials` | The Secret that the Authentik pods read. Never leave it empty. |
 
-To use your own Secret, set both values to its name. If they differ, the chart does not render. The Secret needs these keys:
+To use your own Secret, set both values to its name. If they differ, the chart does not render. The Secret needs these keys only:
 
 | Key in the Secret | Value |
 | --- | --- |
 | `AUTHENTIK_SECRET_KEY` | The secret key |
 | `AUTHENTIK_POSTGRESQL__PASSWORD` | The database password |
+
+The settings of the database are not in the Secret. The chart renders them into the ConfigMap `policy-system-authentik-settings`, from the release name and `authentik.postgres.user` and `authentik.postgres.database`. The Authentik pods read it through `authentik.global.envFrom`. For the release `policy-system` and the default values:
+
+| Variable | Value |
+| --- | --- |
 | `AUTHENTIK_POSTGRESQL__HOST` | `policy-system-authentik-postgres` |
 | `AUTHENTIK_POSTGRESQL__PORT` | `5432` |
 | `AUTHENTIK_POSTGRESQL__USER` | `authentik` |
@@ -331,8 +395,15 @@ To use your own Secret, set both values to its name. If they differ, the chart d
 
 ## Durable storage
 
-A `durableStorageClass` creates a storage class for Azure only (`disk.csi.azure.com`, `Premium_LRS`). It keeps the disk when the
-volume claim is deleted (`Retain`). While it is enabled, the `storageClassName` beside it has no effect.
+The `durableStorageClass.enabled` value of PS Postgres, FalkorDB and Authentik Postgres creates a storage class that keeps the
+disk when the volume claim is deleted (`Retain`). While it is enabled, the `storageClassName` beside it has no effect. The
+top-level `durableStorageClass` values below apply to all three.
+
+| Value | Default | Effect |
+| --- | --- | --- |
+| `durableStorageClass.existingClassName` | `""` | Name of an existing storage class. When set, no storage class is rendered and the three volume claims name it. |
+| `durableStorageClass.provisioner` | `""`, production `disk.csi.azure.com` | Provisioner of the rendered storage classes. Required when a `durableStorageClass` is enabled and `existingClassName` is empty. |
+| `durableStorageClass.parameters` | `{}`, production `skuName: Premium_LRS` | Parameters of the rendered storage classes |
 
 ## Resources of the other containers
 

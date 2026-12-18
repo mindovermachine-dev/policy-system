@@ -41,6 +41,7 @@ TRUNK_WORTHY_CHECKS = [
     "repo-hygiene",
     "helm-lint",
     "helm-unittest",
+    "chart-non-azure",
 ]
 TEST_CHECKS = ["pytest", "basedpyright"]
 AUDIT_CHECKS = ["pip-audit", "action-refs"]
@@ -63,6 +64,7 @@ GUARDRAIL_CHECKS = [
     "docstring-provenance",
     "mock-boundary-guardrail",
     "verify-domain-schema-freshness",
+    "chart-non-azure",
 ]
 INSITU_RUN = "gh insitu run "
 PREP_RUNNER = "./.github/actions/prep-runner"
@@ -311,3 +313,8 @@ def test_ci_workflow_jobs_can_post_commit_statuses(workflow: str) -> None:
 
 def test_prep_runner_action_runs_the_verify_input() -> None:
     assert "${{ inputs.verify }}" in PREP_RUNNER_ACTION.read_text(encoding="utf-8")
+
+
+def test_chart_non_azure_runs_the_validation_script() -> None:
+    assert _command("chart-non-azure") == "./scripts/validate-chart-non-azure.sh"
+    assert (REPO_ROOT / "scripts" / "validate-chart-non-azure.sh").is_file()

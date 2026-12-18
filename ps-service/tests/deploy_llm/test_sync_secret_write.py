@@ -68,7 +68,7 @@ def test_writes_secret_named_policy_system_llm_credentials(
     assert f"name: {SECRET_NAME}" in manifest
 
 
-def test_secret_contains_azure_api_key_base_version_with_underscore_names(
+def test_secret_contains_only_the_azure_api_key_with_an_underscore_name(
     deploy_llm_fixture: DeployLlmFixture,
 ) -> None:
     _seed_synced_vault(deploy_llm_fixture)
@@ -78,11 +78,11 @@ def test_secret_contains_azure_api_key_base_version_with_underscore_names(
     manifest = deploy_llm_fixture.read_applied_manifest("default", SECRET_NAME)
     assert manifest is not None
     assert "AZURE_API_KEY" in manifest
-    assert "AZURE_API_BASE" in manifest
-    assert "AZURE_API_VERSION" in manifest
+    assert "AZURE_API_BASE" not in manifest
+    assert "AZURE_API_VERSION" not in manifest
 
 
-def test_secret_values_match_what_deploy_llm_wrote_to_key_vault(
+def test_secret_key_matches_what_deploy_llm_wrote_to_key_vault(
     deploy_llm_fixture: DeployLlmFixture,
 ) -> None:
     _seed_synced_vault(deploy_llm_fixture)
@@ -92,8 +92,8 @@ def test_secret_values_match_what_deploy_llm_wrote_to_key_vault(
     manifest = deploy_llm_fixture.read_applied_manifest("default", SECRET_NAME)
     assert manifest is not None
     assert _stringdata_value(manifest, "AZURE_API_KEY") == API_KEY_VALUE
-    assert _stringdata_value(manifest, "AZURE_API_BASE") == API_BASE_VALUE
-    assert _stringdata_value(manifest, "AZURE_API_VERSION") == API_VERSION_VALUE
+    assert _stringdata_value(manifest, "AZURE_API_BASE") is None
+    assert _stringdata_value(manifest, "AZURE_API_VERSION") is None
 
 
 def test_writes_into_the_active_namespace_not_a_hardcoded_one(
@@ -134,3 +134,19 @@ def test_sync_never_prints_the_raw_azure_api_key_value(
 
     assert "sentinel-value-must-not-leak" not in run.stdout
     assert "sentinel-value-must-not-leak" not in run.stderr
+
+
+def test_the_address_goes_into_a_settings_config_map_and_not_the_secret(
+    deploy_llm_fixture: DeployLlmFixture,
+) -> None:
+    _seed_synced_vault(deploy_llm_fixture)
+
+    deploy_llm_fixture.run_sync(expect=0)
+
+    manifest = deploy_llm_fixture.read_applied_manifest("default", "policy-system-llm-settings")
+    assert manifest is not None
+    assert "kind: ConfigMap" in manifest
+    assert f'AZURE_API_BASE: "{API_BASE_VALUE}"' in manifest
+    secret = deploy_llm_fixture.read_applied_manifest("default", SECRET_NAME)
+    assert secret is not None
+    assert API_BASE_VALUE not in secret

@@ -1,0 +1,33 @@
+suite: gateway api validation
+templates:
+  - httproute-ps-service.yaml
+release:
+  name: policy-system
+tests:
+  - it: fails naming gatewayApi.parentRef.name when the Gateway name is missing
+    set:
+      gatewayApi.enabled: true
+      authentik.enabled: true
+      psService.publicUrl: https://ps.example.com
+    asserts:
+      - failedTemplate:
+          errorPattern: gatewayApi\.parentRef\.name
+
+  - it: fails naming psService.publicUrl when it is missing
+    set:
+      gatewayApi.enabled: true
+      gatewayApi.parentRef.name: shared-gw
+      authentik.enabled: true
+      psService.localTestBypass.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: psService\.publicUrl
+
+  - it: fails naming psService.publicUrl when it has no host
+    set:
+      gatewayApi.enabled: true
+      gatewayApi.parentRef.name: shared-gw
+      psService.publicUrl: not-a-url
+    asserts:
+      - failedTemplate:
+          errorPattern: psService\.publicUrl

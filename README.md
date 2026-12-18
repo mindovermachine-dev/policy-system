@@ -71,7 +71,7 @@ Every top-level entry in the repository and its purpose. Entries marked untracke
 | `.cspell.jsonc`            | Spell-check configuration (`trunk-worthy`)                                           |
 | `curated-content/`         | Curated, restorable instrument artifacts and `catalog.json`; see its README          |
 | `default.code-workspace`   | VS Code workspace file produced by the `init-takt-devcontainer` skill                |
-| `deploy/`                  | Local kind cluster definition used by `scripts/deploy-ps-eval.sh`                    |
+| `deploy/`                  | kind cluster definitions, the Gateway check files, the pinned chart schemas          |
 | `.devcontainer/`           | Dev container definition: image, FalkorDB compose service, post-create script        |
 | `.dict`                    | Repository word list for the spell checker, referenced from `.cspell.jsonc`          |
 | `Dockerfile`               | PS Service container image build                                                     |

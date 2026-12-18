@@ -1,0 +1,97 @@
+suite: llm settings reach PS Service from values
+# The LLM credentials Secret holds only AZURE_API_KEY. The Azure address and API version are
+# settings, rendered as plain env on PS Service from values, in every profile.
+release:
+  name: policy-system
+templates:
+  - secret.yaml
+  - ps-service-deployment.yaml
+set:
+  llm.azure.apiKey: test-azure-key
+  llm.azure.apiBase: https://example-test.openai.azure.com/
+  psService.localTestBypass.enabled: true
+tests:
+  - it: default profile Secret holds exactly AZURE_API_KEY
+    template: secret.yaml
+    asserts:
+      - equal:
+          path: stringData
+          value:
+            AZURE_API_KEY: test-azure-key
+
+  - it: default profile passes the address and version as env from values
+    template: ps-service-deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name=="AZURE_API_BASE")].value
+          value: https://example-test.openai.azure.com/
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name=="AZURE_API_VERSION")].value
+          value: preview
+
+  - it: the version follows llm.azure.apiVersion
+    template: ps-service-deployment.yaml
+    set:
+      llm.azure.apiVersion: 2025-01-01-preview
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name=="AZURE_API_VERSION")].value
+          value: 2025-01-01-preview
+
+  - it: kind profile (authentik enabled on the default values) keeps the Secret to the key and the settings as env
+    template: secret.yaml
+    set:
+      authentik.enabled: true
+    asserts:
+      - equal:
+          path: stringData
+          value:
+            AZURE_API_KEY: test-azure-key
+      - notExists:
+          path: stringData.AZURE_API_BASE
+      - notExists:
+          path: stringData.AZURE_API_VERSION
+
+  - it: prod profile Secret holds exactly AZURE_API_KEY
+    template: secret.yaml
+    values:
+      - ../values-prod.yaml
+    asserts:
+      - equal:
+          path: stringData
+          value:
+            AZURE_API_KEY: test-azure-key
+
+  - it: prod profile passes the address and version as env from values
+    template: ps-service-deployment.yaml
+    values:
+      - ../values-prod.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name=="AZURE_API_BASE")].value
+          value: https://example-test.openai.azure.com/
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name=="AZURE_API_VERSION")].value
+          value: preview
+
+  - it: an existing Secret renders no Secret and the settings still reach the pod from values
+    set:
+      llm.existingSecret: operator-llm
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: secret.yaml
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name=="AZURE_API_BASE")].value
+          value: https://example-test.openai.azure.com/
+        template: ps-service-deployment.yaml
+
+  - it: ollama renders neither azure env entry
+    template: ps-service-deployment.yaml
+    set:
+      llm.provider: ollama
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].env[?(@.name=="AZURE_API_BASE")]
+      - notExists:
+          path: spec.template.spec.containers[0].env[?(@.name=="AZURE_API_VERSION")]

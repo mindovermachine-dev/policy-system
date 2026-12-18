@@ -98,6 +98,7 @@ readonly HELM_RELEASE_NAME="policy-system"
 readonly DEFAULT_CHART_REF="oci://ghcr.io/mindovermachine-dev/charts/policy-system"
 readonly EVALUATOR_HOSTNAME="ps.test"
 readonly LLM_SECRET_NAME="policy-system-llm-credentials"
+readonly LLM_SETTINGS_NAME="policy-system-llm-settings"
 readonly TLS_SECRET_NAME="policy-system-local-tls"
 readonly CA_SECRET_NAME="policy-system-local-ca"
 readonly API_TOKEN_SECRET_NAME="policy-system-authentik-api-token"
@@ -483,6 +484,16 @@ require_llm_secret() {
   fi
 }
 
+# require_llm_settings: the chart needs the Azure address (llm.azure.apiBase), which comes from the
+# environment or from the ConfigMap scripts/sync-llm-secrets-to-kind.sh creates.
+require_llm_settings() {
+  if [[ -z "$(llm_api_base)" ]]; then
+    print_error 'ConfigMap %s (key AZURE_API_BASE) not found in namespace %s, and AZURE_API_BASE is not set. Fix: run scripts/sync-llm-secrets-to-kind.sh once to create it, then re-run.\n' \
+      "$LLM_SETTINGS_NAME" "$namespace"
+    exit "$EXIT_FAILURE"
+  fi
+}
+
 # ensure_ingress_alias: applies a ClusterIP Service in front of the ingress controller that listens
 # on the ingress port, and sets ingress_alias_ip to its cluster IP. PS Service's pod resolves the
 # Authentik hostname to this address, so its OIDC calls reach the same ingress (and the same
@@ -712,13 +723,27 @@ authentik_issuer() {
   printf '%s/application/o/%s/' "$(authentik_base_url "$1")" "$AUTHENTIK_APP_SLUG"
 }
 
+# llm_api_base: prints the address of the Azure resource for llm.azure.apiBase: AZURE_API_BASE from
+# the environment when set, else the one scripts/sync-llm-secrets-to-kind.sh stored in the cluster.
+# Prints nothing when neither exists; require_llm_settings stops the run before that reaches helm.
+llm_api_base() {
+  if [[ -n "${AZURE_API_BASE:-}" ]]; then
+    printf '%s' "$AZURE_API_BASE"
+    return
+  fi
+  kubectl -n "$namespace" get configmap "$LLM_SETTINGS_NAME" \
+    -o jsonpath='{.data.AZURE_API_BASE}' 2>/dev/null || true
+}
+
 # release_values_json <host> <issuer>: prints the complete set of user values this script gives
 # the chart, in the JSON shape `helm get values -o json` returns (so the release comparison is
 # exact). Sets, in ONE deploy: the chart Ingress with its TLS Secret, PS Service's CA-only Secret, the issuer/audience/client for ps-cli, the bootstrap owner
 # (subject == the owner's email, issuer == the issuer above), the in-cluster Authentik base URL PS
 # Service calls for invitations with the public address handed to invitees, and the one origin PS
 # Service publishes for itself and serves the approval page from (the ingress on the configured
-# name). The test bypass is always off: the evaluator is reachable from the LAN.
+# name). The test bypass is always off: the evaluator is reachable from the LAN. The Azure
+# resource address is a setting, not a credential, so it is not in the LLM Secret: it becomes
+# llm.azure.apiBase (see llm_api_base).
 release_values_json() {
   local host="$1" issuer="$2"
   jq -n --arg llm "$LLM_SECRET_NAME" --arg tls "$TLS_SECRET_NAME" --arg ca "$CA_SECRET_NAME" \
@@ -726,7 +751,8 @@ release_values_json() {
     --arg scopes "$AUTHENTIK_SCOPES" --arg owner "$OWNER_EMAIL" \
     --arg base "$(authentik_cluster_base_url)" --arg public "$(authentik_base_url "$host")" \
     --arg origin "$(ps_service_url "$host")" --arg class "$INGRESS_CLASS_NAME" \
-    '{llm: {existingSecret: $llm},
+    --arg llm_base "$(llm_api_base)" \
+    '{llm: ({existingSecret: $llm} + (if $llm_base == "" then {} else {azure: {apiBase: $llm_base}} end)),
       ingress: {enabled: true, className: $class, tls: {secretName: $tls}},
       authentik: {enabled: true},
       psService: {localTestBypass: {enabled: false},
@@ -1147,6 +1173,7 @@ main() {
   free_ingress_node_port
   require_ingress_controller
   require_llm_secret
+  require_llm_settings
   prompt_owner_email || exit "$EXIT_FAILURE"
 
   trap stop_authentik_port_forward EXIT

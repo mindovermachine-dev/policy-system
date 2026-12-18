@@ -8,6 +8,19 @@ fullnameOverride: ""
 # example psService.curatedSource.allowInsecureHttp=true) key on it. Do not override it.
 isProductionProfile: false
 
+# Durable storage class shared by the PS Postgres, FalkorDB and Authentik Postgres volumes. It
+# applies where the component's own `persistence.durableStorageClass.enabled` is true, except
+# `existingClassName`, which names the class of all three volumes whenever it is set.
+durableStorageClass:
+  # Name of a storage class that already exists. When set, no StorageClass is rendered and
+  # the three volume claims name it.
+  existingClassName: ""
+  # Provisioner and parameters of the StorageClass the chart renders when
+  # `persistence.durableStorageClass.enabled` is true and `existingClassName` is empty. The
+  # provisioner is required then. values-prod.yaml sets the Azure Premium SSD pair.
+  provisioner: ""
+  parameters: {}
+
 falkordb:
   image:
     repository: falkordb/falkordb
@@ -270,6 +283,54 @@ ingress:
     # The Authentik Ingress never has one: it shares the host and so the certificate.
     secretName: ""
 
+# Opt-in Gateway API routes, the alternative to ingress.* on clusters with a Gateway. When enabled,
+# an HTTPRoute for PS Service (the paths in files/ps-service-public-paths.txt, never /metrics and
+# no catch-all) and, with authentik.enabled, one for Authentik (files/authentik-public-paths.txt)
+# attach to the Gateway named below and match the host of psService.publicUrl. The Gateway, its
+# listener and its certificate are yours. Requires psService.publicUrl and, for PS Service, a
+# ClusterIP Service type.
+gatewayApi:
+  enabled: false
+  parentRef:
+    # Name of the Gateway. Required.
+    name: ""
+    # Namespace of the Gateway. Empty means the release namespace.
+    namespace: ""
+    # Listener of the Gateway (its sectionName). Empty attaches to every listener that allows the route.
+    listener: ""
+
+# Opt-in External Secrets Operator integration. When enabled, the chart renders an ExternalSecret
+# per target Secret, with one data entry for each credential below, and renders none of the
+# Secrets that would otherwise hold them (the LLM, PS Postgres, Authentik API token and Authentik
+# credentials Secrets). Each ExternalSecret creates the Secret the matching existingSecret value
+# names, or the chart's default name when it is empty, under the key the pods read. Every
+# credential in use needs a remote key; an empty one stops the render. The operator, the store
+# and the remote secrets are yours.
+externalSecrets:
+  enabled: false
+  # Kind of the store: SecretStore or ClusterSecretStore. Required.
+  storeKind: ""
+  # Name of the store. Required.
+  storeName: ""
+  # How often the operator re-reads the remote keys.
+  refreshInterval: 1h
+  # Remote key of each credential in the store.
+  remoteKeys:
+    # AZURE_API_KEY. Needed with llm.provider azure.
+    llmApiKey: ""
+    # POSTGRES_PASSWORD of PS Postgres.
+    psPostgresAdminPassword: ""
+    # PS_STATE_POSTGRES_PASSWORD.
+    psPostgresStatePassword: ""
+    # PS_PASSKEYSIGNING_POSTGRES_PASSWORD.
+    psPostgresSigningPassword: ""
+    # PS_AUTHENTIK_API_TOKEN.
+    authentikApiToken: ""
+    # AUTHENTIK_SECRET_KEY. Needed with authentik.enabled.
+    authentikSecretKey: ""
+    # AUTHENTIK_POSTGRESQL__PASSWORD. Needed with authentik.enabled.
+    authentikPostgresPassword: ""
+
 llm:
   # ollama | azure
   provider: azure
@@ -482,6 +543,14 @@ authentik:
       # is the TCP peer Authentik sees. Replaces Authentik's built-in default list.
       - name: AUTHENTIK_LISTEN__TRUSTED_PROXY_CIDRS
         value: 10.244.0.0/16
+    # Postgres connection settings (host, port, user, name) come from the ConfigMap
+    # named here, rendered by templates/authentik-settings-configmap.yaml from the release
+    # name and authentik.postgres.*. The name is the fixed output of
+    # policy-system.authentikSettingsConfigMapName, as values files are not templated.
+    # Keep this entry when overriding the list, as Helm replaces lists.
+    envFrom:
+      - configMapRef:
+          name: policy-system-authentik-settings
   worker:
     env:
       - name: AUTHENTIK_BOOTSTRAP_TOKEN

@@ -651,4 +651,5 @@ def eval_fixture(tmp_path: Path) -> EvalFixture:
     fixture.set_addresses(*DEFAULT_HOST_ADDRESSES)
     fixture.seed_curl()
     fixture.use_real_openssl()
+    fixture.env_extra["AZURE_API_BASE"] = "https://default.example.test/"
     return fixture

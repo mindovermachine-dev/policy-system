@@ -1,0 +1,94 @@
+suite: durable storage class
+templates:
+  - ps-postgres-storageclass.yaml
+  - falkordb-storageclass.yaml
+  - authentik-postgres-storageclass.yaml
+  - ps-postgres-pvc.yaml
+  - falkordb-pvc.yaml
+  - authentik-postgres-pvc.yaml
+set:
+  authentik.enabled: true
+  psPostgres.persistence.durableStorageClass.enabled: true
+  falkordb.persistence.durableStorageClass.enabled: true
+  authentik.postgres.persistence.durableStorageClass.enabled: true
+tests:
+  - it: an existing class name renders no StorageClass
+    set:
+      durableStorageClass.existingClassName: fast-ssd
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: ps-postgres-storageclass.yaml
+      - hasDocuments:
+          count: 0
+        template: falkordb-storageclass.yaml
+      - hasDocuments:
+          count: 0
+        template: authentik-postgres-storageclass.yaml
+
+  - it: an existing class name is named by the PS Postgres PVC
+    set:
+      durableStorageClass.existingClassName: fast-ssd
+    asserts:
+      - equal:
+          path: spec.storageClassName
+          value: fast-ssd
+        template: ps-postgres-pvc.yaml
+
+  - it: an existing class name is named by the FalkorDB PVC
+    set:
+      durableStorageClass.existingClassName: fast-ssd
+    asserts:
+      - equal:
+          path: spec.storageClassName
+          value: fast-ssd
+        template: falkordb-pvc.yaml
+
+  - it: an existing class name is named by the Authentik Postgres PVC
+    set:
+      durableStorageClass.existingClassName: fast-ssd
+    asserts:
+      - equal:
+          path: spec.storageClassName
+          value: fast-ssd
+        template: authentik-postgres-pvc.yaml
+
+  - it: a custom provisioner and parameters reach all three StorageClasses
+    set:
+      durableStorageClass.provisioner: ebs.csi.aws.com
+      durableStorageClass.parameters:
+        type: gp3
+    asserts:
+      - equal:
+          path: provisioner
+          value: ebs.csi.aws.com
+        template: ps-postgres-storageclass.yaml
+      - equal:
+          path: parameters
+          value:
+            type: gp3
+        template: ps-postgres-storageclass.yaml
+      - equal:
+          path: provisioner
+          value: ebs.csi.aws.com
+        template: falkordb-storageclass.yaml
+      - equal:
+          path: parameters
+          value:
+            type: gp3
+        template: falkordb-storageclass.yaml
+      - equal:
+          path: provisioner
+          value: ebs.csi.aws.com
+        template: authentik-postgres-storageclass.yaml
+      - equal:
+          path: parameters
+          value:
+            type: gp3
+        template: authentik-postgres-storageclass.yaml
+
+  - it: an enabled durable class with no provisioner and no existing class fails the render
+    asserts:
+      - failedTemplate:
+          errorPattern: durableStorageClass.provisioner
+        template: ps-postgres-storageclass.yaml

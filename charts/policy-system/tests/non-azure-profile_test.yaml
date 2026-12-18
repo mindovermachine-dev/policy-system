@@ -1,0 +1,65 @@
+suite: non-azure profile
+values:
+  - ../values-non-azure.yaml
+templates:
+  - ps-postgres-storageclass.yaml
+  - falkordb-storageclass.yaml
+  - authentik-postgres-storageclass.yaml
+  - ps-postgres-pvc.yaml
+  - falkordb-pvc.yaml
+  - authentik-postgres-pvc.yaml
+  - falkordb-browser-service.yaml
+  - ingress-ps-service.yaml
+  - ingress-authentik.yaml
+  - httproute-ps-service.yaml
+  - httproute-authentik.yaml
+  - external-secrets.yaml
+tests:
+  - it: renders no StorageClass and names the existing class on every volume
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: ps-postgres-storageclass.yaml
+      - hasDocuments:
+          count: 0
+        template: falkordb-storageclass.yaml
+      - hasDocuments:
+          count: 0
+        template: authentik-postgres-storageclass.yaml
+      - equal:
+          path: spec.storageClassName
+          value: standard
+        template: ps-postgres-pvc.yaml
+      - equal:
+          path: spec.storageClassName
+          value: standard
+        template: falkordb-pvc.yaml
+      - equal:
+          path: spec.storageClassName
+          value: standard
+        template: authentik-postgres-pvc.yaml
+
+  - it: renders no Ingress and no FalkorDB browser NodePort Service
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: ingress-ps-service.yaml
+      - hasDocuments:
+          count: 0
+        template: ingress-authentik.yaml
+      - hasDocuments:
+          count: 0
+        template: falkordb-browser-service.yaml
+
+  - it: renders the HTTPRoutes and the ExternalSecrets
+    asserts:
+      - isKind:
+          of: HTTPRoute
+        template: httproute-ps-service.yaml
+      - isKind:
+          of: HTTPRoute
+        template: httproute-authentik.yaml
+      - isKind:
+          of: ExternalSecret
+        template: external-secrets.yaml
+        documentIndex: 0

@@ -195,9 +195,16 @@ spec:
           {{- if eq .Values.llm.provider "azure" }}
           envFrom:
             - secretRef:
-                name: {{ .Values.llm.existingSecret | default (printf "%s-llm-credentials" (include "policy-system.fullname" .)) }}
+                name: {{ include "policy-system.llmSecretName" . }}
           {{- end }}
           env:
+            {{- if eq .Values.llm.provider "azure" }}
+            # Settings, not credentials: they come from values, never from the LLM Secret.
+            - name: AZURE_API_BASE
+              value: {{ .Values.llm.azure.apiBase | quote }}
+            - name: AZURE_API_VERSION
+              value: {{ .Values.llm.azure.apiVersion | quote }}
+            {{- end }}
             # FalkorDB is reached via its Service DNS name — never a pod IP
             # (AC-BI-007). Same name templates/falkordb-service.yaml renders,
             # both derived from the shared _helpers.tpl fullname.

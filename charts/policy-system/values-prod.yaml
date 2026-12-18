@@ -4,6 +4,12 @@
 # Marks this as the production profile; production-only refusals key on it.
 isProductionProfile: true
 
+# Azure Premium SSD for every durable StorageClass (PS Postgres, FalkorDB, Authentik Postgres).
+durableStorageClass:
+  provisioner: disk.csi.azure.com
+  parameters:
+    skuName: Premium_LRS
+
 falkordb:
   persistence:
     enabled: true
@@ -96,6 +102,14 @@ authentik:
     env:
       - name: AUTHENTIK_WEB__PATH
         value: /auth/
+    # Postgres connection settings (host, port, user, name) come from the ConfigMap
+    # named here, rendered by templates/authentik-settings-configmap.yaml from the release
+    # name and authentik.postgres.*. The name is the fixed output of
+    # policy-system.authentikSettingsConfigMapName, as values files are not templated.
+    # Keep this entry when overriding the list, as Helm replaces lists.
+    envFrom:
+      - configMapRef:
+          name: policy-system-authentik-settings
 
   # The upstream `authentik` dependency has no alias, so this chart's own
   # top-level `authentik:` key above IS the entire subchart values context --

@@ -16,6 +16,7 @@ These notes apply to the evaluator and to production. For the upgrade steps, see
 | [Owner links from before the upgrade](#owner-links-from-before-the-upgrade) | Upgrades to a release whose registration ends on `/enrolled` |
 | [Authentik API token](#authentik-api-token) | Instances that were installed when the chart still had a fixed API token |
 | [Client status endpoint](#client-status-endpoint) | Upgrades from a release whose PS Service served `/health` and `/ready` |
+| [Settings moved out of Secrets](#settings-moved-out-of-secrets) | Instances whose `existingSecret`s hold the Azure address, the Authentik database address, or that use per-component durable classes without `values-prod.yaml` |
 | [Graph mutation log](#graph-mutation-log) | Every upgrade, and new installations |
 
 ## Postgres 16 data
@@ -345,6 +346,43 @@ If the parts do not match:
   `ingest document` fail.
 
 <!-- upgrade-note:probe-rename:end -->
+
+## Settings moved out of Secrets
+
+The chart's Secrets now hold credentials only. The settings that were in them are values or ConfigMaps.
+
+### Azure OpenAI address
+
+`AZURE_API_BASE` and `AZURE_API_VERSION` moved from the LLM Secret to `llm.azure.apiBase` and `llm.azure.apiVersion`. With
+`llm.provider: azure`, the render fails and names `llm.azure.apiBase` when it is empty.
+
+1. If your `llm.existingSecret` holds the address, set `llm.azure.apiBase` in your values file, and `llm.azure.apiVersion` if you
+   use a version other than the default.
+2. Run `helm upgrade`.
+3. Remove the keys `AZURE_API_BASE` and `AZURE_API_VERSION` from that Secret.
+
+### Authentik database settings
+
+`AUTHENTIK_POSTGRESQL__HOST`, `AUTHENTIK_POSTGRESQL__PORT`, `AUTHENTIK_POSTGRESQL__USER` and `AUTHENTIK_POSTGRESQL__NAME` moved to
+the ConfigMap `policy-system-authentik-settings`, which the chart renders. The Secret keeps only `AUTHENTIK_SECRET_KEY` and
+`AUTHENTIK_POSTGRESQL__PASSWORD`.
+
+- If your `authentik.credentialsExistingSecret` holds the four moved keys, you can remove them.
+- If you override `authentik.global.envFrom`, keep its `configMapRef` entry for `policy-system-authentik-settings`. Helm replaces
+  lists, so your list drops the entry otherwise.
+
+### Evaluator: sync the LLM settings once
+
+Run `scripts/sync-llm-secrets-to-kind.sh` once before you upgrade. It creates the ConfigMap `policy-system-llm-settings`.
+`scripts/deploy-ps-eval.sh` stops and names that ConfigMap and the script when the ConfigMap is missing.
+
+### Durable storage class
+
+The Azure provisioner and parameters of the durable storage classes moved from `values.yaml` to `values-prod.yaml`. A custom value
+set that enables a per-component durable class without `values-prod.yaml` now fails the render and names
+`durableStorageClass.provisioner`. Add `values-prod.yaml` to your values, or set a provisioner or an existing class name.
+
+For the values, see [Language model](../../reference/helm-values/#language-model) and [Durable storage](../../reference/helm-values/#durable-storage) in the values reference.
 
 ## Graph mutation log
 
