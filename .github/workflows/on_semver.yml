@@ -124,8 +124,16 @@ jobs:
     permissions:
       contents: read
       packages: write
+      # Sign the SBOM and provenance attestations (Sigstore OIDC) and store them (#412).
+      id-token: write
+      attestations: write
     env:
       IMAGE_TAG: ${{ needs.verify-tag-on-main.outputs.image-tag }}
+      SBOM_DIR: /tmp/sboms
+      # Syft labels the SBOM's top-level component with the released image and version,
+      # not with the `build-<arch>` tag or the digest it reads the image through.
+      SYFT_SOURCE_NAME: ghcr.io/mindovermachine-dev/ps-service
+      SYFT_SOURCE_VERSION: ${{ needs.verify-tag-on-main.outputs.image-tag }}
     steps:
       - name: Set up Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -180,6 +188,82 @@ jobs:
       - name: Record the published manifest list
         run: docker buildx imagetools inspect "$IMAGE:$IMAGE_TAG" | tee -a "$GITHUB_STEP_SUMMARY"
 
+      # SBOMs are read from the pushed digests: the `load: true` / `docker save` path drops
+      # BuildKit attestations, so `sbom: true` on the build cannot be used (#412).
+      - name: Resolve the published digests
+        id: digests
+        run: |
+          manifest="$(docker buildx imagetools inspect "$IMAGE:$IMAGE_TAG" --format '{{json .Manifest}}')"
+          index="$(jq -r '.digest' <<<"$manifest")"
+          if [[ ! "$index" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::no manifest list digest for $IMAGE:$IMAGE_TAG (got '$index')"
+            exit 1
+          fi
+          echo "index=$index" >> "$GITHUB_OUTPUT"
+          for arch in amd64 arm64; do
+            digest="$(jq -r --arg arch "$arch" '[.manifests[] | select(.platform.os == "linux" and .platform.architecture == $arch) | .digest] | if length == 1 then .[0] else "" end' <<<"$manifest")"
+            if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              echo "::error::expected exactly one linux/$arch manifest in $IMAGE:$IMAGE_TAG"
+              exit 1
+            fi
+            echo "$arch=$digest" >> "$GITHUB_OUTPUT"
+          done
+
+      - name: Generate the linux/amd64 SBOM from its pushed digest
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: ${{ env.IMAGE }}@${{ steps.digests.outputs.amd64 }}
+          registry-username: ${{ github.actor }}
+          registry-password: ${{ secrets.GITHUB_TOKEN }}
+          format: cyclonedx-json
+          syft-version: v1.58.0
+          output-file: ${{ env.SBOM_DIR }}/ps-service-${{ env.IMAGE_TAG }}-linux-amd64.cdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: Generate the linux/arm64 SBOM from its pushed digest
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: ${{ env.IMAGE }}@${{ steps.digests.outputs.arm64 }}
+          registry-username: ${{ github.actor }}
+          registry-password: ${{ secrets.GITHUB_TOKEN }}
+          format: cyclonedx-json
+          syft-version: v1.58.0
+          output-file: ${{ env.SBOM_DIR }}/ps-service-${{ env.IMAGE_TAG }}-linux-arm64.cdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: Attest the linux/amd64 SBOM on its digest
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.digests.outputs.amd64 }}
+          sbom-path: ${{ env.SBOM_DIR }}/ps-service-${{ env.IMAGE_TAG }}-linux-amd64.cdx.json
+          push-to-registry: true
+
+      - name: Attest the linux/arm64 SBOM on its digest
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.digests.outputs.arm64 }}
+          sbom-path: ${{ env.SBOM_DIR }}/ps-service-${{ env.IMAGE_TAG }}-linux-arm64.cdx.json
+          push-to-registry: true
+
+      - name: Attest the build provenance of the manifest list
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.digests.outputs.index }}
+          push-to-registry: true
+
+      - name: Upload the image SBOMs for the release
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-sboms
+          path: ${{ env.SBOM_DIR }}/*.cdx.json
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Checkout the release commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -207,9 +291,61 @@ jobs:
       - name: Push the chart to GHCR as an OCI artifact
         run: helm push /tmp/chart-dist/policy-system-*.tgz oci://ghcr.io/mindovermachine-dev/charts
 
+  ps-cli-wheel:
+    name: Build and attest the ps-cli wheel
+    needs: [verify-tag-on-main, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Sign the wheel's provenance and SBOM attestations (#412).
+      id-token: write
+      attestations: write
+    steps:
+      - name: Checkout the release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.verify-tag-on-main.outputs.git-tag }}
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.15"
+
+      - name: Build the ps-cli wheel
+        run: uv build --package ps-cli --out-dir dist
+
+      - name: Generate the ps-cli SBOM from uv.lock (runtime dependencies only)
+        id: wheel-sbom
+        run: |
+          version="$(uv version --package ps-cli --short --frozen)"
+          sbom="dist/ps-cli-$version.cdx.json"
+          uv export --preview-features sbom-export --format cyclonedx1.5 --package ps-cli --no-dev --frozen --output-file "$sbom" >/dev/null
+          echo "path=$sbom" >> "$GITHUB_OUTPUT"
+
+      - name: Attest the build provenance of the wheel
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/ps_cli-*.whl
+
+      - name: Attest the SBOM of the wheel
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/ps_cli-*.whl
+          sbom-path: ${{ steps.wheel-sbom.outputs.path }}
+
+      - name: Upload the wheel and its SBOM for the release
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ps-cli-release
+          path: |
+            dist/ps_cli-*.whl
+            dist/ps-cli-*.cdx.json
+          if-no-files-found: error
+          retention-days: 1
+
   github-release:
     name: Create the GitHub Release
-    needs: [verify-tag-on-main, publish]
+    needs: [verify-tag-on-main, publish, ps-cli-wheel]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -219,6 +355,19 @@ jobs:
         with:
           fetch-depth: 0
           ref: ${{ needs.verify-tag-on-main.outputs.git-tag }}
+
+      # Built, SBOM'd and attested upstream: this job only creates the release and uploads.
+      - name: Download the attested wheel and its SBOM
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ps-cli-release
+          path: dist
+
+      - name: Download the image SBOMs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image-sboms
+          path: dist
 
       - name: Install gh-tt
         env:
@@ -231,24 +380,16 @@ jobs:
           RELEASE_TAG: ${{ needs.verify-tag-on-main.outputs.git-tag }}
         run: scripts/release/create-github-release.sh "$RELEASE_TAG"
 
-      - name: Set up uv
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          version: "0.13.15"
-
-      - name: Build the ps-cli wheel
-        run: uv build --package ps-cli --out-dir dist
-
       - name: Generate SHA256SUMS
-        run: sha256sum dist/ps_cli-*.whl > SHA256SUMS
+        run: sha256sum dist/ps_cli-*.whl dist/*.cdx.json > SHA256SUMS
 
       - name: Build the deploy bundle
         env:
           IMAGE_TAG: ${{ needs.verify-tag-on-main.outputs.image-tag }}
         run: scripts/release/build-deploy-bundle.sh "$IMAGE_TAG" dist
 
-      - name: Upload the wheel, SHA256SUMS and deploy bundle to the release
+      - name: Upload the wheel, SBOMs, SHA256SUMS and deploy bundle to the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ needs.verify-tag-on-main.outputs.git-tag }}
-        run: gh release upload "$RELEASE_TAG" dist/ps_cli-*.whl SHA256SUMS dist/ps-deploy-bundle.tgz
+        run: gh release upload "$RELEASE_TAG" dist/ps_cli-*.whl dist/*.cdx.json SHA256SUMS dist/ps-deploy-bundle.tgz

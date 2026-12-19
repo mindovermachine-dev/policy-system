@@ -49,6 +49,7 @@ _GATE_JOB = "verify-tag-on-main"
 _BUILD_JOB = "build"
 _PUBLISH_JOB = "publish"
 _GITHUB_RELEASE_JOB = "github-release"
+_PS_CLI_WHEEL_JOB = "ps-cli-wheel"
 _RELEASE_JOBS = (_GATE_JOB, _BUILD_JOB, _PUBLISH_JOB)
 _GH_TT_EXTENSION = "devx-cafe/gh-tt"
 _GH_TT_PIN = "dc445201"
@@ -72,7 +73,7 @@ _ROUTE_AROUND_THE_GATE = ("always(", "failure(", "cancelled(")
 
 _BASH_TIMEOUT_SECONDS = 10.0
 
-# The `github-release` job builds and uploads the ps-cli wheel.
+# The `ps-cli-wheel` job builds and attests the wheel; `github-release` uploads it.
 _UV_BUILD_STEP_TOKENS = ["uv", "build", "--package", "ps-cli", "--out-dir", "dist"]
 _WHEEL_GLOB_TOKEN = "dist/ps_cli-*.whl"
 _SHA256SUMS_FILENAME = "SHA256SUMS"
@@ -282,7 +283,12 @@ def test_publish_is_the_only_job_that_can_write_to_the_registry() -> None:
     jobs = _jobs()
     _require_release_graph(jobs)
 
-    assert _job(_PUBLISH_JOB).get("permissions") == {"contents": "read", "packages": "write"}
+    assert _job(_PUBLISH_JOB).get("permissions") == {
+        "contents": "read",
+        "packages": "write",
+        "id-token": "write",
+        "attestations": "write",
+    }
     assert _job(_BUILD_JOB).get("permissions") == {"contents": "read"}
 
     write_capable = [
@@ -575,10 +581,14 @@ def test_resolve_tag_fails_naming_both_candidates_when_neither_tag_exists(
 
 
 def test_github_release_job_needs_publish_and_declares_contents_write() -> None:
-    """X-02: `github-release` needs both the gate (for `git-tag`) and `publish`, write-scoped."""
+    """X-02: `github-release` needs the gate (for `git-tag`), `publish` and the attested wheel.
+
+    Needing `ps-cli-wheel` means a failed SBOM or attestation step stops the run before any
+    GitHub Release exists.
+    """
     job = _job(_GITHUB_RELEASE_JOB)
 
-    assert _needs(job) == [_GATE_JOB, _PUBLISH_JOB]
+    assert _needs(job) == [_GATE_JOB, _PUBLISH_JOB, _PS_CLI_WHEEL_JOB]
     assert _mapping(job, "permissions") == {"contents": "write"}
 
 
@@ -634,34 +644,27 @@ def test_github_release_checkout_is_pinned_to_the_release_tag_commit() -> None:
     ), "the checkout must be pinned to the release tag commit, matching `publish`'s own pin"
 
 
-def test_github_release_job_builds_the_wheel_after_creating_the_release() -> None:
-    """`uv build --package ps-cli` runs after `create-github-release.sh`.
+def test_wheel_is_built_in_the_attesting_job_not_in_github_release() -> None:
+    """`uv build --package ps-cli` runs in `ps-cli-wheel`, never after the release exists.
 
-    The wheel must be built only once the release exists; ordering is asserted by list
-    index, not by trusting the steps happen to be adjacent in the file.
+    Building in `github-release` would leave a half-made release when the SBOM or an
+    attestation of the wheel fails. The release job only uploads finished files.
     """
-    steps = _steps(_job(_GITHUB_RELEASE_JOB))
 
-    create_indices = [
-        index
-        for index, step in enumerate(steps)
-        if _CREATE_GITHUB_RELEASE_SCRIPT in _tokens(str(step.get("run", "")))
-    ]
-    build_indices = [
-        index
-        for index, step in enumerate(steps)
-        if _tokens(str(step.get("run", ""))) == _UV_BUILD_STEP_TOKENS
-    ]
+    def _builds(job_name: str) -> list[dict[str, object]]:
+        return [
+            step
+            for step in _steps(_job(job_name))
+            if _tokens(str(step.get("run", ""))) == _UV_BUILD_STEP_TOKENS
+        ]
 
-    assert len(create_indices) == 1, (
-        f"expected exactly one create-release step, found {len(create_indices)}"
+    assert len(_builds(_PS_CLI_WHEEL_JOB)) == 1, (
+        f"expected exactly one `uv build` step in `{_PS_CLI_WHEEL_JOB}`"
     )
-    assert len(build_indices) == 1, (
-        f"expected exactly one `uv build` step, found {len(build_indices)}"
+    assert not _builds(_GITHUB_RELEASE_JOB), (
+        f"`{_GITHUB_RELEASE_JOB}` must not build the wheel; it uploads the attested one"
     )
-    assert build_indices[0] > create_indices[0], (
-        "`uv build --package ps-cli` must run after `create-github-release.sh`"
-    )
+    assert _PS_CLI_WHEEL_JOB in _needs(_job(_GITHUB_RELEASE_JOB))
 
 
 def test_github_release_job_uploads_wheel_and_sha256sums_with_the_release_token() -> None:

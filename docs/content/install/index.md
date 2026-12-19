@@ -24,6 +24,45 @@ See [what has been verified](#verification-status).
 | Let users log in with an existing account | [Use your own identity provider](./identity-provider/) |
 | Use a server that someone else has set up | [Set up your computer](./client/) |
 
+## Verify a release
+
+Releases come with signed attestations (older releases have none). They show that our release workflow built the server image and
+the `ps-cli` wheel from the release's tagged commit. Each release also has a CycloneDX SBOM (a list of the components and their
+versions) for each image platform and for the wheel. The SBOMs are assets of the GitHub Release and are listed in `SHA256SUMS`.
+
+You need the [GitHub CLI](https://cli.github.com/). Replace `<version>` with the release, for example `13.1.0`.
+
+Check that our release workflow built the image:
+
+```bash
+gh attestation verify oci://ghcr.io/mindovermachine-dev/ps-service:<version> \
+  --owner mindovermachine-dev \
+  --signer-workflow mindovermachine-dev/policy-system/.github/workflows/on_semver.yml
+```
+
+Check the SBOM of each platform. First list the digests of the platforms (`linux/amd64` and `linux/arm64`):
+
+```bash
+docker buildx imagetools inspect ghcr.io/mindovermachine-dev/ps-service:<version>
+```
+
+Then run this for each digest:
+
+```bash
+gh attestation verify oci://ghcr.io/mindovermachine-dev/ps-service@<digest> \
+  --owner mindovermachine-dev \
+  --predicate-type https://cyclonedx.org/bom
+```
+
+Check the `ps-cli` wheel, its build and then its SBOM:
+
+```bash
+gh release download <version> --repo mindovermachine-dev/policy-system --pattern 'ps_cli-*.whl'
+gh attestation verify ps_cli-<version>-py3-none-any.whl --owner mindovermachine-dev
+gh attestation verify ps_cli-<version>-py3-none-any.whl --owner mindovermachine-dev \
+  --predicate-type https://cyclonedx.org/bom
+```
+
 ## Verification status
 
 | Part | Verified | Not verified |
