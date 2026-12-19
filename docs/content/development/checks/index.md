@@ -75,11 +75,24 @@ chart is missing. Each exemption is given with its reason at the top of the test
 - **Enforces:** The main containers of a `Deployment`, `StatefulSet` or `DaemonSet` declare a `readinessProbe`. They declare a
   `startupProbe` if, and only if, they declare a `livenessProbe`. These containers, and those of a `Job` or `CronJob`, set
   `requests.cpu`, `requests.memory` and `limits.memory`.
-- **Exempt:** Jobs from the probe rule, and plain init containers from both rules. An init container with `restartPolicy: Always`
-  counts as a main container.
-- **Rendered with:** The default values, and `authentik.enabled=true`.
+  Every pod the chart owns sets `automountServiceAccountToken: false`. Every container and init container of it sets
+  `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]` with no `capabilities.add`, `seccompProfile.type: RuntimeDefault`,
+  `runAsNonRoot: true` and `readOnlyRootFilesystem: true`. The Authentik server and worker set the same fields except
+  `readOnlyRootFilesystem`.
+- **Exempt:** Jobs from the probe rule, and plain init containers from the probe and resource rules. An init container with
+  `restartPolicy: Always` counts as a main container. The fields that `SECURITY_EXCEPTIONS` lists, with their reasons, for the
+  container named there. An entry that no render uses, or that has no reason, fails the test.
+- **Rendered with:** The default values, `authentik.enabled=true`, and the profile files `values-eval.yaml`, `values-azure.yaml`
+  and `values-non-azure.yaml`.
 - **Run:** `uv run pytest ps-service/tests/guardrails/test_chart_workloads.py`
-- **Fix in:** The chart templates and values
+- **Fix in:** The chart templates and values, `_helpers.tpl` for the security context
+
+### PS Service network policy
+
+- **Enforces:** One NetworkPolicy selects the PS Service pods and admits ingress on TCP 8000 only. With
+  `psService.networkPolicy.ingressFrom` empty it admits every source, and with peers set it admits only them.
+- **Run:** `uv run pytest ps-service/tests/guardrails/test_ps_service_network_policy.py`
+- **Fix in:** `charts/policy-system/templates/ps-service-networkpolicy.yaml`
 
 ### Chart render
 

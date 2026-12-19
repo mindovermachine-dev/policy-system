@@ -427,12 +427,17 @@ the same major version as the old image, as when an operator stays on Postgres 1
   resources:
     {{- toYaml . | nindent 4 }}
   {{- end }}
+  securityContext:
+    {{- include "policy-system.containerSecurityContext" (dict "uid" 70) | nindent 4 }}
   volumeMounts:
     - name: {{ $.volume }}
       mountPath: /var/lib/postgresql/data
     - name: postgres-major-upgrade
       mountPath: /postgres-major-upgrade
       readOnly: true
+    # The script's temporary socket directory (mktemp -d) on the read-only root filesystem.
+    - name: tmp
+      mountPath: /tmp
 {{- end }}
 {{- end }}
 {{- end }}
@@ -443,4 +448,58 @@ chart's own. Read by ps-service-deployment.yaml and targeted by external-secrets
 */}}
 {{- define "policy-system.llmSecretName" -}}
 {{- .Values.llm.existingSecret | default (printf "%s-llm-credentials" (include "policy-system.fullname" .)) -}}
+{{- end }}
+
+{{/*
+Hardening baseline of every container and init container the chart owns (issue #292): no
+privilege escalation, no Linux capabilities, the runtime's default seccomp profile, a non-root
+user and a read-only root filesystem. Takes a dict with `uid`, the image's own unprivileged user,
+also used as the group: 10001 for PS Service (Dockerfile), 70 for the Postgres alpine images, 999
+for FalkorDB. Writable paths are emptyDir or data volumes. The containers that differ are listed,
+with their reasons, in ps-service/tests/guardrails/test_chart_workloads.py.
+*/}}
+{{- define "policy-system.containerSecurityContext" -}}
+allowPrivilegeEscalation: false
+capabilities:
+  drop: ["ALL"]
+readOnlyRootFilesystem: true
+runAsNonRoot: true
+runAsUser: {{ .uid }}
+runAsGroup: {{ .uid }}
+seccompProfile:
+  type: RuntimeDefault
+{{- end }}
+
+{{/*
+Pod-level part of the baseline: the default seccomp profile and, when the dict has `fsGroup`, the
+group that owns the pod's volumes. OnRootMismatch changes ownership only when the volume's root does
+not match, so a large data volume is not walked on every start.
+*/}}
+{{- define "policy-system.podSecurityContext" -}}
+seccompProfile:
+  type: RuntimeDefault
+{{- with .fsGroup }}
+fsGroup: {{ . }}
+fsGroupChangePolicy: OnRootMismatch
+{{- end }}
+{{- end }}
+
+{{/*
+The one exception to the baseline: the init container that hands FalkorDB's data volume to its
+server user (uid 999) before the server starts. Data written by an older, root-run image, or kept
+in `redis-data-*.rdb` by the Valkey move (issue #454), is owned by root, and the image's own
+entrypoint would then keep the server running as root. It runs as root with only CHOWN, and
+DAC_READ_SEARCH to walk directories the server made private (umask 0077).
+*/}}
+{{- define "policy-system.falkordbDataOwnerSecurityContext" -}}
+allowPrivilegeEscalation: false
+capabilities:
+  drop: ["ALL"]
+  add: ["CHOWN", "DAC_READ_SEARCH"]
+readOnlyRootFilesystem: true
+runAsNonRoot: false
+runAsUser: 0
+runAsGroup: 0
+seccompProfile:
+  type: RuntimeDefault
 {{- end }}

@@ -111,5 +111,8 @@ tests:
       - notMatchRegex:
           path: spec.template.spec.containers[0].livenessProbe.exec.command[2]
           pattern: (-a |--pass|AUTH|secret|password)
-      - notExists:
+      - equal:
           path: spec.template.spec.containers[0].env
+          value:
+            - name: BROWSER
+              value: "0"

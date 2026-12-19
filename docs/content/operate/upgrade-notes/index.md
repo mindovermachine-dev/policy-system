@@ -19,6 +19,7 @@ These notes apply to the evaluator and to production. For the upgrade steps, see
 | [Settings moved out of Secrets](#settings-moved-out-of-secrets) | Instances whose `existingSecret`s hold the Azure address, the Authentik database address, or that use per-component durable classes without `values-azure.yaml` |
 | [Values profiles](#values-profiles) | Upgrades from 12.x that run `helm` by hand, with no `-f` file or with `-f values-prod.yaml` |
 | [Graph mutation log](#graph-mutation-log) | Every upgrade, and new installations |
+| [Containers without root](#containers-without-root) | Upgrades from 13.1.1 or earlier, and restores by hand |
 
 ## Postgres 16 data
 
@@ -554,3 +555,25 @@ role resolve that name, which would weaken the protection.
 
 An ordinary audit migration that is added later must name the table as `audit_log.audit_events`. The name
 without the schema no longer finds it.
+
+## Containers without root
+
+From the release after 13.1.1, the chart runs every container it owns without root and with a read-only root
+filesystem. See [Containers](../../reference/production-security/#containers) for the full list. You do not need to do
+anything before or after the upgrade.
+
+PS Postgres and the Postgres of Authentik run as uid 70. Before, their image started as root and switched to uid 70, which
+already owns the data, so existing data is not changed. A new volume gets group 70, so uid 70 can create the data
+directory on it.
+
+FalkorDB runs as uid 999. Before, its image started as root and switched to uid 999, unless the volume held a file it did
+not know, such as a `redis-data-*.rdb` directory. Then the server stayed root. The new init container `falkordb-data-owner`
+gives every file on the volume to uid 999 at each start.
+
+The FalkorDB image started its browser in every installation. Now it starts only with `falkordb.browser.enabled`, which
+only the evaluator profile sets.
+
+Going back to an earlier chart works without a change to the data. Its images start as root again and can read the files.
+
+If you restore a backup of PS Postgres by hand, run the `chown -R 70:70 /pg/pgdata` of the
+[restore steps](../restore/). Without it, the restored data directory belongs to root and PS Postgres cannot open it.

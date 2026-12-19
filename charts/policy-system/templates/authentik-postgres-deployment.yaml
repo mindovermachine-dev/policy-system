@@ -27,6 +27,12 @@ spec:
         {{- include "policy-system.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/component: authentik-postgres
     spec:
+      automountServiceAccountToken: false
+      # uid/gid 70 is the `postgres` user of the alpine image, the owner its entrypoint gives the
+      # data directory, so existing volumes need no change. fsGroup makes a new volume's root
+      # writable for it (initdb creates PGDATA below it).
+      securityContext:
+        {{- include "policy-system.podSecurityContext" (dict "fsGroup" 70) | nindent 8 }}
       {{- with include "policy-system.postgresMajorUpgradeInitContainers" (dict "postgres" .Values.authentik.postgres "user" .Values.authentik.postgres.user "volume" "authentik-postgres-data") | trim }}
       initContainers:
         {{- . | nindent 8 }}
@@ -86,13 +92,24 @@ spec:
             timeoutSeconds: {{ .Values.authentik.postgres.probes.readiness.timeoutSeconds }}
             periodSeconds: {{ .Values.authentik.postgres.probes.readiness.periodSeconds }}
             failureThreshold: {{ .Values.authentik.postgres.probes.readiness.failureThreshold }}
+          securityContext:
+            {{- include "policy-system.containerSecurityContext" (dict "uid" 70) | nindent 12 }}
+          # The root filesystem is read-only: the socket directory and /tmp are emptyDir.
           volumeMounts:
             - name: authentik-postgres-data
               mountPath: /var/lib/postgresql/data
+            - name: postgres-run
+              mountPath: /var/run/postgresql
+            - name: tmp
+              mountPath: /tmp
       volumes:
         - name: authentik-postgres-data
           persistentVolumeClaim:
             claimName: {{ include "policy-system.fullname" . }}-authentik-postgres-data
+        - name: postgres-run
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
         {{- if .Values.authentik.postgres.majorUpgrade.enabled }}
         - name: postgres-major-upgrade
           configMap:

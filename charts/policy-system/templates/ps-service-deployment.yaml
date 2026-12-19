@@ -34,6 +34,10 @@ spec:
         {{- include "policy-system.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/component: ps-service
     spec:
+      # PS Service never calls the Kubernetes API, so the pod gets no service-account token.
+      automountServiceAccountToken: false
+      securityContext:
+        {{- include "policy-system.podSecurityContext" dict | nindent 8 }}
       {{- if or (and (eq .Values.llm.provider "ollama") .Values.psService.ollamaHostGatewayIP) (and .Values.psService.authentikHostname .Values.psService.authentikHostAliasIP) }}
       # Podman injects host.containers.internal into the kind node container's
       # own /etc/hosts, but a Pod's netns does not inherit it — hostAliases is
@@ -64,8 +68,7 @@ spec:
           image: "{{ .Values.psService.image.repository }}:{{ .Values.psService.image.tag | default .Chart.AppVersion }}"
           imagePullPolicy: Always
           securityContext:
-            runAsUser: 10001
-            runAsNonRoot: true
+            {{- include "policy-system.containerSecurityContext" (dict "uid" 10001) | nindent 12 }}
           command:
             - sh
             - -c
@@ -88,8 +91,7 @@ spec:
           image: "{{ .Values.psService.image.repository }}:{{ .Values.psService.image.tag | default .Chart.AppVersion }}"
           imagePullPolicy: Always
           securityContext:
-            runAsUser: 10001
-            runAsNonRoot: true
+            {{- include "policy-system.containerSecurityContext" (dict "uid" 10001) | nindent 12 }}
           command:
             - python
             - -c
@@ -117,8 +119,7 @@ spec:
           image: "{{ .Values.psService.image.repository }}:{{ .Values.psService.image.tag | default .Chart.AppVersion }}"
           imagePullPolicy: Always
           securityContext:
-            runAsUser: 10001
-            runAsNonRoot: true
+            {{- include "policy-system.containerSecurityContext" (dict "uid" 10001) | nindent 12 }}
           command:
             - python
             - -c
@@ -150,11 +151,9 @@ spec:
           # nodes keep their own containerd image cache — IfNotPresent would silently
           # keep serving a stale digest already cached under a reused tag name.
           imagePullPolicy: Always
+          # The non-root `ps` user (uid/gid 10001) the Dockerfile creates for this runAsUser.
           securityContext:
-            # Matches the non-root `ps` user (uid/gid 10001) Dockerfile:46-47
-            # creates specifically for this Kubernetes runAsUser.
-            runAsUser: 10001
-            runAsNonRoot: true
+            {{- include "policy-system.containerSecurityContext" (dict "uid" 10001) | nindent 12 }}
           ports:
             - name: http
               containerPort: 8000
@@ -186,12 +185,18 @@ spec:
             timeoutSeconds: {{ .Values.psService.probes.liveness.timeoutSeconds }}
             periodSeconds: {{ .Values.psService.probes.liveness.periodSeconds }}
             failureThreshold: {{ .Values.psService.probes.liveness.failureThreshold }}
-          {{- if .Values.psService.localCa.secretName }}
+          # The root filesystem is read-only: the log directory (PS_LOGGING_DIR) and /tmp are
+          # emptyDir volumes, as ephemeral as the container layer they replace.
           volumeMounts:
+            - name: ps-service-logs
+              mountPath: /var/log/ps-service
+            - name: tmp
+              mountPath: /tmp
+            {{- if .Values.psService.localCa.secretName }}
             - name: ps-trust
               mountPath: /ps-trust
               readOnly: true
-          {{- end }}
+            {{- end }}
           {{- if eq .Values.llm.provider "azure" }}
           envFrom:
             - secretRef:
@@ -333,11 +338,15 @@ spec:
             - name: SSL_CERT_FILE
               value: /ps-trust/bundle.crt
             {{- end }}
-      {{- if .Values.psService.localCa.secretName }}
       volumes:
+        - name: ps-service-logs
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+        {{- if .Values.psService.localCa.secretName }}
         - name: ps-ca
           secret:
             secretName: {{ .Values.psService.localCa.secretName | quote }}
         - name: ps-trust
           emptyDir: {}
-      {{- end }}
+        {{- end }}

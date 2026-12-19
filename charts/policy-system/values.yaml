@@ -273,6 +273,15 @@ psService:
     # Name of a Secret holding `ca.crt` only (created by the evaluator install script). When set,
     # PS Service trusts the system CAs plus that CA through SSL_CERT_FILE. Empty = off.
     secretName: ""
+  networkPolicy:
+    # Sources admitted to PS Service on TCP 8000, as NetworkPolicy `from` peers (podSelector,
+    # namespaceSelector, ipBlock). Empty admits every source on that port only. Narrow it to your
+    # ingress controller's or Gateway data plane's namespace, plus any metrics scraper, for
+    # example:
+    #   - namespaceSelector:
+    #       matchLabels:
+    #         kubernetes.io/metadata.name: ingress-nginx
+    ingressFrom: []
 
 # Opt-in Ingress for the production profile. When enabled, two Ingresses publish the host of
 # psService.publicUrl: one for PS Service (the paths in files/ps-service-public-paths.txt, never
@@ -561,6 +570,19 @@ authentik:
       - configMapRef:
           name: policy-system-authentik-settings
   worker:
+    # The chart's container baseline (issue #292), as far as the subchart exposes it. No read-only
+    # root filesystem: upstream does not support it.
+    securityContext:
+      runAsNonRoot: true
+      seccompProfile:
+        type: RuntimeDefault
+    containerSecurityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop: ["ALL"]
+      runAsNonRoot: true
+      seccompProfile:
+        type: RuntimeDefault
     env:
       - name: AUTHENTIK_BOOTSTRAP_TOKEN
         valueFrom:
@@ -578,6 +600,18 @@ authentik:
       limits:
         memory: 512Mi
   server:
+    # Same baseline as the worker.
+    securityContext:
+      runAsNonRoot: true
+      seccompProfile:
+        type: RuntimeDefault
+    containerSecurityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop: ["ALL"]
+      runAsNonRoot: true
+      seccompProfile:
+        type: RuntimeDefault
     env:
       - name: AUTHENTIK_BOOTSTRAP_TOKEN
         valueFrom:

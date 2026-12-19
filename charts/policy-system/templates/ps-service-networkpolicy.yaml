@@ -1,0 +1,26 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "policy-system.fullname" . }}-ps-service
+  labels:
+    {{- include "policy-system.labels" . | nindent 4 }}
+    app.kubernetes.io/component: ps-service
+spec:
+  # Admits inbound connections to PS Service's pods on its HTTP port only (issue #292). The sources
+  # are psService.networkPolicy.ingressFrom; empty admits every source, because the chart cannot
+  # know where an ingress controller, Gateway data plane or NodePort client sits. No values gate,
+  # like the data-store policies: `kind`'s default CNI does not enforce NetworkPolicy.
+  podSelector:
+    matchLabels:
+      {{- include "policy-system.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: ps-service
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 8000
+      {{- with .Values.psService.networkPolicy.ingressFrom }}
+      from:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
