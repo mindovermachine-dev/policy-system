@@ -11,9 +11,10 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol, cast
 
 import litellm
+from litellm.types.utils import EmbeddingResponse
 
 if TYPE_CHECKING:
-    from litellm.types.utils import EmbeddingResponse, ModelResponse
+    from litellm.types.utils import ModelResponse
     from pydantic import BaseModel
 
 
@@ -198,12 +199,23 @@ def default_embedding_caller(*, model: str, inputs: list[str], timeout: float) -
     Raises:
         openai.OpenAIError: The provider call failed (rate limit, timeout, authentication,
             connection or server error). LiteLLM maps provider errors onto this hierarchy.
+        TypeError: LiteLLM returned something other than an `EmbeddingResponse`, such as a
+            coroutine from its async path; a coroutine is closed before raising.
 
     Side Effects:
         Makes one network call to the LLM Provider.
     """
     # litellm.embedding's sync overload types `timeout` as `int` (seconds); the seam
     # carries `float` for parity with the completion path, narrowed here at the one boundary.
-    return litellm.embedding(  # pyright: ignore[reportUnknownMemberType]  # litellm: untyped re-export, no py.typed
+    response = litellm.embedding(  # pyright: ignore[reportUnknownMemberType]  # litellm: untyped re-export, no py.typed
         model=model, input=inputs, timeout=int(timeout)
     )
+    # litellm types the sync call as `EmbeddingResponse | Coroutine[...]`; this seam is sync
+    # only, so anything else is a contract break, not a value to hand on.
+    if not isinstance(response, EmbeddingResponse):
+        close = getattr(response, "close", None)
+        if callable(close):
+            close()
+        msg = f"litellm.embedding returned {type(response).__name__}, expected EmbeddingResponse"
+        raise TypeError(msg)
+    return response
