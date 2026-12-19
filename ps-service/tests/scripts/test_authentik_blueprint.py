@@ -154,6 +154,8 @@ def test_recovery_flow_binds_webauthn_setup_then_user_login_then_done_redirect(
 REDIRECT_STAGE_MODEL = "authentik_stages_redirect.redirectstage"
 DENY_STAGE_MODEL = "authentik_stages_deny.denystage"
 DONE_REDIRECT_FLOW_IDS = ["ps-recovery-flow", "ps-enrollment-flow"]
+INVALID_INVITE_DENY_STAGE_ID = "ps-enrollment-invalid-invite-deny-stage"
+INVALID_INVITE_DENY_BINDING_ID = "ps-enrollment-invalid-invite-deny-binding"
 RETIRED_CONFIRMATION_STAGE_NAMES = ["ps-recovery-confirmation", "ps-enrollment-confirmation"]
 
 
@@ -186,11 +188,21 @@ def test_flow_ends_on_a_static_redirect_to_the_done_page_after_user_login(
     assert not target.startswith("/auth/")
 
 
-@pytest.mark.parametrize("flow_id", DONE_REDIRECT_FLOW_IDS)
-def test_no_deny_stage_is_bound_to_the_enrolment_flows(
-    main_entries: list[dict[str, Any]], flow_id: str
+@pytest.mark.parametrize(
+    ("flow_id", "allowed_deny_stage_ids"),
+    [("ps-recovery-flow", []), ("ps-enrollment-flow", [INVALID_INVITE_DENY_STAGE_ID])],
+)
+def test_only_the_invalid_invite_deny_stage_is_bound_to_the_enrolment_flows(
+    main_entries: list[dict[str, Any]], flow_id: str, allowed_deny_stage_ids: list[str]
 ) -> None:
-    assert DENY_STAGE_MODEL not in _bound_stage_models(main_entries, flow_id)
+    bound_stage_ids = [
+        _keyof_target(b["identifiers"]["stage"]) for b in _bindings_for(main_entries, flow_id)
+    ]
+    deny_stage_ids = [
+        s for s in bound_stage_ids if _by_id(main_entries, s)["model"] == DENY_STAGE_MODEL
+    ]
+
+    assert deny_stage_ids == allowed_deny_stage_ids
 
 
 @pytest.mark.parametrize("stage_name", RETIRED_CONFIRMATION_STAGE_NAMES)
@@ -292,9 +304,10 @@ def test_enrollment_binding_chain_is_invitation_prompt_write_webauthn_login_done
 ) -> None:
     bindings = _bindings_for(main_entries, "ps-enrollment-flow")
 
-    assert [b["identifiers"]["order"] for b in bindings] == [5, 10, 20, 30, 100, 110]
+    assert [b["identifiers"]["order"] for b in bindings] == [5, 8, 10, 20, 30, 100, 110]
     assert _bound_stage_models(main_entries, "ps-enrollment-flow") == [
         "authentik_stages_invitation.invitationstage",
+        DENY_STAGE_MODEL,
         "authentik_stages_prompt.promptstage",
         "authentik_stages_user_write.userwritestage",
         "authentik_stages_authenticator_webauthn.authenticatorwebauthnstage",
@@ -312,12 +325,61 @@ def test_enrollment_webauthn_stage_requires_resident_key_and_user_verification(
     assert stage["attrs"]["resident_key_requirement"] == "required"
 
 
-def test_enrollment_invitation_stage_still_rejects_open_registration(
+def test_enrollment_without_a_valid_invite_is_denied_before_the_prompt_with_an_actionable_message(
     main_entries: list[dict[str, Any]],
 ) -> None:
-    stage = _by_id(main_entries, "ps-enrollment-invitation-stage")
+    """The invitation stage lets the flow continue, so the Deny stage is the gate."""
+    invitation = _by_id(main_entries, "ps-enrollment-invitation-stage")
+    deny = _by_id(main_entries, INVALID_INVITE_DENY_STAGE_ID)
+    message = deny["attrs"]["deny_message"]
+    bindings = {
+        _keyof_target(b["identifiers"]["stage"]): b
+        for b in _bindings_for(main_entries, "ps-enrollment-flow")
+    }
+    deny_binding = bindings[INVALID_INVITE_DENY_STAGE_ID]
 
-    assert stage["attrs"]["continue_flow_without_invitation"] is False
+    assert invitation["attrs"]["continue_flow_without_invitation"] is True
+    assert message == (
+        "This invitation link is no longer valid. Ask your administrator for a new invitation."
+    )
+    assert "Invalid invite" not in message
+    assert "itoken" not in message
+    assert "@" not in message
+    assert (
+        bindings["ps-enrollment-invitation-stage"]["identifiers"]["order"]
+        < deny_binding["identifiers"]["order"]
+        < bindings["ps-enrollment-prompt-stage"]["identifiers"]["order"]
+    )
+    assert deny_binding["id"] == INVALID_INVITE_DENY_BINDING_ID
+    assert deny_binding["attrs"]["evaluate_on_plan"] is False
+    assert deny_binding["attrs"]["re_evaluate_policies"] is True
+
+
+def test_invalid_invite_deny_stage_is_skipped_only_when_an_invite_is_in_effect(
+    main_entries: list[dict[str, Any]],
+) -> None:
+    """The policy passes only on a valid invite; the negated binding shows the Deny stage otherwise.
+
+    `failure_result: true` covers a policy exception, which authentik does not negate, so a policy
+    that fails to evaluate still shows the Deny stage (fails closed).
+    """
+    policy_bindings = [
+        e
+        for e in main_entries
+        if e["model"] == "authentik_policies.policybinding"
+        and isinstance(e["identifiers"].get("target"), Tag)
+        and e["identifiers"]["target"].value == INVALID_INVITE_DENY_BINDING_ID
+    ]
+
+    assert len(policy_bindings) == 1
+    attrs = policy_bindings[0]["attrs"]
+    assert attrs["negate"] is True
+    assert attrs["failure_result"] is True
+    policy = _by_id(main_entries, _keyof_target(attrs["policy"]))
+    assert policy["model"] == "authentik_policies_expression.expressionpolicy"
+    assert policy["attrs"]["expression"].strip() == (
+        'return context.get("invitation_in_effect") is True'
+    )
 
 
 # --- negative tests: no password stage in enrollment, recovery or login ------

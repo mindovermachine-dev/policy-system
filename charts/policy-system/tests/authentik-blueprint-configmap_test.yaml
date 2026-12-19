@@ -35,11 +35,14 @@ tests:
           path: data["authentik-blueprint.yaml"]
           pattern: 'access_code_validity:\s*"minutes=5"'
 
-  - it: Enrollment flow's Invitation stage rejects registration without a valid invite (AC-BI-003)
+  - it: Enrollment flow denies an invalid invite with an actionable message (#497)
     asserts:
       - matchRegex:
           path: data["authentik-blueprint.yaml"]
-          pattern: "continue_flow_without_invitation:\\s*false"
+          pattern: "continue_flow_without_invitation:\\s*true"
+      - matchRegex:
+          path: data["authentik-blueprint.yaml"]
+          pattern: 'deny_message: "This invitation link is no longer valid\. Ask your administrator for a new invitation\."'
 
   - it: Enrollment flow includes a WebAuthn stage (AC-BI-004; hardened to resident key + user verification by issue #165)
     asserts:

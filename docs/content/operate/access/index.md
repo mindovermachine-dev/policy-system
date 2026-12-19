@@ -238,6 +238,21 @@ The user chooses a user name, enters a name and an email address, and registers 
 
 The skill is `ps-invite-user`.
 
+### If the invite link does not work
+
+If the link has expired, was used already or is wrong, the user sees this message:
+
+```text
+This invitation link is no longer valid. Ask your administrator for a new invitation.
+```
+
+1. If the user already has an account, tell the user to sign in. The link was used to make that account.
+2. Otherwise, [invite the user](#invite-a-user) again, with the same address.
+3. Send the new link to the user. Tell the user to open it within 30 minutes.
+
+Authentik deletes an expired invitation, so you cannot tell an expired link from a used or wrong one. A link preview in a chat
+or mail program can use the link before the user opens it.
+
 ## Invite a user without Claude
 
 Normally you [invite a user with Claude](#invite-a-user). Use these steps to invite someone when PS Service cannot, or to find out
