@@ -9,7 +9,7 @@ dev = [
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
     "pytest-xdist>=3.9.0",
-    "pyyaml>=6.0.4",   # scripts/check_mock_boundaries.py (AC-BI-009): parses scripts/approved-mock-boundaries.yaml
+    "pyyaml>=6.0.5",   # scripts/check_mock_boundaries.py (AC-BI-009): parses scripts/approved-mock-boundaries.yaml
     "ruff==0.17.7",
     "vulture==2.16",
 ]
