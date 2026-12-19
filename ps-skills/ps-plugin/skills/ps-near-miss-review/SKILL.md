@@ -31,7 +31,8 @@ review threshold of its kind, and a merge is available for kinds that have a mer
 executor (today Capability and Role).
 
 **Deliverable:** every unresolved review's `id`, `kind`, `incoming_text`,
-`nearest_existing_text`, and `similarity` on listing; for `keep-separate` the
+`nearest_existing_text`, `similarity`, the context of both sides (`incoming`
+and `existing`) and `shares_obligation` on listing; for `keep-separate` the
 resolved review's `review_id` and `decision`; for a merge the listed preview
 (one entry per chosen review: survivor and absorbed node, Policy case and edges
 that move for a Capability, `state_digest`) and the approval link, then each
@@ -64,9 +65,15 @@ Read the rows with `ps-list-audit-events`.
 
 - Never fabricate a review or a field value — report exactly what the tool
   returned, for every unresolved review, not just a subset.
-- Never collapse the five reported fields (`id`, `kind`, `incoming_text`,
-  `nearest_existing_text`, `similarity`) into a shortened summary — a
-  reviewer needs all five to judge the pair.
+- Never collapse the reported fields (`id`, `kind`, `incoming_text`,
+  `nearest_existing_text`, `similarity`, each side's `description` and
+  `obligations` with their `source_refs`, and `shares_obligation`) into a
+  shortened summary — a reviewer needs all of them to judge the pair. Names
+  and a score alone do not show whether two Capabilities are one duty or two
+  related but distinct ones.
+- Do not recommend merge or keep-separate. Show the context and the
+  shared-obligation signal as facts and leave the decision to the reviewer;
+  never rank, pre-select or label a review as a likely duplicate.
 - Never silently retry a failed call — report the named failure and stop.
 - Never resolve a review without the user having named which review
   (`id`) and which decision they want — never guess or default either.
@@ -130,21 +137,39 @@ Read the rows with `ps-list-audit-events`.
    | `error: the policy graph database is not reachable`                                   | The compliance graph database cannot be reached — report it distinctly from a PS Service transport failure                                                                                                                                          |
    | `error: The audit trail is temporarily unavailable; the operation was not performed.` | The audit trail could not record the operation, so it was NOT run (nothing was changed) — report it distinctly from an outage of the graph or of PS Service                                                                                         |
    | `error: an unexpected error occurred`                                                 | An unrecognised failure — report it as an unexpected error, distinct from every other named state above; never guess at its cause                                                                                                                   |
-   | Successful structured response                                                        | Report every unresolved review's `id`, `kind`, `incoming_text`, `nearest_existing_text`, and `similarity` plainly, including an explicit "no unresolved reviews" statement when the list is empty                                                   |
+   | Successful structured response                                                        | Report every unresolved review with its `id`, `kind`, both sides' context and `similarity`, as in step 3, including an explicit "no unresolved reviews" statement when the list is empty                                                            |
 
-3. **Output**, in this shape on success:
+3. **Output.** On success, state the count, then render one table row per
+   review, with the incoming and existing sides next to each other:
 
-   ```text
-   Unresolved near-misses: <count>
+   | #                       | Incoming                                                                          | Existing                                                                                  | Similarity     | Shares an Obligation                        |
+   | ----------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | -------------- | ------------------------------------------- |
+   | 1<br>`<id>`<br>`<kind>` | **`<incoming_text>`**<br>`<description>`<br>`<obligation text>` [`<source_refs>`] | **`<nearest_existing_text>`**<br>`<description>`<br>`<obligation text>` [`<source_refs>`] | `<similarity>` | yes / no / Roles cannot share an Obligation |
 
-     <id> [<kind>] similarity=<similarity>
-       incoming: <incoming_text>
-       existing: <nearest_existing_text>
-     ...
-   ```
+   Fill the cells as follows:
+
+   - **#**: the row number, then the review `id` and the `kind`, so the
+     user can name the review later.
+   - **Incoming**: `incoming_text` in bold, then `incoming.description`
+     (write "no description" when it is `null`), then each of
+     `incoming.obligations` as its `text` followed by its `source_refs` in
+     brackets (write "no source reference" when `source_refs` is empty, and
+     "no Obligations" when `obligations` is empty).
+   - **Existing**: the same fields from `nearest_existing_text` and
+     `existing`.
+   - **Similarity**: `similarity` as returned.
+   - **Shares an Obligation**: for a Capability review, `shares_obligation`
+     as "yes" (at least one Obligation requires both) or "no". For a Role
+     review (`shares_obligation` is `null`), write "Roles cannot share an
+     Obligation", because an Obligation belongs to exactly one Role.
+
+   Separate items inside a cell with `<br>`. Show no node ids: the listing
+   has none, and none may be invented. Do not add a recommendation column or
+   any merge or keep-separate advice: the signal is shown as a fact, and the
+   reviewer decides.
 
    On a named error state, report that state plainly instead — do not emit
-   an Output block that implies a successful listing when none occurred.
+   a table that implies a successful listing when none occurred.
 
 ### Resolving a review with `keep-separate`
 

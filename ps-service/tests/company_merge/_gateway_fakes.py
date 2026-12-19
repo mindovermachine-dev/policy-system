@@ -43,6 +43,12 @@ _UNRESOLVED_PAIRS_READ = re.compile(
     r"RETURN DISTINCT r\.incoming_id, r\.nearest_existing_id$"
 )
 _LIST_REVIEWS_PREFIX = "MATCH (r:PendingReview) MATCH (a) WHERE a.id = r.incoming_id"
+_SIDE_CONTEXT_READ = re.compile(
+    r"^MATCH \(n:(?P<label>\w+)\) WHERE n\.id IN \$ids .*RETURN n\.id, n\.description, "
+)
+_SHARED_OBLIGATION_READ = re.compile(
+    r"^UNWIND \$pairs AS p MATCH \(a:(?P<label>\w+) \{id: p\.incoming_id\}\)<-\[:REQUIRES\]"
+)
 BASELINE = "cra_baseline"
 
 
@@ -101,7 +107,62 @@ class RigReadHandle(SingleTenantStore):
             return self._unresolved_pair_rows(params or {})
         if q.startswith(_LIST_REVIEWS_PREFIX):
             return self._resolvable_review_rows()
+        if (match := _SIDE_CONTEXT_READ.match(q)) is not None:
+            return self._side_context_rows(match["label"], params or {})
+        if (match := _SHARED_OBLIGATION_READ.match(q)) is not None:
+            return self._shared_obligation_rows(match["label"], params or {})
         return super()._read(q, params)
+
+    def _edges(self, relationship: str) -> list[tuple[str, str, dict[str, object]]]:
+        """(source id, target id, properties) of every `relationship` edge in the rig's graph."""
+        return [
+            (key[2], key[4], props)
+            for key, props in self._graph.edges.items()
+            if key[0] == relationship
+        ]
+
+    def _side_context_rows(self, label: str, params: dict[str, object]) -> list[object]:
+        """The review context read: (node, description, Obligation, text, source_ref) rows."""
+        ids = cast("list[str]", params["ids"])
+        source_refs: dict[str, list[object]] = {}
+        for _, requirement, props in self._edges("EXPRESSES"):
+            source_refs.setdefault(requirement, []).append(props.get("source_ref"))
+        requirements: dict[str, list[str]] = {}
+        for requirement, obligation, _ in self._edges("SATISFIED_BY"):
+            requirements.setdefault(obligation, []).append(requirement)
+        if label == "Role":
+            linked = [(role, obligation) for role, obligation, _ in self._edges("HAS")]
+        else:
+            linked = [(cap, obligation) for obligation, cap, _ in self._edges("REQUIRES")]
+        rows: list[object] = []
+        for node_id in ids:
+            node = self._graph.nodes.get((label, node_id))
+            if node is None:
+                continue
+            description = node.get("description")
+            obligations = [o for n, o in linked if n == node_id]
+            if not obligations:
+                rows.append([node_id, description, None, None, None])
+            for obligation in obligations:
+                text = self._graph.nodes[("Obligation", obligation)].get("text")
+                refs = [
+                    ref for q in requirements.get(obligation, []) for ref in source_refs.get(q, [])
+                ] or [None]
+                rows.extend([node_id, description, obligation, text, ref] for ref in refs)
+        return rows
+
+    def _shared_obligation_rows(self, label: str, params: dict[str, object]) -> list[object]:
+        """The pairs among `$pairs` whose two `label` nodes one Obligation `REQUIRES`."""
+        required: dict[str, set[str]] = {}
+        for obligation, node, _ in self._edges("REQUIRES"):
+            if (label, node) in self._graph.nodes:
+                required.setdefault(node, set()).add(obligation)
+        return [
+            [pair["incoming_id"], pair["nearest_existing_id"]]
+            for pair in cast("list[dict[str, str]]", params["pairs"])
+            if required.get(pair["incoming_id"], set())
+            & required.get(pair["nearest_existing_id"], set())
+        ]
 
     def _unresolved_pair_rows(self, params: dict[str, object]) -> list[object]:
         """The pairs among `$pairs` that a `PendingReview` of `$kind` in the rig's graph names."""

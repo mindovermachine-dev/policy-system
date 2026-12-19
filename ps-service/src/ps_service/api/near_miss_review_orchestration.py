@@ -34,6 +34,8 @@ from ps_service.api.models import (
     PendingReviewEntry,
     PendingReviewListResponse,
     ResolveReviewResponse,
+    ReviewObligationBody,
+    ReviewSideBody,
 )
 from ps_service.api.near_miss_audit_actions import (
     NEAR_MISS_RESOLVE_ACTION,
@@ -52,14 +54,19 @@ from ps_service.logging import emit_log_entry
 from ps_service.logging.errors import LoggingLifecycleError
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Mapping, Sequence
     from typing import Literal
 
     from ps_service.api.near_miss_audit_actions import NearMissResolveReason
     from ps_service.audit import AuditContext
     from ps_service.company_merge.falkordb_client import GraphHandle
     from ps_service.company_merge.graph_submission import GraphWriteTarget
-    from ps_service.company_merge.models import PendingReviewRecord, ResolveOutcome
+    from ps_service.company_merge.models import (
+        PendingReviewContext,
+        PendingReviewRecord,
+        ResolveOutcome,
+        ReviewSideContext,
+    )
     from ps_service.config import ServiceConfig
     from ps_service.ingestion.graph_submission import GroupSubmitter
     from ps_service.logging import LogEmitter
@@ -75,6 +82,9 @@ class NearMissReviewDependencies:
         open_single_tenant_graph: Opens the configured single-tenant graph for a resolved
             service configuration. May raise a Redis error when FalkorDB is unreachable.
         list_pending_reviews: Returns every unresolved `PendingReviewRecord` in the graph.
+        read_review_contexts: Returns the context of both sides of each given review, keyed by
+            review id, in a number of graph reads that does not depend on how many reviews there
+            are.
         resolve_review: Keeps one review's pair separate by id, writing through the given write
             target. Returns the `ResolveOutcome`, or `None` when the id is unknown or already
             resolved.
@@ -84,6 +94,9 @@ class NearMissReviewDependencies:
 
     open_single_tenant_graph: Callable[[ServiceConfig], GraphHandle]
     list_pending_reviews: Callable[[GraphHandle], tuple[PendingReviewRecord, ...]]
+    read_review_contexts: Callable[
+        [GraphHandle, Sequence[PendingReviewRecord]], Mapping[str, PendingReviewContext]
+    ]
     resolve_review: Callable[
         [GraphHandle, str, Literal["keep-separate"], GraphWriteTarget],
         ResolveOutcome | None,
@@ -91,11 +104,24 @@ class NearMissReviewDependencies:
     get_pending_review: Callable[[GraphHandle, str], PendingReviewRecord | None]
 
 
-def _to_pending_review_entry(record: PendingReviewRecord) -> PendingReviewEntry:
-    """Map one `PendingReviewRecord` to the wire entry of the near-miss listing.
+def _to_side_body(side: ReviewSideContext) -> ReviewSideBody:
+    """Map one side's context to its wire body."""
+    return ReviewSideBody(
+        description=side.description,
+        obligations=[
+            ReviewObligationBody(text=o.text, source_refs=list(o.source_refs))
+            for o in side.obligations
+        ],
+    )
 
-    Only the review id, kind, both texts and the similarity are exposed; the internal
-    `incoming_id` and `nearest_existing_id` node ids are deliberately omitted.
+
+def _to_pending_review_entry(
+    record: PendingReviewRecord, context: PendingReviewContext
+) -> PendingReviewEntry:
+    """Map one `PendingReviewRecord` and its context to the wire entry of the near-miss listing.
+
+    The review id, kind, both texts, the similarity and each side's context are exposed; the
+    internal `incoming_id` and `nearest_existing_id` node ids are deliberately omitted.
     """
     return PendingReviewEntry(
         id=record.id,
@@ -103,6 +129,9 @@ def _to_pending_review_entry(record: PendingReviewRecord) -> PendingReviewEntry:
         incoming_text=record.incoming_text,
         nearest_existing_text=record.nearest_existing_text,
         similarity=record.similarity,
+        incoming=_to_side_body(context.incoming),
+        existing=_to_side_body(context.existing),
+        shares_obligation=context.shares_obligation,
     )
 
 
@@ -113,24 +142,31 @@ def run_list_near_misses(
 
     Args:
         config: The resolved service configuration, used to open the graph.
-        dependencies: The near-miss review dependency bundle that supplies the graph opener and
-            the review listing.
+        dependencies: The near-miss review dependency bundle that supplies the graph opener, the
+            review listing and the context reader.
 
     Returns:
         A :class:`PendingReviewListResponse` with one entry per unresolved review, in the order
-        `list_pending_reviews` returned them; an empty `reviews` list when none are pending.
+        `list_pending_reviews` returned them, each with the context of both sides; an empty
+        `reviews` list when none are pending.
 
     Raises:
-        redis.exceptions.RedisError: The graph is unreachable. Nothing is written.
+        redis.exceptions.RedisError: The graph is unreachable, while listing or while reading the
+            context. No partial listing is returned and nothing is written.
         ReviewKindUnsupportedError: A stored review has a kind with no registered spec (HTTP 409,
             naming the kind). The listing fails closed rather than omitting the review.
     """
     graph = dependencies.open_single_tenant_graph(config)
     try:
         records = dependencies.list_pending_reviews(graph)
+        contexts: Mapping[str, PendingReviewContext] = (
+            dependencies.read_review_contexts(graph, records) if records else {}
+        )
     except UnknownReviewKindError as exc:
         raise ReviewKindUnsupportedError(str(exc)) from exc
-    return PendingReviewListResponse(reviews=[_to_pending_review_entry(r) for r in records])
+    return PendingReviewListResponse(
+        reviews=[_to_pending_review_entry(r, contexts[r.id]) for r in records]
+    )
 
 
 def _to_resolve_response(outcome: ResolveOutcome) -> ResolveReviewResponse:
@@ -361,11 +397,13 @@ def build_default_near_miss_review_dependencies(
 
     Returns:
         A :class:`NearMissReviewDependencies` bound to the production `list_pending_reviews`,
-        `resolve_review` and `get_pending_review`, and to the given (or default) graph opener.
+        `read_review_contexts`, `resolve_review` and `get_pending_review`, and to the given (or
+        default) graph opener.
     """
     from ps_service.company_merge.pending_review import (  # noqa: PLC0415 -- function-local
         get_pending_review,
         list_pending_reviews,
+        read_review_contexts,
         resolve_review,
     )
 
@@ -374,6 +412,7 @@ def build_default_near_miss_review_dependencies(
             open_single_tenant_graph or build_default_near_miss_review_graph_opener()
         ),
         list_pending_reviews=list_pending_reviews,
+        read_review_contexts=read_review_contexts,
         resolve_review=resolve_review,
         get_pending_review=get_pending_review,
     )

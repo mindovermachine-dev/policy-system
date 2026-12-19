@@ -26,6 +26,7 @@ from ps_service.company_merge.merge import MergeResult, merge_baseline_graph
 from ps_service.company_merge.pending_review import (
     get_pending_review,
     list_pending_reviews,
+    read_review_contexts,
     resolve_review,
 )
 from ps_service.config import ServiceConfig
@@ -130,6 +131,7 @@ def _listing(rig: MergeRig) -> list[tuple[str, str, str, float]]:
     dependencies = NearMissReviewDependencies(
         open_single_tenant_graph=lambda _config: RigReadHandle(rig.policy_system),
         list_pending_reviews=list_pending_reviews,
+        read_review_contexts=read_review_contexts,
         resolve_review=resolve_review,
         get_pending_review=get_pending_review,
     )

@@ -1696,9 +1696,15 @@
         },
         "PendingReviewEntry": {
           "properties": {
+            "existing": {
+              "$ref": "#/components/schemas/ReviewSideBody"
+            },
             "id": {
               "minLength": 1,
               "type": "string"
+            },
+            "incoming": {
+              "$ref": "#/components/schemas/ReviewSideBody"
             },
             "incoming_text": {
               "minLength": 1,
@@ -1712,6 +1718,16 @@
               "minLength": 1,
               "type": "string"
             },
+            "shares_obligation": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "similarity": {
               "maximum": 1.0,
               "minimum": 0.0,
@@ -1723,7 +1739,10 @@
             "kind",
             "incoming_text",
             "nearest_existing_text",
-            "similarity"
+            "similarity",
+            "incoming",
+            "existing",
+            "shares_obligation"
           ],
           "type": "object"
         },
@@ -1927,6 +1946,33 @@
             }
           },
           "required": ["stage", "status"],
+          "type": "object"
+        },
+        "ReviewObligationBody": {
+          "properties": {
+            "source_refs": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": ["text", "source_refs"],
+          "type": "object"
+        },
+        "ReviewSideBody": {
+          "properties": {
+            "obligations": {
+              "items": {
+                "$ref": "#/components/schemas/ReviewObligationBody"
+              },
+              "type": "array"
+            }
+          },
+          "required": ["description", "obligations"],
           "type": "object"
         },
         "ServiceStatusResponse": {

@@ -21,7 +21,20 @@ Decide all near misses of an instrument before you [export](../export/) it. The 
 Use the ps-near-miss-review skill to show the pending near-miss reviews.
 ```
 
-Each review has an id, the two texts and their similarity.
+Each review has an id, the two texts and their similarity. To help you tell a duplicate from two related but different
+nodes, each review also shows both sides next to each other:
+
+| Field | What it shows |
+| --- | --- |
+| `incoming`, `existing` | The new node and the existing node it resembles. Each has a `description`, which is empty when the node has none, and its `obligations`. |
+| `obligations` | For a Capability, the Obligations that require it. For a Role, the Obligations it has. Each Obligation has its `text` and `source_refs`, the places in the regulation it comes from. |
+| `shares_obligation` | For a Capability review, `true` when at least one Obligation requires both Capabilities, and `false` when none does. For a Role review it is empty, because an Obligation belongs to exactly one Role. |
+
+For example, "Conformity Assessment Notification" and "Conformity Assessment" have a similarity of 0.84, yet they are
+different Capabilities. Their names and score alone do not show that, but their Obligations do. A shared Obligation is a signal, not a decision. Claude shows these
+facts and does not recommend whether to merge. You decide.
+
+The review does not show the ids of the two nodes.
 
 ## Keep two nodes separate
 

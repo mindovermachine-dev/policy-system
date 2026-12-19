@@ -91,6 +91,7 @@ def _deps(
     return NearMissReviewDependencies(
         open_single_tenant_graph=lambda _config: _Graph(),
         list_pending_reviews=lambda _graph: (),
+        read_review_contexts=lambda _graph, _records: {},
         resolve_review=_resolve,
         get_pending_review=lambda _graph, _review_id: record,
     )
