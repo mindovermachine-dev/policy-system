@@ -1,0 +1,58 @@
+# Licences that a runtime dependency of ps-service or ps-cli may carry. Read by
+# scripts/check_licences.py, which runs in the `audit` wave and in the weekly scheduled-scans.yml.
+#
+# The project licence is EUPL-1.2 (LICENSE). The allowlist admits:
+#   - permissive licences, which let the combined work be distributed under the EUPL;
+#   - the weak-copyleft licences in the EUPL-1.2 appendix of compatible licences (MPL-2.0 and the
+#     LGPL), whose copyleft covers only the library or its files, not the work that uses it.
+# Strong copyleft (GPL, AGPL) is left out on purpose: it would put the combined work under its own
+# terms. Adding a licence here is a licensing decision; say why in the commit.
+project-licence: EUPL-1.2
+
+allowed:
+  # Permissive
+  - 0BSD
+  - Apache-2.0
+  - BSD-2-Clause
+  - BSD-3-Clause
+  - CNRI-Python
+  - HPND
+  - ISC
+  - MIT
+  - MIT-0
+  - PSF-2.0
+  - Python-2.0
+  - Unlicense
+  - Zlib
+  # Weak copyleft, listed in the EUPL-1.2 appendix
+  - MPL-2.0
+  - LGPL-2.1-only
+  - LGPL-2.1-or-later
+  - LGPL-3.0-only
+  - LGPL-3.0-or-later
+
+# A `License` field that is not an SPDX expression, or a `License ::` classifier, and the SPDX
+# expression it means. A classifier that does not say which variant (`BSD License`) maps to the
+# choice of variants it can mean.
+aliases:
+  "Apache 2.0": Apache-2.0
+  "Apache License 2.0": Apache-2.0
+  "Apache License, Version 2.0": Apache-2.0
+  "BSD": BSD-2-Clause OR BSD-3-Clause
+  "MIT License": MIT
+  "The MIT License (MIT)": MIT
+  "PSF": PSF-2.0
+  "PSFL": PSF-2.0
+  "License :: OSI Approved :: Apache Software License": Apache-2.0
+  "License :: OSI Approved :: BSD License": BSD-2-Clause OR BSD-3-Clause
+  "License :: OSI Approved :: ISC License (ISCL)": ISC
+  "License :: OSI Approved :: MIT License": MIT
+  "License :: OSI Approved :: Mozilla Public License 2.0 (MPL 2.0)": MPL-2.0
+  "License :: OSI Approved :: Python Software Foundation License": PSF-2.0
+  "License :: OSI Approved :: GNU General Public License v2 (GPLv2)": GPL-2.0-only
+  "License :: OSI Approved :: GNU General Public License v3 (GPLv3)": GPL-3.0-only
+  "License :: OSI Approved :: GNU Affero General Public License v3": AGPL-3.0-only
+
+# A package whose metadata is wrong or missing: the SPDX expression that applies, and where it was
+# read. Keep this empty where the metadata can be used.
+overrides: {}

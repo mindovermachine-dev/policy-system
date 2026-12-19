@@ -157,21 +157,6 @@ spec:
           port: 8000
 
 ---
-# Source: policy-system/charts/authentik/charts/serviceAccount/templates/serviceaccount.yaml
-apiVersion: v1
-kind: ServiceAccount
-metadata:
-  name: authentik
-  namespace: "default"
-  labels:
-    helm.sh/chart: "serviceAccount-2.1.0"
-    app.kubernetes.io/name: "serviceAccount"
-    app.kubernetes.io/instance: "ps"
-    app.kubernetes.io/managed-by: "Helm"
-    app.kubernetes.io/part-of: "authentik"
-    app.kubernetes.io/version: "2.1.0"
-
----
 # Source: policy-system/templates/authentik-api-token-secret.yaml
 apiVersion: v1
 kind: Secret
@@ -1540,159 +1525,6 @@ spec:
       storage: 10Gi
 
 ---
-# Source: policy-system/charts/authentik/charts/serviceAccount/templates/clusterrole.yaml
-apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRole
-metadata:
-  name: "authentik-default"
-  labels:
-    helm.sh/chart: "serviceAccount-2.1.0"
-    app.kubernetes.io/name: "serviceAccount"
-    app.kubernetes.io/instance: "ps"
-    app.kubernetes.io/managed-by: "Helm"
-    app.kubernetes.io/part-of: "authentik"
-    app.kubernetes.io/version: "2.1.0"
-rules:
-  - apiGroups:
-      - apiextensions.k8s.io
-    resources:
-      - customresourcedefinitions
-    verbs:
-      - list
-
----
-# Source: policy-system/charts/authentik/charts/serviceAccount/templates/clusterrolebinding.yaml
-apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRoleBinding
-metadata:
-  name: "authentik-default"
-  labels:
-    helm.sh/chart: "serviceAccount-2.1.0"
-    app.kubernetes.io/name: "serviceAccount"
-    app.kubernetes.io/instance: "ps"
-    app.kubernetes.io/managed-by: "Helm"
-    app.kubernetes.io/part-of: "authentik"
-    app.kubernetes.io/version: "2.1.0"
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
-  name: "authentik-default"
-subjects:
-  - kind: ServiceAccount
-    name: authentik
-    namespace: "default"
-
----
-# Source: policy-system/charts/authentik/charts/serviceAccount/templates/role.yaml
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  name: authentik
-  namespace: "default"
-  labels:
-    helm.sh/chart: "serviceAccount-2.1.0"
-    app.kubernetes.io/name: "serviceAccount"
-    app.kubernetes.io/instance: "ps"
-    app.kubernetes.io/managed-by: "Helm"
-    app.kubernetes.io/part-of: "authentik"
-    app.kubernetes.io/version: "2.1.0"
-rules:
-  - apiGroups:
-      - ""
-    resources:
-      - secrets
-      - services
-      - configmaps
-    verbs:
-      - get
-      - create
-      - delete
-      - list
-      - patch
-  - apiGroups:
-      - extensions
-      - apps
-    resources:
-      - deployments
-    verbs:
-      - get
-      - create
-      - delete
-      - list
-      - patch
-  - apiGroups:
-      - extensions
-      - networking.k8s.io
-    resources:
-      - ingresses
-    verbs:
-      - get
-      - create
-      - delete
-      - list
-      - patch
-  - apiGroups:
-      - traefik.containo.us
-      - traefik.io
-    resources:
-      - middlewares
-    verbs:
-      - get
-      - create
-      - delete
-      - list
-      - patch
-  - apiGroups:
-      - gateway.networking.k8s.io
-    resources:
-      - httproutes
-    verbs:
-      - get
-      - create
-      - delete
-      - list
-      - patch
-  - apiGroups:
-      - monitoring.coreos.com
-    resources:
-      - servicemonitors
-    verbs:
-      - get
-      - create
-      - delete
-      - list
-      - patch
-  - apiGroups:
-      - apiextensions.k8s.io
-    resources:
-      - customresourcedefinitions
-    verbs:
-      - list
-
----
-# Source: policy-system/charts/authentik/charts/serviceAccount/templates/rolebinding.yaml
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: authentik
-  namespace: "default"
-  labels:
-    helm.sh/chart: "serviceAccount-2.1.0"
-    app.kubernetes.io/name: "serviceAccount"
-    app.kubernetes.io/instance: "ps"
-    app.kubernetes.io/managed-by: "Helm"
-    app.kubernetes.io/part-of: "authentik"
-    app.kubernetes.io/version: "2.1.0"
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: Role
-  name: authentik
-subjects:
-  - kind: ServiceAccount
-    name: authentik
-    namespace: "default"
-
----
 # Source: policy-system/charts/authentik/templates/server/service.yaml
 apiVersion: v1
 kind: Service
@@ -1980,7 +1812,6 @@ spec:
       annotations:
         checksum/secret: 01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b
     spec:
-      serviceAccountName: "authentik"
       securityContext:
         runAsNonRoot: true
         seccompProfile:

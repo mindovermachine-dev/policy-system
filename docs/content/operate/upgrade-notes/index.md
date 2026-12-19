@@ -20,6 +20,7 @@ These notes apply to the evaluator and to production. For the upgrade steps, see
 | [Values profiles](#values-profiles) | Upgrades from 12.x that run `helm` by hand, with no `-f` file or with `-f values-prod.yaml` |
 | [Graph mutation log](#graph-mutation-log) | Every upgrade, and new installations |
 | [Containers without root](#containers-without-root) | Upgrades from 13.1.1 or earlier, and restores by hand |
+| [Authentik without cluster rights](#authentik-without-cluster-rights) | Upgrades from 14.0.0 or earlier with Authentik on, and instances that use managed outposts |
 
 ## Postgres 16 data
 
@@ -577,3 +578,14 @@ Going back to an earlier chart works without a change to the data. Its images st
 
 If you restore a backup of PS Postgres by hand, run the `chown -R 70:70 /pg/pgdata` of the
 [restore steps](../restore/). Without it, the restored data directory belongs to root and PS Postgres cannot open it.
+
+## Authentik without cluster rights
+
+From the release after 14.0.0, the chart no longer gives Authentik a service account with rights in the cluster. Before, the
+Authentik subchart created a service account, a Role and a ClusterRole that let Authentik create and delete Deployments,
+Services, Ingresses and Secrets. Authentik needs these rights only for managed outposts, extra proxy pods that it deploys
+itself. This chart uses only the outpost built into the Authentik server, so nothing needs them. The upgrade deletes the
+service account and its roles. You do not need to do anything.
+
+If you added managed outposts in Authentik yourself, set `authentik.serviceAccount.create: true` in your values before the
+upgrade, or those outposts stop being updated.

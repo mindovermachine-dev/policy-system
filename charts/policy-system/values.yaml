@@ -542,6 +542,12 @@ authentik:
     # dependency's own nested Bitnami Postgres subchart so it never runs
     # alongside authentik.postgres.* above (PLAN.md §0.3, #129 S3).
     enabled: false
+  # No service account, Role or RoleBinding for Authentik. Upstream creates them for managed
+  # outposts, where Authentik deploys its own proxy pods: the Role may create and delete Services,
+  # Ingresses, Deployments and Secrets in the namespace. This chart uses only the outpost built
+  # into the server, so the Role would grant power that nothing needs.
+  serviceAccount:
+    create: false
   # Mount this chart's own blueprint ConfigMap (authentik-blueprint-configmap.yaml: the fixed
   # ps-cli OAuth2 Provider + Application, enrollment flow) whenever Authentik is on --
   # without it OIDC discovery for psService.auth.issuer returns 404 and ps-service never starts.

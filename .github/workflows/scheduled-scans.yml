@@ -1,0 +1,160 @@
+name: Scheduled scans
+
+# Weekly scans of main for problems that appear without a commit: a newly published vulnerability
+# in a locked Python or npm dependency, an import that its package does not declare, a dependency
+# licence outside the allowlist, and a misconfiguration in the rendered Helm chart. Each job runs
+# the check of the same id from .insitu.yml. When a scan fails, the report job opens a
+# needs-triage issue for it, or comments on the open issue of that scan. The scans never stop
+# merge-to-trunk; deptry and the licence check also run in the audit wave of every delivery.
+
+on:
+  schedule:
+    - cron: "29 5 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+# Queue rather than cancel: a cancelled run proves nothing and reports nothing.
+concurrency:
+  group: scheduled-scans
+  cancel-in-progress: false
+
+jobs:
+  pip-audit:
+    name: Audit the locked Python dependencies
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      # prep-runner installs the gh-insitu extension, which needs a token.
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Prepare the runner
+        uses: ./.github/actions/prep-runner
+
+      - name: Run pip-audit
+        run: gh insitu task pip-audit
+
+  npm-audit:
+    name: Audit the npm lockfile
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Prepare the runner
+        uses: ./.github/actions/prep-runner
+
+      - name: Run npm audit
+        run: gh insitu task npm-audit
+
+  deptry:
+    name: Check imports against declared dependencies
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Prepare the runner
+        uses: ./.github/actions/prep-runner
+
+      - name: Run deptry
+        run: gh insitu task deptry
+
+  licences:
+    name: Check dependency licences against the allowlist
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Prepare the runner
+        uses: ./.github/actions/prep-runner
+
+      - name: Run the licence check
+        run: gh insitu task licences
+
+  chart-config-scan:
+    name: Scan the rendered chart with Trivy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Prepare the runner
+        uses: ./.github/actions/prep-runner
+
+      - name: Run the chart scan
+        run: gh insitu task chart-config-scan
+
+  report:
+    name: Open or update a triage issue per failed scan
+    needs: [pip-audit, npm-audit, deptry, licences, chart-config-scan]
+    if: ${{ !cancelled() && contains(needs.*.result, 'failure') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      PIP_AUDIT_RESULT: ${{ needs.pip-audit.result }}
+      NPM_AUDIT_RESULT: ${{ needs.npm-audit.result }}
+      DEPTRY_RESULT: ${{ needs.deptry.result }}
+      LICENCES_RESULT: ${{ needs.licences.result }}
+      CHART_CONFIG_SCAN_RESULT: ${{ needs.chart-config-scan.result }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Report the failed scans
+        run: >-
+          scripts/github/report-scan-failures.sh
+          "pip-audit=$PIP_AUDIT_RESULT"
+          "npm-audit=$NPM_AUDIT_RESULT"
+          "deptry=$DEPTRY_RESULT"
+          "licences=$LICENCES_RESULT"
+          "chart-config-scan=$CHART_CONFIG_SCAN_RESULT"

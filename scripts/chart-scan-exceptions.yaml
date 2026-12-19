@@ -1,0 +1,24 @@
+# HIGH or CRITICAL Trivy findings on the rendered chart that are intended. Read by
+# scripts/scan_chart_config.py, which the weekly scheduled-scans.yml runs.
+#
+# Each entry names a Trivy check id, the rendered files it applies to (relative to the
+# `helm template --output-dir` directory, as Trivy names them) and why the setting is intended. It
+# applies in every profile. An entry that matches no finding fails the scan: remove it when the
+# chart no longer needs it. Fix the chart first; add an entry only when the setting is correct.
+exceptions:
+  - id: KSV-0014
+    paths:
+      - policy-system/charts/authentik/templates/server/deployment.yaml
+      - policy-system/charts/authentik/templates/worker/deployment.yaml
+    reason: >-
+      The upstream Authentik server and worker do not support a read-only root file system. The
+      chart hardening guard exempts the same field (SUBCHART_EXEMPT_FIELDS in
+      ps-service/tests/guardrails/test_chart_workloads.py).
+
+  - id: KSV-0109
+    paths:
+      - policy-system/templates/ps-postgres-init-configmap.yaml
+    reason: >-
+      A false positive: the first-start script contains `CREATE ROLE ... PASSWORD :'state_pw'`,
+      and the passwords reach it only as psql variables from the environment, which the
+      deployment fills from a Secret. The ConfigMap holds no secret value.

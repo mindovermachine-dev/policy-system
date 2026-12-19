@@ -33,6 +33,12 @@ dev = ["ps-test-support"]
 [tool.uv.sources]
 ps-test-support = { workspace = true }
 
+[tool.deptry.per_rule_ignores]
+# hiredis is never imported: redis-py loads it as its reply parser when it is installed, which
+# makes graph replies with large embedding nodes about twice as fast to parse.
+# ps-service/tests/graph_gateway/test_reply_parser.py fails if it is not installed.
+DEP002 = ["hiredis"]
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
