@@ -21,6 +21,7 @@ the paths in a list. There is no rule for other paths.
 | Link for the owner's passkey | Yes | Works once and expires. The deploy script creates it through a port-forward, not through the public address. |
 | Calls from PS Service to the Authentik API | **No** | Use the address inside the cluster. Only the link to an invited user has the public address. |
 | FalkorDB, PS Postgres and the Postgres of Authentik | **No** | ClusterIP only, behind NetworkPolicies |
+| PS Service port 8000 inside the cluster | **No** | Behind a [NetworkPolicy](#network-policies) that admits only TCP 8000, from the sources in `psService.networkPolicy.ingressFrom` |
 
 The ingress controller answers every other path with `404`. This was
 [verified on ingress-nginx, not on AKS](../../install/#verification-status).
@@ -52,6 +53,64 @@ The list is `charts/policy-system/files/authentik-public-paths.txt`.
 | `/auth/api/v3/root/config/` | The configuration of those pages |
 | `/auth/api/v3/core/brands/current/` | The branding of those pages |
 | `/auth/static/` | The JavaScript, CSS and images of those pages |
+
+## Containers
+
+Every container and init container that the chart owns runs with this security context:
+
+| Field | Value |
+| --- | --- |
+| `allowPrivilegeEscalation` | `false` |
+| `capabilities.drop` | `["ALL"]` |
+| `readOnlyRootFilesystem` | `true` |
+| `runAsNonRoot` | `true` |
+| `seccompProfile.type` | `RuntimeDefault` |
+
+Every pod that the chart owns sets `automountServiceAccountToken: false`, because none of them calls the Kubernetes API.
+
+| Workload | User (uid/gid) | Writable paths |
+| --- | --- | --- |
+| PS Service and its init containers | `10001` | `/var/log/ps-service` and `/tmp` (emptyDir), `/ps-trust` (emptyDir, only with `psService.localCa.secretName`) |
+| Provisioning Job | `10001` | `/var/log/ps-service` and `/tmp` (emptyDir) |
+| FalkorDB | `999` | The data volume, `/tmp` (emptyDir), `/app/.data` (emptyDir, only with `falkordb.browser.enabled`) |
+| PS Postgres, the Postgres of Authentik and their upgrade init containers | `70`, volume group `70` | The data volume, `/var/run/postgresql` and `/tmp` (emptyDir) |
+
+The one exception is the init container `falkordb-data-owner` of FalkorDB. It runs as root with the capabilities
+`CHOWN` and `DAC_READ_SEARCH` only, and gives every file on the FalkorDB volume to uid 999 before the server starts. Files
+that an older, root-run FalkorDB image wrote are owned by root, and so is the `redis-data-*.rdb` directory that the
+[move to Valkey](../../operate/upgrade-notes/#falkordb-data-from-redis) leaves. The image's own entrypoint would keep the
+server running as root if it found them.
+
+The Authentik server and worker come from the Authentik chart. They set the same fields except `readOnlyRootFilesystem`,
+which the Authentik chart does not support. Their service-account token is set by the Authentik chart.
+
+The guard `ps-service/tests/guardrails/test_chart_workloads.py` fails when a rendered container differs from this baseline
+without an exception listed there.
+
+## Network policies
+
+| Pods | Admitted sources | Port |
+| --- | --- | --- |
+| PS Service | `psService.networkPolicy.ingressFrom`. Empty admits every source. | TCP 8000 |
+| FalkorDB | The PS Service pods of the same release | TCP 6379 |
+| PS Postgres | The PS Service pods and the provisioning Job of the same release | TCP 5432 |
+| The Postgres of Authentik | The Authentik server and worker | TCP 5432 |
+
+The chart cannot know where your ingress controller, Gateway or NodePort clients are, so the PS Service policy admits
+every source by default. Set `psService.networkPolicy.ingressFrom` to narrow it, and include any metrics scraper, because
+`/metrics` is on port 8000:
+
+```yaml
+psService:
+  networkPolicy:
+    ingressFrom:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: ingress-nginx
+```
+
+No policy limits outgoing traffic. A cluster whose network plugin does not enforce NetworkPolicy, such as `kind`, ignores
+all of them.
 
 ## Keys and tokens
 

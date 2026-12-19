@@ -114,8 +114,10 @@ tests:
       - notExists:
           path: spec.template.spec.initContainers[?(@.name=="build-ca-bundle")]
       - notExists:
-          path: spec.template.spec.volumes
+          path: spec.template.spec.volumes[?(@.name=="ps-ca")]
       - notExists:
-          path: spec.template.spec.containers[0].volumeMounts
+          path: spec.template.spec.volumes[?(@.name=="ps-trust")]
+      - notExists:
+          path: spec.template.spec.containers[0].volumeMounts[?(@.name=="ps-trust")]
       - notExists:
           path: spec.template.spec.containers[0].env[?(@.name=="SSL_CERT_FILE")]

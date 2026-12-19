@@ -50,14 +50,16 @@ spec:
     spec:
       # Retries in place after a transient failure, e.g. Postgres restarting mid-run.
       restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      securityContext:
+        {{- include "policy-system.podSecurityContext" dict | nindent 8 }}
       containers:
         - name: ps-state-provision
           image: "{{ .Values.psService.image.repository }}:{{ .Values.psService.image.tag | default .Chart.AppVersion }}"
           # Same mutable-tag reasoning as the ps-service container.
           imagePullPolicy: Always
           securityContext:
-            runAsUser: 10001
-            runAsNonRoot: true
+            {{- include "policy-system.containerSecurityContext" (dict "uid" 10001) | nindent 12 }}
           command: ["python", "-m", "ps_service.graph_gateway.provision"]
           env:
             - name: PS_STATE_POSTGRES_HOST
@@ -85,4 +87,15 @@ spec:
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
+          # Same read-only root filesystem as the ps-service container: logs and /tmp are emptyDir.
+          volumeMounts:
+            - name: ps-service-logs
+              mountPath: /var/log/ps-service
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: ps-service-logs
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
 {{- end }}

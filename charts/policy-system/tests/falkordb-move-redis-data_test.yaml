@@ -12,8 +12,14 @@ tests:
             - sh
             - -c
             - sh /falkordb-move-redis-data/falkordb-move-redis-data.sh && exec /var/lib/falkordb/bin/run.sh
-      - notExists:
+      # The only init container hands the volume to uid 999; the move stays in the main
+      # container so that it runs again on every container restart.
+      - lengthEqual:
           path: spec.template.spec.initContainers
+          count: 1
+      - equal:
+          path: spec.template.spec.initContainers[0].name
+          value: falkordb-data-owner
 
   - it: mounts the script read-only from its ConfigMap
     template: falkordb-deployment.yaml

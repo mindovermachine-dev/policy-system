@@ -128,6 +128,35 @@ spec:
           port: 5432
 
 ---
+# Source: policy-system/templates/ps-service-networkpolicy.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ps-policy-system-ps-service
+  labels:
+    helm.sh/chart: policy-system-<chart-version>
+    app.kubernetes.io/name: policy-system
+    app.kubernetes.io/instance: ps
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: ps-service
+spec:
+  # Admits inbound connections to PS Service's pods on its HTTP port only (issue #292). The sources
+  # are psService.networkPolicy.ingressFrom; empty admits every source, because the chart cannot
+  # know where an ingress controller, Gateway data plane or NodePort client sits. No values gate,
+  # like the data-store policies: `kind`'s default CNI does not enforce NetworkPolicy.
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: policy-system
+      app.kubernetes.io/instance: ps
+      app.kubernetes.io/component: ps-service
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 8000
+
+---
 # Source: policy-system/charts/authentik/charts/serviceAccount/templates/serviceaccount.yaml
 apiVersion: v1
 kind: ServiceAccount
@@ -1654,6 +1683,10 @@ spec:
       annotations:
         checksum/secret: 01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b
     spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
       terminationGracePeriodSeconds: 30
       containers:
         - name: server
@@ -1720,6 +1753,14 @@ spec:
             requests:
               cpu: 100m
               memory: 768Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
       affinity:
         podAntiAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
@@ -1770,6 +1811,10 @@ spec:
         checksum/secret: 01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b
     spec:
       serviceAccountName: "authentik"
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
       terminationGracePeriodSeconds: 30
       containers:
         - name: worker
@@ -1839,6 +1884,14 @@ spec:
             requests:
               cpu: 100m
               memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
       affinity:
         podAntiAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
@@ -1891,6 +1944,15 @@ spec:
         app.kubernetes.io/instance: ps
         app.kubernetes.io/component: authentik-postgres
     spec:
+      automountServiceAccountToken: false
+      # uid/gid 70 is the `postgres` user of the alpine image, the owner its entrypoint gives the
+      # data directory, so existing volumes need no change. fsGroup makes a new volume's root
+      # writable for it (initdb creates PGDATA below it).
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+        fsGroup: 70
+        fsGroupChangePolicy: OnRootMismatch
       initContainers:
         - name: postgres-upgrade-dump
           image: "postgres:16-alpine"
@@ -1906,12 +1968,25 @@ spec:
             requests:
               cpu: 50m
               memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 70
+            runAsGroup: 70
+            seccompProfile:
+              type: RuntimeDefault
           volumeMounts:
             - name: authentik-postgres-data
               mountPath: /var/lib/postgresql/data
             - name: postgres-major-upgrade
               mountPath: /postgres-major-upgrade
               readOnly: true
+            # The script's temporary socket directory (mktemp -d) on the read-only root filesystem.
+            - name: tmp
+              mountPath: /tmp
         - name: postgres-upgrade-restore
           image: "postgres:19-alpine"
           command: ["sh", "/postgres-major-upgrade/postgres-major-upgrade.sh", "restore"]
@@ -1926,12 +2001,25 @@ spec:
             requests:
               cpu: 50m
               memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 70
+            runAsGroup: 70
+            seccompProfile:
+              type: RuntimeDefault
           volumeMounts:
             - name: authentik-postgres-data
               mountPath: /var/lib/postgresql/data
             - name: postgres-major-upgrade
               mountPath: /postgres-major-upgrade
               readOnly: true
+            # The script's temporary socket directory (mktemp -d) on the read-only root filesystem.
+            - name: tmp
+              mountPath: /tmp
       containers:
         - name: authentik-postgres
           image: "postgres:19-alpine"
@@ -1989,13 +2077,32 @@ spec:
             timeoutSeconds: 5
             periodSeconds: 5
             failureThreshold: 6
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 70
+            runAsGroup: 70
+            seccompProfile:
+              type: RuntimeDefault
+          # The root filesystem is read-only: the socket directory and /tmp are emptyDir.
           volumeMounts:
             - name: authentik-postgres-data
               mountPath: /var/lib/postgresql/data
+            - name: postgres-run
+              mountPath: /var/run/postgresql
+            - name: tmp
+              mountPath: /tmp
       volumes:
         - name: authentik-postgres-data
           persistentVolumeClaim:
             claimName: ps-policy-system-authentik-postgres-data
+        - name: postgres-run
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
         - name: postgres-major-upgrade
           configMap:
             name: ps-policy-system-postgres-major-upgrade
@@ -2036,9 +2143,54 @@ spec:
         app.kubernetes.io/instance: ps
         app.kubernetes.io/component: falkordb
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # Hands the data volume to the server's user (uid/gid 999) on every start. Data written by
+        # an older, root-run image, or moved aside into `redis-data-*.rdb` (issue #454), is owned
+        # by root; the image's entrypoint would then keep the server running as root. Idempotent:
+        # only entries not yet owned by 999 are changed. The one container that runs as root.
+        - name: falkordb-data-owner
+          image: "falkordb/falkordb:6.4.0"
+          command:
+            - sh
+            - -c
+            - find /var/lib/falkordb/data \( ! -user 999 -o ! -group 999 \) -exec chown 999:999 {} +
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+              add: ["CHOWN", "DAC_READ_SEARCH"]
+            readOnlyRootFilesystem: true
+            runAsNonRoot: false
+            runAsUser: 0
+            runAsGroup: 0
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: falkordb-data
+              mountPath: /var/lib/falkordb/data
       containers:
         - name: falkordb
           image: "falkordb/falkordb:6.4.0"
+          # Runs as the image's `falkordb` user from the start, so the entrypoint has no root to
+          # drop and nothing to re-own (falkordb-data-owner did that).
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 999
+            runAsGroup: 999
+            seccompProfile:
+              type: RuntimeDefault
+          env:
+            # The image starts its browser UI unless BROWSER=0. Only the eval profile publishes it.
+            - name: BROWSER
+              value: "0"
           # Valkey refuses save files that Redis 7.4 or later wrote. The script moves them aside
           # before the image's own entrypoint starts the server (issue #454). It runs on every
           # container start, so a file that the old server saved while it shut down is also
@@ -2092,6 +2244,10 @@ spec:
             - name: falkordb-move-redis-data
               mountPath: /falkordb-move-redis-data
               readOnly: true
+            # The graph module refuses to load without a writable TEMP_FOLDER (/tmp), and the root
+            # filesystem is read-only.
+            - name: tmp
+              mountPath: /tmp
       volumes:
         - name: falkordb-data
           persistentVolumeClaim:
@@ -2100,6 +2256,8 @@ spec:
           configMap:
             name: ps-policy-system-falkordb-move-redis-data
             defaultMode: 0555
+        - name: tmp
+          emptyDir: {}
 
 ---
 # Source: policy-system/templates/ps-postgres-deployment.yaml
@@ -2136,6 +2294,15 @@ spec:
         app.kubernetes.io/instance: ps
         app.kubernetes.io/component: ps-postgres
     spec:
+      automountServiceAccountToken: false
+      # uid/gid 70 is the `postgres` user of the alpine image, the owner its entrypoint gives the
+      # data directory, so existing volumes need no change. fsGroup makes a new volume's root
+      # writable for it (initdb creates PGDATA below it).
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+        fsGroup: 70
+        fsGroupChangePolicy: OnRootMismatch
       initContainers:
         - name: postgres-upgrade-dump
           image: "postgres:16-alpine"
@@ -2151,12 +2318,25 @@ spec:
             requests:
               cpu: 100m
               memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 70
+            runAsGroup: 70
+            seccompProfile:
+              type: RuntimeDefault
           volumeMounts:
             - name: ps-postgres-data
               mountPath: /var/lib/postgresql/data
             - name: postgres-major-upgrade
               mountPath: /postgres-major-upgrade
               readOnly: true
+            # The script's temporary socket directory (mktemp -d) on the read-only root filesystem.
+            - name: tmp
+              mountPath: /tmp
         - name: postgres-upgrade-restore
           image: "postgres:19-alpine"
           command: ["sh", "/postgres-major-upgrade/postgres-major-upgrade.sh", "restore"]
@@ -2171,12 +2351,25 @@ spec:
             requests:
               cpu: 100m
               memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 70
+            runAsGroup: 70
+            seccompProfile:
+              type: RuntimeDefault
           volumeMounts:
             - name: ps-postgres-data
               mountPath: /var/lib/postgresql/data
             - name: postgres-major-upgrade
               mountPath: /postgres-major-upgrade
               readOnly: true
+            # The script's temporary socket directory (mktemp -d) on the read-only root filesystem.
+            - name: tmp
+              mountPath: /tmp
       containers:
         - name: ps-postgres
           image: "postgres:19-alpine"
@@ -2256,9 +2449,24 @@ spec:
             timeoutSeconds: 5
             periodSeconds: 5
             failureThreshold: 6
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 70
+            runAsGroup: 70
+            seccompProfile:
+              type: RuntimeDefault
+          # The root filesystem is read-only: the socket directory and /tmp are emptyDir.
           volumeMounts:
             - name: ps-postgres-data
               mountPath: /var/lib/postgresql/data
+            - name: postgres-run
+              mountPath: /var/run/postgresql
+            - name: tmp
+              mountPath: /tmp
             - name: ps-postgres-init
               mountPath: /docker-entrypoint-initdb.d
               readOnly: true
@@ -2266,6 +2474,10 @@ spec:
         - name: ps-postgres-data
           persistentVolumeClaim:
             claimName: ps-policy-system-ps-postgres-data
+        - name: postgres-run
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
         - name: ps-postgres-init
           configMap:
             name: ps-policy-system-ps-postgres-init
@@ -2309,6 +2521,11 @@ spec:
         app.kubernetes.io/instance: ps
         app.kubernetes.io/component: ps-service
     spec:
+      # PS Service never calls the Kubernetes API, so the pod gets no service-account token.
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       terminationGracePeriodSeconds: 30
       initContainers:
         # Blocks PS Service from starting until PS Postgres accepts TCP connections (issue #223).
@@ -2322,8 +2539,15 @@ spec:
           image: "ghcr.io/mindovermachine-dev/ps-service:<chart-version>"
           imagePullPolicy: Always
           securityContext:
-            runAsUser: 10001
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            readOnlyRootFilesystem: true
             runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
           command:
             - python
             - -c
@@ -2351,8 +2575,15 @@ spec:
           image: "ghcr.io/mindovermachine-dev/ps-service:<chart-version>"
           imagePullPolicy: Always
           securityContext:
-            runAsUser: 10001
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            readOnlyRootFilesystem: true
             runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
           command:
             - python
             - -c
@@ -2384,11 +2615,17 @@ spec:
           # nodes keep their own containerd image cache — IfNotPresent would silently
           # keep serving a stale digest already cached under a reused tag name.
           imagePullPolicy: Always
+          # The non-root `ps` user (uid/gid 10001) the Dockerfile creates for this runAsUser.
           securityContext:
-            # Matches the non-root `ps` user (uid/gid 10001) Dockerfile:46-47
-            # creates specifically for this Kubernetes runAsUser.
-            runAsUser: 10001
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            readOnlyRootFilesystem: true
             runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
           ports:
             - name: http
               containerPort: 8000
@@ -2420,6 +2657,13 @@ spec:
             timeoutSeconds: 5
             periodSeconds: 15
             failureThreshold: 5
+          # The root filesystem is read-only: the log directory (PS_LOGGING_DIR) and /tmp are
+          # emptyDir volumes, as ephemeral as the container layer they replace.
+          volumeMounts:
+            - name: ps-service-logs
+              mountPath: /var/log/ps-service
+            - name: tmp
+              mountPath: /tmp
           envFrom:
             - secretRef:
                 name: ps-policy-system-llm-credentials
@@ -2519,6 +2763,11 @@ spec:
               value: "first-owner-subject"
             - name: PS_AUTHZ_BOOTSTRAP_OWNER_ISSUER
               value: "https://ps.example.com/auth/application/o/policy-system/"
+      volumes:
+        - name: ps-service-logs
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
 
 ---
 # Source: policy-system/templates/ps-state-provision-job.yaml
@@ -2572,14 +2821,25 @@ spec:
     spec:
       # Retries in place after a transient failure, e.g. Postgres restarting mid-run.
       restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: ps-state-provision
           image: "ghcr.io/mindovermachine-dev/ps-service:<chart-version>"
           # Same mutable-tag reasoning as the ps-service container.
           imagePullPolicy: Always
           securityContext:
-            runAsUser: 10001
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            readOnlyRootFilesystem: true
             runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
           command: ["python", "-m", "ps_service.graph_gateway.provision"]
           env:
             - name: PS_STATE_POSTGRES_HOST
@@ -2609,6 +2869,17 @@ spec:
             requests:
               cpu: 100m
               memory: 128Mi
+          # Same read-only root filesystem as the ps-service container: logs and /tmp are emptyDir.
+          volumeMounts:
+            - name: ps-service-logs
+              mountPath: /var/log/ps-service
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: ps-service-logs
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
 
 ---
 # Source: policy-system/templates/external-secrets.yaml

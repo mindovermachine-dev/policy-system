@@ -26,9 +26,36 @@ spec:
         {{- include "policy-system.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/component: falkordb
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        {{- include "policy-system.podSecurityContext" dict | nindent 8 }}
+      initContainers:
+        # Hands the data volume to the server's user (uid/gid 999) on every start. Data written by
+        # an older, root-run image, or moved aside into `redis-data-*.rdb` (issue #454), is owned
+        # by root; the image's entrypoint would then keep the server running as root. Idempotent:
+        # only entries not yet owned by 999 are changed. The one container that runs as root.
+        - name: falkordb-data-owner
+          image: "{{ .Values.falkordb.image.repository }}:{{ .Values.falkordb.image.tag }}"
+          command:
+            - sh
+            - -c
+            - find /var/lib/falkordb/data \( ! -user 999 -o ! -group 999 \) -exec chown 999:999 {} +
+          securityContext:
+            {{- include "policy-system.falkordbDataOwnerSecurityContext" . | nindent 12 }}
+          volumeMounts:
+            - name: falkordb-data
+              mountPath: /var/lib/falkordb/data
       containers:
         - name: falkordb
           image: "{{ .Values.falkordb.image.repository }}:{{ .Values.falkordb.image.tag }}"
+          # Runs as the image's `falkordb` user from the start, so the entrypoint has no root to
+          # drop and nothing to re-own (falkordb-data-owner did that).
+          securityContext:
+            {{- include "policy-system.containerSecurityContext" (dict "uid" 999) | nindent 12 }}
+          env:
+            # The image starts its browser UI unless BROWSER=0. Only the eval profile publishes it.
+            - name: BROWSER
+              value: {{ ternary "1" "0" .Values.falkordb.browser.enabled | quote }}
           # Valkey refuses save files that Redis 7.4 or later wrote. The script moves them aside
           # before the image's own entrypoint starts the server (issue #454). It runs on every
           # container start, so a file that the old server saved while it shut down is also
@@ -80,6 +107,15 @@ spec:
             - name: falkordb-move-redis-data
               mountPath: /falkordb-move-redis-data
               readOnly: true
+            # The graph module refuses to load without a writable TEMP_FOLDER (/tmp), and the root
+            # filesystem is read-only.
+            - name: tmp
+              mountPath: /tmp
+            {{- if .Values.falkordb.browser.enabled }}
+            # The browser keeps its session data here; the image's copy is not writable for 999.
+            - name: falkordb-browser-data
+              mountPath: /app/.data
+            {{- end }}
       volumes:
         - name: falkordb-data
           {{- if .Values.falkordb.persistence.enabled }}
@@ -92,3 +128,9 @@ spec:
           configMap:
             name: {{ include "policy-system.fullname" . }}-falkordb-move-redis-data
             defaultMode: 0555
+        - name: tmp
+          emptyDir: {}
+        {{- if .Values.falkordb.browser.enabled }}
+        - name: falkordb-browser-data
+          emptyDir: {}
+        {{- end }}

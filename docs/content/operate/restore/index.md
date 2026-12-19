@@ -134,13 +134,14 @@ Steps 5, 6 and 8 use `scripts/verify-backup-restore.sh`, which needs a clone of 
    EOF
    kubectl wait --for=condition=Ready pod/policy-system-restore-helper --timeout=180s
    kubectl exec -i policy-system-restore-helper -- \
-     sh -c 'set -e; rm -rf /pg/pgdata; mkdir -p /pg/pgdata; chmod 700 /pg/pgdata; tar -xf - -C /pg/pgdata' \
+     sh -c 'set -e; rm -rf /pg/pgdata; mkdir -p /pg/pgdata; chmod 700 /pg/pgdata; tar -xf - -C /pg/pgdata; chown -R 70:70 /pg/pgdata' \
      < ps-postgres-<UTC timestamp>.tar
    kubectl exec policy-system-restore-helper -- sh -c "find /fdb -mindepth 1 -maxdepth 1 ! -name 'redis-data-*' -exec rm -rf {} +"
    kubectl delete pod policy-system-restore-helper --wait=true
    ```
 
-   The helper runs as root, and the files keep the owner from the backup, so you do not need `chown`.
+   The helper runs as root. PS Postgres runs as the image's `postgres` user (uid 70) and does not take over
+   files it does not own, so `chown` hands it the restored data directory.
 
    FalkorDB is emptied because PS Service does not repair a graph that is newer than the restored log. It would
    start, `/readyz` would answer `200`, and the extra data would stay in the graph. The `redis-data-*` directories stay

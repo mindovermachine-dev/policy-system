@@ -72,6 +72,7 @@ Do not set `isProductionProfile` to `false` on a production installation. That t
 | `psService.gracefulShutdownSeconds` | `10` | `PS_SERVICE_GRACEFUL_SHUTDOWN_SECONDS`: how long PS Service waits for running requests after `SIGTERM`. `0` stops at once. |
 | `psService.waitForPostgres.timeoutSeconds` | `300` | How long the `wait-for-postgres` init container waits for PS Postgres to accept connections before it fails |
 | `psService.waitForFalkordb.timeoutSeconds` | `900` | How long the `wait-for-falkordb` init container waits for FalkorDB to answer as Valkey before it fails |
+| `psService.networkPolicy.ingressFrom` | `[]` | Sources that the [NetworkPolicy of PS Service](../production-security/#network-policies) admits on TCP 8000, as NetworkPolicy `from` peers. Empty admits every source on that port. |
 
 `/metrics` is anonymous and on the same port as the service. The chart Ingress never routes it, but a `NodePort` Service or
 your own Ingress publishes it.
@@ -270,7 +271,7 @@ For the steps, see [Connect a language model](../../install/language-model/).
 | `falkordb.persistence.enabled` | `true` | Keeps the graph on a volume. With `false`, the graph is in the pod only. |
 | `falkordb.persistence.storageClassName` | `""` | Storage class of the volume. Empty uses the default of the cluster. |
 | `falkordb.persistence.durableStorageClass.enabled` | `false`, Azure `true` | Uses a [durable storage class](#durable-storage) instead |
-| `falkordb.browser.enabled` | `false`, evaluator `true` | Creates a NodePort Service for the FalkorDB Browser |
+| `falkordb.browser.enabled` | `false`, evaluator `true` | Starts the FalkorDB Browser in the FalkorDB container and creates a NodePort Service for it |
 | `falkordb.browser.nodePort` | `30300` | Node port of the FalkorDB Browser. The evaluator cluster maps it to port `3001` of the host. |
 | `falkordb.resources` | Requests `cpu: 100m`, `memory: 256Mi`. Limits `memory: 1Gi`. | [Resources](#resources-of-the-other-containers) of the container |
 | `falkordb.probes.startup.timeoutSeconds` / `falkordb.probes.startup.periodSeconds` / `falkordb.probes.startup.failureThreshold` | `5` / `10` / `90` | Startup probe. FalkorDB has 15 minutes to load its data. |
@@ -364,6 +365,8 @@ Keys under `authentik` that are not listed here go to the
 | `authentik.server.service.type` | `ClusterIP` | Type of the Authentik Service |
 | `authentik.server.resources` | Requests `cpu: 100m`, `memory: 768Mi`. Limits `memory: 1Gi`. | [Resources](#resources-of-the-other-containers) of the server |
 | `authentik.worker.resources` | Requests `cpu: 100m`, `memory: 512Mi`. Limits `memory: 512Mi`. | [Resources](#resources-of-the-other-containers) of the worker |
+| `authentik.server.securityContext` / `authentik.worker.securityContext` | `runAsNonRoot: true`, `seccompProfile.type: RuntimeDefault` | Pod security context of the server and the worker |
+| `authentik.server.containerSecurityContext` / `authentik.worker.containerSecurityContext` | No privilege escalation, all capabilities dropped, `runAsNonRoot: true`, `seccompProfile.type: RuntimeDefault` | [Container security context](../production-security/#containers) of the server and the worker |
 
 Helm replaces a list and does not merge it. If you set `authentik.global.env`, include `AUTHENTIK_WEB__PATH`. If you set `authentik.global.envFrom`, include the ConfigMap `policy-system-authentik-settings`.
 

@@ -26,6 +26,12 @@ spec:
         {{- include "policy-system.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/component: ps-postgres
     spec:
+      automountServiceAccountToken: false
+      # uid/gid 70 is the `postgres` user of the alpine image, the owner its entrypoint gives the
+      # data directory, so existing volumes need no change. fsGroup makes a new volume's root
+      # writable for it (initdb creates PGDATA below it).
+      securityContext:
+        {{- include "policy-system.podSecurityContext" (dict "fsGroup" 70) | nindent 8 }}
       {{- with include "policy-system.postgresMajorUpgradeInitContainers" (dict "postgres" .Values.psPostgres "user" .Values.psPostgres.admin.user "volume" "ps-postgres-data") | trim }}
       initContainers:
         {{- . | nindent 8 }}
@@ -107,9 +113,16 @@ spec:
             timeoutSeconds: {{ .Values.psPostgres.probes.readiness.timeoutSeconds }}
             periodSeconds: {{ .Values.psPostgres.probes.readiness.periodSeconds }}
             failureThreshold: {{ .Values.psPostgres.probes.readiness.failureThreshold }}
+          securityContext:
+            {{- include "policy-system.containerSecurityContext" (dict "uid" 70) | nindent 12 }}
+          # The root filesystem is read-only: the socket directory and /tmp are emptyDir.
           volumeMounts:
             - name: ps-postgres-data
               mountPath: /var/lib/postgresql/data
+            - name: postgres-run
+              mountPath: /var/run/postgresql
+            - name: tmp
+              mountPath: /tmp
             - name: ps-postgres-init
               mountPath: /docker-entrypoint-initdb.d
               readOnly: true
@@ -117,6 +130,10 @@ spec:
         - name: ps-postgres-data
           persistentVolumeClaim:
             claimName: {{ include "policy-system.fullname" . }}-ps-postgres-data
+        - name: postgres-run
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
         - name: ps-postgres-init
           configMap:
             name: {{ include "policy-system.fullname" . }}-ps-postgres-init
