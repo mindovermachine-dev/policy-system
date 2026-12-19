@@ -4,6 +4,7 @@ members = ["ps-service", "ps-cli", "ps-test-support"]
 [dependency-groups]
 dev = [
     "basedpyright==1.40.2",
+    "deptry==0.25.1",
     "httpx>=0.29.0",
     "import-linter==2.17",
     "pytest>=9.2.0",

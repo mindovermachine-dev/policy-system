@@ -13,12 +13,13 @@ Every check is defined once, in `.insitu.yml`. Checks are grouped in waves.
 | Every push to an issue branch (`on_dev.yml`) | `trunk-worthy` and `test-changed`, side by side. A new push cancels the older run. |
 | `gh tt deliver` (`on_ready.yml`) | All checks, on several machines. The change merges only if all pass. |
 | Every push to a `ready/**` branch or `main`, weekly, and on request (`codeql.yml`) | [Code scanning](#code-scanning) with CodeQL. It only reports and never stops a merge. |
+| Weekly, and on request (`scheduled-scans.yml`) | The [weekly scans](#weekly-scans) of `main`. A failure opens a triage issue and never stops a merge. |
 
 | Wave | Contents |
 | --- | --- |
 | `trunk-worthy` | The short checks: formatting, linting, documentation, the chart and the [rules below](#rules-of-the-short-checks) |
 | `test` | The default pytest suite and basedpyright |
-| `audit` | pip-audit and the check that action references exist |
+| `audit` | pip-audit, deptry, the licence check and the check that action references exist |
 | `test-changed` | The tests of the changed areas, and always `ps-service/tests/scripts` |
 
 `on_ready.yml` splits the work into `trunk-worthy types audit`, `test-eval-script`, `test-deploy`, `test-service` and `test-rest`. The
@@ -183,6 +184,30 @@ week, and on request. The weekly run applies new CodeQL queries to code that has
   why. If the fix is not trivial, create an issue and link it in the comment. Leave no alert open without one of these. A dismissal
   applies to every branch.
 
+## Weekly scans
+
+Some problems appear without a commit, for example a vulnerability published against a dependency that has not changed. The workflow
+`scheduled-scans.yml` therefore scans `main` once a week, and on request, with one job per scan. Each job runs the check of the same
+name from `.insitu.yml`, so you can run it yourself with `gh insitu task <check>`.
+
+| Check | What it finds |
+| --- | --- |
+| `pip-audit` | A known vulnerability in a locked Python dependency, with the package, the version and the advisory ID |
+| `npm-audit` | A known vulnerability in a dependency in `package-lock.json` |
+| `deptry` | A package that a workspace member imports but does not declare in its `pyproject.toml`, or declares but never imports |
+| `licences` | A runtime dependency of `ps-service` or `ps-cli` whose licence is not in `scripts/licence-allowlist.yaml` |
+| `chart-config-scan` | A HIGH or CRITICAL misconfiguration that Trivy finds in the chart, rendered with the same profiles as the [chart workloads](#chart-workloads) guard |
+
+- **Where failures appear:** a failed scan opens an issue titled `Weekly scan failed: <check>` with the label `needs-triage` and a link
+  to the run. While that issue is open, a later failure of the same scan adds a comment to it. The job log names what was found.
+- **It never stops a merge:** the weekly scans are not part of `on_ready.yml`. `deptry` and `licences` also run in the `audit` wave, so
+  a delivery cannot add the problems they find.
+- **Licences:** the allowlist follows from the project licence, EUPL-1.2. It admits permissive licences and the weak-copyleft licences
+  in the EUPL appendix of compatible licences (MPL-2.0 and the LGPL), and leaves out the GPL and AGPL. Adding a licence is a licensing
+  decision.
+- **Pinned tools:** pip-audit and deptry are pinned in `.insitu.yml` and the dev group, and Trivy, with its SHA-256, in
+  `scripts/scan_chart_config.py`. Trivy uses only the checks built into the pinned release, so new checks arrive with a version bump.
+
 ## Fix a failure
 
 Fix the cause first. Add an exception only when the code is correct as it is.
@@ -193,6 +218,9 @@ Fix the cause first. Add an exception only when the code is correct as it is.
 | Import layering | An entry in `ignore_imports` of the `entry-layer` contract, with a comment that names the open issue that removes it. Do not add one for new code. |
 | Config drift | Document the value or variable where the rule points. The only exceptions are in `PROFILE_ORPHAN_BASELINE` in `scripts/check_config_drift.py`, each with a reason. |
 | Broken link after a file was moved or deleted | Change the files that link to it. |
+| deptry finds a declared package that is never imported, but is needed | An entry in `[tool.deptry.per_rule_ignores]` of the member's `pyproject.toml`, with a comment that gives the reason. Declare a package that you import. |
+| Licence not on the allowlist | Replace the dependency. If the licence is compatible with EUPL-1.2, add it to `allowed` in `scripts/licence-allowlist.yaml` and say why in the commit. For metadata that is wrong or missing, add an entry to `overrides` with its source. |
+| Chart misconfiguration found by Trivy | Change the chart. If the setting is intended, add an entry to `scripts/chart-scan-exceptions.yaml` with the check ID, the rendered file and the reason. An entry that no longer matches fails the scan. |
 
 ### Update the API snapshot
 
@@ -214,7 +242,7 @@ No tool checks these rules:
 - **Logging:** no secrets or personal data in log entries, and one set of outcome labels.
 - **Database:** the registered migration tests pass against a live Postgres (`uv run pytest -m postgres_live`). CI does not run them.
 - **Deployment:** probe timings and resource sizes fit the workload, images are pinned, and shell scripts pass shellcheck.
-- **Dependencies:** direct imports are declared, licences are allowed, and advisories are triaged.
+- **Dependencies:** a new dependency is needed and maintained.
 - **Documentation:** component pages match the [component list](../architecture/components/), and removed symbols appear nowhere. To prove a removal, search the
   whole repository: `git grep -n <symbol>`.
 - **Provenance:** no issue or plan references in the comments of YAML and TOML files.

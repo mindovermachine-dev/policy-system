@@ -32,6 +32,10 @@ same branch, then run `wrapup` and `deliver` again. After the merge, a [release]
 You do not need to run every check yourself. `gh insitu run trunk-worthy` runs the quick ones, and
 `gh insitu run trunk-worthy test audit` runs them all.
 
+Once a week, `scheduled-scans.yml` scans `main` for vulnerable dependencies (Python and npm), undeclared imports, dependency licences
+outside the allowlist and misconfigurations in the Helm chart. A failure opens an issue labelled `needs-triage` that links the run;
+see [Weekly scans](https://docs.mindovermachine.dev/policy-system/development/checks/#weekly-scans).
+
 ## Create an issue
 
 1. Use the [issue template](.github/ISSUE_TEMPLATE/standard-mom.md), with acceptance criteria that can be tested.

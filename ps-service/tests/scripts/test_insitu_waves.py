@@ -44,7 +44,7 @@ TRUNK_WORTHY_CHECKS = [
     "chart-non-azure",
 ]
 TEST_CHECKS = ["pytest", "basedpyright"]
-AUDIT_CHECKS = ["pip-audit", "action-refs"]
+AUDIT_CHECKS = ["pip-audit", "deptry", "licences", "action-refs"]
 PYTEST_PARTS = ["pytest-eval-script", "pytest-deploy", "pytest-service", "pytest-rest"]
 CHANGED_TESTS_CHECK = "pytest-changed"
 SLOW_CHECKS = {
@@ -53,6 +53,10 @@ SLOW_CHECKS = {
     CHANGED_TESTS_CHECK,
     "basedpyright",
     "pip-audit",
+    "deptry",
+    "licences",
+    "npm-audit",
+    "chart-config-scan",
     "action-refs",
 }
 GUARDRAIL_CHECKS = [
@@ -163,6 +167,23 @@ def test_dev_group_pins_vulture_and_import_linter() -> None:
 
     assert "vulture==2.16" in dev
     assert "import-linter==2.17" in dev
+
+
+def test_dev_group_pins_deptry_to_an_exact_version() -> None:
+    dev = _pyproject()["dependency-groups"]["dev"]
+
+    assert [pin for pin in dev if pin.startswith("deptry")] == ["deptry==0.25.1"]
+
+
+def test_deptry_checks_every_workspace_member_against_its_own_pyproject() -> None:
+    members = _pyproject()["tool"]["uv"]["workspace"]["members"]
+    tokens = shlex.split(_command("deptry"))
+
+    loop = tokens[tokens.index("in") + 1 : tokens.index("do")]
+    assert [member.removesuffix(";") for member in loop] == members
+    assert tokens[tokens.index("deptry") - 2 : tokens.index("deptry") + 5] == [
+        "uv", "run", "deptry", "--config", "$member/pyproject.toml", "$member/src", "||",
+    ]  # fmt: skip
 
 
 @pytest.mark.parametrize(

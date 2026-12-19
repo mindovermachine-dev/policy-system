@@ -175,6 +175,31 @@ inventory:
       uv export --no-emit-workspace --format requirements-txt --no-hashes \
         | uvx --python "$(cat .python-version)" pip-audit@2.10.1 --requirement /dev/stdin --progress-spinner off
 
+  - id: npm-audit
+    name: Audit the npm lockfile for known vulnerabilities
+    command: npm audit --package-lock-only
+
+  # One run per workspace member, each against its own pyproject.toml: an import of a package
+  # the member does not declare (DEP001, DEP003) or a declared package it never imports (DEP002).
+  - id: deptry
+    name: Check each workspace member's imports against its declared dependencies
+    command: |
+      status=0
+      for member in ps-service ps-cli ps-test-support; do
+        uv run deptry --config "$member/pyproject.toml" "$member/src" || status=1
+      done
+      exit "$status"
+
+  - id: licences
+    name: Check the licences of the shipped runtime dependencies against the allowlist
+    timeout: 10m
+    command: uv run python scripts/check_licences.py
+
+  - id: chart-config-scan
+    name: Scan the rendered Helm chart for misconfigurations with Trivy
+    timeout: 10m
+    command: uv run python scripts/scan_chart_config.py
+
   - id: helm-dependency-build
     name: Fetch the Helm chart's dependencies (e.g. Authentik)
     # `helm dependency build` trusts Chart.lock and skips re-fetching a
@@ -326,10 +351,12 @@ waves:
       - basedpyright
 
   - id: audit
-    name: Dependency and action reference checks
+    name: Dependency, licence and action reference checks
     parallel: true
     checks:
       - pip-audit
+      - deptry
+      - licences
       - action-refs
 
   # The waves below are for CI. on_ready.yml runs the checks of the `test` wave on five runners:

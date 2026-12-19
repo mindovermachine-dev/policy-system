@@ -733,3 +733,9 @@ def authentik_blueprint_weekly_workflow() -> WorkflowFile:
 def codeql_workflow() -> WorkflowFile:
     """`.github/workflows/codeql.yml`, parsed."""
     return load_workflow("codeql.yml")
+
+
+@pytest.fixture
+def scheduled_scans_workflow() -> WorkflowFile:
+    """`.github/workflows/scheduled-scans.yml`, parsed."""
+    return load_workflow("scheduled-scans.yml")
