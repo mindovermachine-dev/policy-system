@@ -98,6 +98,7 @@ __all__ = [
     "release_guard_holds",
     "role_merge_guard_holds",
     "role_unmerge_guard_holds",
+    "stale_review_ids",
     "write_capability_merge",
     "write_capability_split",
     "write_capability_unmerge",
@@ -211,6 +212,31 @@ def write_release(
 # -- merge-capabilities -----------------------------------------------------------------------
 
 
+def _review_deletions(absorbed_review_ids: Sequence[str], review_id: str | None) -> list[Primitive]:
+    """Delete the resolved review, then every other review naming the absorbed node, once each.
+
+    The resolved review comes first, as it did before the other reviews were deleted too. The
+    other reviews would name a node the merge deletes: no listing shows such a review and no tool
+    can resolve it, so the same all-or-nothing group removes them.
+    """
+    resolved = [review_id] if review_id is not None else []
+    others = sorted(set(absorbed_review_ids) - set(resolved))
+    return [DeleteNode(label="PendingReview", id=rid) for rid in (*resolved, *others)]
+
+
+def stale_review_ids(absorbed_review_ids: Sequence[str], review_id: str | None) -> tuple[str, ...]:
+    """The reviews a merge deletes besides the one it resolves, sorted: the audit row lists them.
+
+    Args:
+        absorbed_review_ids: Ids of every review naming the absorbed node.
+        review_id: Id of the review the merge resolves; None when there is none.
+
+    Returns:
+        `absorbed_review_ids` without `review_id`, sorted and once each.
+    """
+    return tuple(sorted(set(absorbed_review_ids) - {review_id}))
+
+
 def _distinct_policies(policies: tuple[GoverningPolicy, ...]) -> list[GoverningPolicy]:
     """The Policies once each, in read order."""
     return list({policy.id: policy for policy in policies}.values())
@@ -229,7 +255,8 @@ def capability_merge_guard_holds(
     """Whether a fresh read still matches the state the Compliance Officer previewed.
 
     Both Capabilities exist and are active (no `status` reads as active); the absorbed side has
-    exactly the previewed number of `REQUIRES` / `COVERS` / `MITIGATED_BY` edges; each side is
+    exactly the previewed number of `REQUIRES` / `COVERS` / `MITIGATED_BY` edges and is named by
+    exactly the planned `PendingReview`s (the audit row lists them); each side is
     governed by exactly the previewed Policies in the previewed status; and the two sides are not
     governed by different Policies.
 
@@ -258,6 +285,7 @@ def capability_merge_guard_holds(
         counts["REQUIRES"] != expected.requires
         or counts["COVERS"] != expected.covers
         or counts["MITIGATED_BY"] != expected.mitigated
+        or state.absorbed_review_ids != expected.absorbed_review_ids
     ):
         return False
     governing_absorbed = _distinct_policies(state.absorbed_policies)
@@ -293,8 +321,9 @@ def build_capability_merge_group(
     governing Policy; the `MergedCapability` marker is upserted; the absorbed node is deleted.
     The marker comes before the `DeleteNode` in the same group, so a delete without a redirect
     cannot be logged. `DeleteNode` removes every remaining edge of the absorbed Capability, so no
-    per-edge delete is named. When `review_id` is given, the near-miss `PendingReview` it names
-    is deleted last, in the same group.
+    per-edge delete is named. Last, in the same group, the near-miss `PendingReview` named by
+    `review_id` (when given) is deleted, then every other Capability review in
+    `state.absorbed_review_ids`: each names the absorbed Capability, so it would be stale.
 
     Args:
         state: Merge state the edges and Policies are taken from.
@@ -337,8 +366,7 @@ def build_capability_merge_group(
         )
     )
     primitives.append(DeleteNode(label="Capability", id=absorbed_id))
-    if review_id is not None:
-        primitives.append(DeleteNode(label="PendingReview", id=review_id))
+    primitives.extend(_review_deletions(state.absorbed_review_ids, review_id))
     return tuple(primitives)
 
 
@@ -367,9 +395,9 @@ def write_capability_merge(
         May log an edge-identity stamp group, then submits one group through the gateway.
 
     Raises:
-        GraphCleanupStaleStateError: the guard did not hold (a node, its status, an edge count or
-            its governing Policy differs from `expected`) or the log position moved; nothing of
-            the merge group was logged.
+        GraphCleanupStaleStateError: the guard did not hold (a node, its status, an edge count,
+            its governing Policy or the reviews naming the absorbed side differ from `expected`)
+            or the log position moved; nothing of the merge group was logged.
         GraphCleanupPersistenceError: the graph could not be read or the gateway failed.
     """
     require_caught_up(target)
@@ -545,6 +573,9 @@ def role_merge_guard_holds(
 ) -> bool:
     """Whether two distinct Roles still share one instrument and have the previewed `HAS` sets.
 
+    The absorbed Role must also be named by exactly the planned `PendingReview`s, the ones the
+    audit row lists as deleted.
+
     Args:
         state: Fresh merge state from `read_role_merge_state`.
         expected: The `HAS` sets of both Roles as previewed.
@@ -564,6 +595,7 @@ def role_merge_guard_holds(
         and not state.foreign_bearers
         and state.absorbed_obligation_ids == expected.absorbed_obligation_ids
         and state.survivor_obligation_ids == expected.survivor_obligation_ids
+        and state.absorbed_review_ids == expected.absorbed_review_ids
     )
 
 
@@ -576,8 +608,9 @@ def build_role_merge_group(
     `HAS` upsert from a re-ingest collapses onto it. The `MergedRole` marker is upserted before
     the `DeleteNode` and in the same group, so a delete without a redirect cannot be logged.
     `DeleteNode` removes every edge of the absorbed Role, its `DEFINES` and old `HAS` edges
-    included; the survivor's `DEFINES` edge is never touched. When `review_id` is given, the
-    near-miss `PendingReview` it names is deleted last, in the same group.
+    included; the survivor's `DEFINES` edge is never touched. Last, in the same group, the
+    near-miss `PendingReview` named by `review_id` (when given) is deleted, then every other Role
+    review in `state.absorbed_review_ids`: each names the absorbed Role, so it would be stale.
 
     Args:
         state: Merge state the Obligations are taken from.
@@ -602,8 +635,7 @@ def build_role_merge_group(
         UpsertNode(label="MergedRole", id=absorbed_id, properties={"merged_into": survivor_id})
     )
     primitives.append(DeleteNode(label="Role", id=absorbed_id))
-    if review_id is not None:
-        primitives.append(DeleteNode(label="PendingReview", id=review_id))
+    primitives.extend(_review_deletions(state.absorbed_review_ids, review_id))
     return tuple(primitives)
 
 
@@ -633,8 +665,8 @@ def write_role_merge(
 
     Raises:
         GraphCleanupStaleStateError: the guard did not hold (a Role is gone, the pair no longer
-            shares one instrument, or a `HAS` set differs from `expected`) or the log position
-            moved; nothing of the merge group was logged.
+            shares one instrument, or a `HAS` set or the reviews naming the absorbed Role differ
+            from `expected`) or the log position moved; nothing of the merge group was logged.
         GraphCleanupPersistenceError: the graph could not be read or the gateway failed.
     """
     require_caught_up(target)

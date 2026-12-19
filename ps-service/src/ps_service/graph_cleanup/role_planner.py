@@ -291,7 +291,9 @@ def plan_role_merge(state: RoleMergeState) -> RoleMergePlan:
             state_digest=digest,
         ),
         expected=RoleExpectedCounts(
-            absorbed_obligation_ids=moved, survivor_obligation_ids=survivor_kept
+            absorbed_obligation_ids=moved,
+            survivor_obligation_ids=survivor_kept,
+            absorbed_review_ids=state.absorbed_review_ids,
         ),
         before=before,
         after=after,

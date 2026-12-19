@@ -52,9 +52,14 @@ You need the role `ComplianceOfficer` and a passkey. One approval can cover any 
 | Capability | The one that was created first |
 | Role | The incoming one |
 
+A merge also deletes every other review that names the deleted node, because no tool could decide such a review any more. The
+audit row of the merge lists their ids. Reviews left behind by merges made before this rule are removed when Policy System starts,
+each with its own audit row.
+
 If two different Policies govern the two Capabilities, the merge is refused. First
 [release one of them from its Policy](../duplicates/#release-a-capability-from-a-policy).
 
-You can [undo a merge](../duplicates/#undo-a-merge). The review does not come back.
+You can [undo a merge](../duplicates/#undo-a-merge). The reviews that the merge deleted do not come back. The next ingest or
+restore records a new review if the pair still qualifies.
 
 The tools are `list-near-misses`, `resolve-near-miss`, `merge-near-misses` and `check-near-miss-merges`.

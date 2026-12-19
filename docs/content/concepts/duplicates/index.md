@@ -20,7 +20,8 @@ This can be wrong, because similar words can mean different duties. You can list
 ## What a person decides
 
 A Compliance Officer can merge two nodes that mean the same, and approves each merge with a passkey. One node survives and
-the other is deleted. Its relationships move to the survivor, and the audit trail keeps a complete copy of it.
+the other is deleted. Its relationships move to the survivor, and the audit trail keeps a complete copy of it. Every near-miss
+review that names the deleted node is deleted with it, so the graph holds only reviews that a person can decide.
 
 | Kind | Which two can be merged | What moves to the survivor |
 | --- | --- | --- |

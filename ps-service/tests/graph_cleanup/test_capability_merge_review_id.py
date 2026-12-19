@@ -2,7 +2,8 @@
 
 The id is signed with the pair; the executor deletes that `PendingReview` as the last primitive
 of the merge group and records the id on the `capability.merge` audit row; the approval status
-shows it. Without an id every behaviour is unchanged. Tests that only observe edge moves are
+shows it. Without an id the review is still deleted, as one that names the absorbed Capability,
+and listed as stale. Tests that only observe edge moves are
 characterization of the existing merge write.
 """
 
@@ -93,7 +94,8 @@ def test_the_group_deletes_the_pending_review_last(cleanup_rig: CleanupRig) -> N
         state, survivor_id=SURVIVOR, absorbed_id=ABSORBED, review_id=_REVIEW
     )
 
-    assert with_review[:-1] == without
+    # The review names the absorbed Capability, so a merge without its id deletes it as stale.
+    assert with_review == without
     assert with_review[-1] == DeleteNode(label="PendingReview", id=_REVIEW)
 
 
@@ -127,15 +129,16 @@ def test_the_applied_audit_row_names_the_review_and_keeps_both_snapshots(
     assert details.after is not None
 
 
-def test_a_merge_without_a_review_id_leaves_other_nodes_alone_and_records_no_id(
+def test_a_merge_without_a_review_id_deletes_the_review_as_stale_and_records_no_resolved_id(
     cleanup_rig: CleanupRig,
 ) -> None:
     rig = _world_with_review(cleanup_rig)
 
     run_capability_merge(rig)
 
-    assert ("PendingReview", _REVIEW) in rig.graph.nodes
+    assert ("PendingReview", _REVIEW) not in rig.graph.nodes
     assert rig.audit.rows[0].details.get("review_id") is None
+    assert rig.audit.rows[0].details["stale_review_ids"] == [_REVIEW]
 
 
 @pytest.mark.parametrize("bad", [7, None])

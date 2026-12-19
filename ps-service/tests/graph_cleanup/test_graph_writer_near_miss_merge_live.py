@@ -29,6 +29,7 @@ from ps_service.graph_cleanup.graph_reader import read_capability_merge_state
 from ps_service.graph_cleanup.graph_submission import edge_identity
 from ps_service.graph_cleanup.group_builders import build_capability_merge_group
 from ps_service.graph_cleanup.merge_planner import plan_capability_merge
+from ps_service.graph_cleanup.stale_reviews import read_stale_reviews
 from ps_service.graph_gateway.applier import apply_decoded
 from ps_service.graph_gateway.connection import FalkorDB, connect, select_graph
 
@@ -138,3 +139,60 @@ def test_a_near_miss_merge_applies_on_a_real_graph_and_the_loser_id_is_then_reso
     )
     assert resolution.mapping == {"new": "old"}
     assert resolution.baseline.capability_nodes == ()
+
+
+def test_a_merge_also_deletes_the_other_reviews_naming_the_loser_on_a_real_graph(
+    graph: GraphHandle,
+) -> None:
+    graph.query(
+        "CREATE (:Capability {id: 'third', name: 'Third', status: 'active'}), "
+        "(:PendingReview {id: 'review_other_in', kind: 'Capability', "
+        "incoming_id: 'new', nearest_existing_id: 'third'}), "
+        "(:PendingReview {id: 'review_other_ex', kind: 'Capability', "
+        "incoming_id: 'third', nearest_existing_id: 'new'}), "
+        "(:PendingReview {id: 'review_keep', kind: 'Capability', "
+        "incoming_id: 'third', nearest_existing_id: 'old'}), "
+        "(:PendingReview {id: 'review_role', kind: 'Role', "
+        "incoming_id: 'new', nearest_existing_id: 'third'})"
+    )
+    state = read_capability_merge_state(graph, survivor_id="old", absorbed_id="new")
+    assert state.absorbed_review_ids == ("review_live", "review_other_ex", "review_other_in")
+
+    apply_decoded(
+        graph,
+        list(
+            enumerate(
+                build_capability_merge_group(
+                    state, survivor_id="old", absorbed_id="new", review_id=_REVIEW
+                ),
+                start=1,
+            )
+        ),
+        batch_size=100,
+        on_run_applied=lambda _position: None,
+    )
+
+    remaining = _rows(graph, "MATCH (p:PendingReview) RETURN p.id ORDER BY p.id")
+    assert remaining == [["review_keep"], ["review_role"]]
+
+
+def test_the_stale_review_read_finds_each_review_whose_side_is_not_a_live_node_of_its_kind(
+    graph: GraphHandle,
+) -> None:
+    graph.query(
+        "CREATE (:MergedCapability {id: 'gone', merged_into: 'old'}), "
+        "(:PendingReview {id: 'review_no_in', kind: 'Capability', "
+        "incoming_id: 'gone', nearest_existing_id: 'old'}), "
+        "(:PendingReview {id: 'review_no_ex', kind: 'Capability', "
+        "incoming_id: 'new', nearest_existing_id: 'missing'}), "
+        "(:PendingReview {id: 'review_no_side', kind: 'Role', "
+        "incoming_id: 'new', nearest_existing_id: 'old'})"
+    )
+
+    stale = read_stale_reviews(cast("CompanyMergeGraph", graph))
+
+    assert [(r.review_id, r.kind, r.missing_side) for r in stale] == [
+        ("review_no_ex", "Capability", "existing"),
+        ("review_no_in", "Capability", "incoming"),
+        ("review_no_side", "Role", "both"),
+    ]

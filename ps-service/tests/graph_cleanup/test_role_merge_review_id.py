@@ -3,7 +3,7 @@
 The review must be of kind `Role` and name the survivor and the absorbed Role (in either order);
 the id is signed with the pair, the executor re-checks it at sign time and deletes the review as
 the last primitive of the merge group, and the `role.merge` audit row records it. Without an id
-every behaviour is unchanged.
+the review is still deleted, as one that names the absorbed Role, and listed as stale.
 """
 
 from __future__ import annotations
@@ -159,7 +159,8 @@ def test_the_group_deletes_the_pending_review_last(cleanup_rig: CleanupRig) -> N
         state, survivor_id=ROLE_SURVIVOR, absorbed_id=ROLE_ABSORBED, review_id=_REVIEW
     )
 
-    assert with_review[:-1] == without
+    # The review names the absorbed Role, so a merge without its id deletes it as stale.
+    assert with_review == without
     assert with_review[-1] == DeleteNode(label="PendingReview", id=_REVIEW)
 
 
@@ -196,7 +197,7 @@ def test_the_applied_audit_row_names_the_review_and_keeps_both_snapshots(
     assert details.after is not None
 
 
-def test_a_merge_without_a_review_id_leaves_a_review_alone_and_records_no_id(
+def test_a_merge_without_a_review_id_deletes_the_review_as_stale_and_records_no_resolved_id(
     cleanup_rig: CleanupRig,
 ) -> None:
     rig = cleanup_rig
@@ -204,8 +205,9 @@ def test_a_merge_without_a_review_id_leaves_a_review_alone_and_records_no_id(
 
     run_role_merge(rig)
 
-    assert ("PendingReview", _REVIEW) in rig.graph.nodes
+    assert ("PendingReview", _REVIEW) not in rig.graph.nodes
     assert rig.audit.rows[0].details.get("review_id") is None
+    assert rig.audit.rows[0].details["stale_review_ids"] == [_REVIEW]
 
 
 # -- sign time: the review must still name the pair ----------------------------------------------
