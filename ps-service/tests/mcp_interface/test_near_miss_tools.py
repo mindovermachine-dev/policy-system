@@ -82,12 +82,15 @@ from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, cast
 
 import pytest
+import redis.exceptions
 from api._gateway_fakes import installed_process_gateway
 from api.test_routes_near_misses import (
+    _app_config,  # pyright: ignore[reportPrivateUsage]  -- reuse the REST-side app config
     _record,  # pyright: ignore[reportPrivateUsage]  -- reuse the existing REST-side fixture, not reinvented
 )
 from audit._fakes import InMemoryAuditStore, audit_store_factory
 from company_merge._kinds import UNREGISTERED_KIND
+from fastapi.testclient import TestClient
 from mcp.client import Client
 from mcp.server.auth.middleware.auth_context import auth_context_var
 from mcp.server.auth.middleware.bearer_auth import AuthenticatedUser
@@ -99,9 +102,14 @@ from mcp_interface.test_access_role_tools import (
     _override,  # pyright: ignore[reportPrivateUsage]  # reuse the access-role tool tests' override helpers
     _server,  # pyright: ignore[reportPrivateUsage]  # reuse the access-role tool tests' override helpers
 )
+from ps_service.api.dependencies import provide_near_miss_review_dependencies
+from ps_service.api.near_miss_review_orchestration import (
+    build_default_near_miss_review_dependencies,
+)
 from ps_service.audit import AuditPostgresUnavailableError
 from ps_service.logging import configure
 from ps_service.logging.facade import resolve_default_log_path
+from ps_service.main import create_app
 from ps_service.passkey_signing.models import PendingApprovalRow
 
 if TYPE_CHECKING:
@@ -675,6 +683,71 @@ def test_list_with_a_review_of_an_unregistered_kind_returns_an_error_naming_the_
     assert result.is_error is False
     assert _text(result).startswith("error: ")
     assert UNREGISTERED_KIND in _text(result)
+
+
+def test_list_graph_unreachable_while_reading_the_context_returns_named_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The reviews were read, then the context read fails; no partial listing."""
+    monkeypatch.setenv("PS_SERVICE_LOCAL_TEST_BYPASS", "true")
+    configure()
+    message = "connection refused to 10.0.0.1:6379"  # must never reach the caller
+    graph = _ScriptedGraphHandle(
+        steps=[[_row_for(_record())], redis.exceptions.ConnectionError(message)]
+    )
+    _use_scripted_graph(monkeypatch, graph)
+
+    result = _call_list_near_misses()
+
+    assert result.is_error is False
+    assert _text(result) == "error: the policy graph database is not reachable"
+    assert len(graph.calls) == 2
+
+
+class _RoutedGraphHandle:
+    """Answers the listing and both context reads by their leading clause, any number of times."""
+
+    def __init__(self, record: PendingReviewRecord) -> None:
+        self._record = record
+
+    def query(self, q: str, params: dict[str, object] | None = None) -> _ScriptedQueryResult:
+        _ = params
+        if q.startswith("MATCH (r:PendingReview)"):
+            return _ScriptedQueryResult([_row_for(self._record)])
+        if q.startswith("UNWIND $pairs"):
+            pair = [self._record.incoming_id, self._record.nearest_existing_id]
+            return _ScriptedQueryResult([pair])
+        return _ScriptedQueryResult(
+            [
+                [self._record.incoming_id, "Incoming duty", "obl_1", "Notify", "Art. 14(1)"],
+                [self._record.nearest_existing_id, None, None, None, None],
+            ]
+        )
+
+
+def test_rest_and_mcp_return_the_same_context_for_the_same_review(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`GET /near-misses` and `list-near-misses` agree field for field."""
+    monkeypatch.setenv("PS_SERVICE_LOCAL_TEST_BYPASS", "true")
+    configure()
+    graph = _RoutedGraphHandle(_record())
+    _use_fake_graph_opener_only(monkeypatch, lambda _config: graph)
+    app = create_app(_app_config())
+    app.dependency_overrides[provide_near_miss_review_dependencies] = lambda: (
+        build_default_near_miss_review_dependencies(open_single_tenant_graph=lambda _c: graph)  # pyright: ignore[reportArgumentType]
+    )
+
+    rest = TestClient(app).get("/near-misses").json()
+    mcp = json.loads(_text(_call_list_near_misses()))
+
+    assert mcp == rest
+    (entry,) = rest["reviews"]
+    assert entry["incoming"] == {
+        "description": "Incoming duty",
+        "obligations": [{"text": "Notify", "source_refs": ["Art. 14(1)"]}],
+    }
+    assert entry["shares_obligation"] is True
 
 
 def test_list_graph_unavailable_returns_named_error(

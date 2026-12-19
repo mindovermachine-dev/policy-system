@@ -47,7 +47,15 @@ from ps_service.audit import AuditPostgresUnavailableError
 from ps_service.auth import Principal
 from ps_service.company_merge.errors import CompanyMergePersistenceError, UnknownReviewKindError
 from ps_service.company_merge.generated_values import SYSTEM_VALUES
-from ps_service.company_merge.models import NearMissPair, PendingReviewRecord, ResolveOutcome
+from ps_service.company_merge.models import (
+    EMPTY_SIDE_CONTEXT,
+    NearMissPair,
+    ObligationContext,
+    PendingReviewContext,
+    PendingReviewRecord,
+    ResolveOutcome,
+    ReviewSideContext,
+)
 from ps_service.company_merge.pending_review import build_pending_review_primitives
 from ps_service.company_merge.reviewable_kinds import CAPABILITY
 from ps_service.config import ServiceConfig
@@ -55,7 +63,7 @@ from ps_service.main import create_app
 from ps_service.passkey_signing.models import PendingApprovalRow
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Mapping, Sequence
 
     from ps_service.company_merge.falkordb_client import GraphHandle
     from ps_service.company_merge.graph_submission import GraphWriteTarget
@@ -179,6 +187,11 @@ def _unexpected_resolve_review(
     raise AssertionError("resolve_review should not be called in this test")
 
 
+_EMPTY_CONTEXT = PendingReviewContext(
+    incoming=EMPTY_SIDE_CONTEXT, existing=EMPTY_SIDE_CONTEXT, shares_obligation=None
+)
+
+
 def _fake_dependencies(
     records: tuple[PendingReviewRecord, ...],
     *,
@@ -189,6 +202,7 @@ def _fake_dependencies(
     | None = None,
     list_error: Exception | None = None,
     get_error: Exception | None = None,
+    contexts: Mapping[str, PendingReviewContext] | None = None,
 ) -> tuple[NearMissReviewDependencies, list[ServiceConfig]]:
     open_calls: list[ServiceConfig] = []
 
@@ -208,9 +222,18 @@ def _fake_dependencies(
             raise get_error
         return next((r for r in records if r.id == review_id), None)
 
+    def _read_review_contexts(
+        graph: GraphHandle, listed: Sequence[PendingReviewRecord]
+    ) -> Mapping[str, PendingReviewContext]:
+        _ = graph
+        if contexts is not None:
+            return contexts
+        return {r.id: _EMPTY_CONTEXT for r in listed}
+
     dependencies = NearMissReviewDependencies(
         open_single_tenant_graph=_open_single_tenant_graph,
         list_pending_reviews=_list_pending_reviews,
+        read_review_contexts=_read_review_contexts,
         resolve_review=resolve or _unexpected_resolve_review,
         get_pending_review=_get_pending_review,
     )
@@ -282,6 +305,49 @@ def test_get_near_misses_returns_every_unresolved_review_in_order(
         ("review_aaa", "Capability"),
         ("review_bbb", "ProbeItem"),
     ]
+
+
+def test_each_review_carries_the_context_of_both_sides_and_no_node_id() -> None:
+    """`incoming`/`existing` with description and Obligations."""
+    record = _record()
+    context = PendingReviewContext(
+        incoming=ReviewSideContext(
+            description="Notify the notified body",
+            obligations=(
+                ObligationContext(
+                    text="Notify within 24h", source_refs=("Art. 14(1)", "Art. 14(2)")
+                ),
+            ),
+        ),
+        existing=EMPTY_SIDE_CONTEXT,
+        shares_obligation=False,
+    )
+    dependencies, _ = _fake_dependencies((record,), contexts={record.id: context})
+    app = create_app(_app_config())
+    app.dependency_overrides[provide_near_miss_review_dependencies] = lambda: dependencies
+
+    response = TestClient(app).get("/near-misses")
+
+    assert response.status_code == 200
+    assert response.json()["reviews"] == [
+        {
+            "id": record.id,
+            "kind": record.kind,
+            "incoming_text": record.incoming_text,
+            "nearest_existing_text": record.nearest_existing_text,
+            "similarity": record.similarity,
+            "incoming": {
+                "description": "Notify the notified body",
+                "obligations": [
+                    {"text": "Notify within 24h", "source_refs": ["Art. 14(1)", "Art. 14(2)"]}
+                ],
+            },
+            "existing": {"description": None, "obligations": []},
+            "shares_obligation": False,
+        }
+    ]
+    assert record.incoming_id not in response.text
+    assert record.nearest_existing_id not in response.text
 
 
 def test_listing_with_a_review_of_an_unregistered_kind_answers_409_naming_it() -> None:

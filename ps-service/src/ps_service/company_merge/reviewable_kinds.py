@@ -36,6 +36,7 @@ __all__ = [
     "CAPABILITY",
     "REVIEWABLE_KINDS",
     "ROLE",
+    "ObligationLink",
     "ReviewRule",
     "ReviewScope",
     "ReviewThresholds",
@@ -49,6 +50,7 @@ __all__ = [
 
 type ReviewScope = Literal["global", "per-instrument"]
 type ReviewRule = Literal["merge-above", "review-only"]
+type ObligationLink = Literal["required-by", "held-by"]
 
 _LABEL_PATTERN: Final = re.compile(r"[A-Z][A-Za-z0-9]*")
 _TEXT_PROPERTY_PATTERN: Final = re.compile(r"[a-z][a-z_0-9]*")
@@ -69,6 +71,11 @@ class ReviewableKind:
         rule: What a close pair does: `"merge-above"` merges onto an existing node at or above
             the merge threshold and reviews the rest; `"review-only"` never merges and reviews
             pairs at or above the review threshold.
+        obligation_link: How a node of this kind is linked to Obligations, which a near-miss
+            listing shows as context: `"required-by"` is `(:Obligation)-[:REQUIRES]->(node)`, so
+            one Obligation can link both nodes of a pair; `"held-by"` is
+            `(node)-[:HAS]->(:Obligation)`, and an Obligation has exactly one such node. `None`
+            means the kind has no Obligations to show.
 
     Raises:
         CompanyMergeValidationError: `label` or `text_property` is not a plain identifier.
@@ -78,6 +85,7 @@ class ReviewableKind:
     text_property: str
     scope: ReviewScope
     rule: ReviewRule
+    obligation_link: ObligationLink | None = None
 
     def __post_init__(self) -> None:
         """Refuse a label or text property that could not be interpolated into Cypher safely."""
@@ -108,8 +116,8 @@ class ReviewThresholds:
     review: float | None = None
 
 
-CAPABILITY: Final = ReviewableKind("Capability", "name", "global", "merge-above")
-ROLE: Final = ReviewableKind("Role", "name", "per-instrument", "review-only")
+CAPABILITY: Final = ReviewableKind("Capability", "name", "global", "merge-above", "required-by")
+ROLE: Final = ReviewableKind("Role", "name", "per-instrument", "review-only", "held-by")
 
 REVIEWABLE_KINDS: dict[str, ReviewableKind] = {}
 """Registered specs by label; written only through `register_reviewable_kind`."""

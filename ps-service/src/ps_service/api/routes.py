@@ -571,8 +571,9 @@ async def list_near_misses(
     """List every unresolved near-miss review (``GET /near-misses``).
 
     A near-miss review is a pending Company Merge decision: two entities similar enough that a
-    person must choose to keep them separate or merge them. The read is a fast, bounded graph query
-    and runs directly on the event loop.
+    person must choose to keep them separate or merge them. Each review carries the description
+    and linked Obligations of both sides. The read is a fixed number of bounded graph queries,
+    whatever the number of reviews, and runs directly on the event loop.
 
     Args:
         config: The resolved service configuration (injected).

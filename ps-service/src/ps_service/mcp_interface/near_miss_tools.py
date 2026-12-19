@@ -18,6 +18,7 @@ from __future__ import annotations
 import dataclasses
 from typing import TYPE_CHECKING, Annotated, Literal
 
+import redis.exceptions
 from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.mcpserver import Context
 from pydantic import Field
@@ -136,11 +137,17 @@ def list_near_misses(  # `environment` is injected by the server and hidden from
 
     Returns:
         A dict with a `reviews` list (empty when none are unresolved), one entry per unresolved
-        review with `id`, `kind`, `incoming_text`, `nearest_existing_text` and `similarity`
-        (0.0-1.0). The two canonical node ids a review references are deliberately omitted.
+        review with `id`, `kind`, `incoming_text`, `nearest_existing_text`, `similarity`
+        (0.0-1.0), and the context of each side in `incoming` and `existing`: `description`
+        (null when absent) and `obligations`, each `{text, source_refs}`. For a Capability these
+        are the Obligations that require it, for a Role the Obligations it has.
+        `shares_obligation` is true when one Obligation requires both Capabilities, false when
+        none does, and null for a Role review (an Obligation belongs to one Role only). The two
+        canonical node ids a review references are deliberately omitted.
 
     Errors (returned as a string beginning `error: `, never raised):
-        - The policy graph database cannot be reached.
+        - The policy graph database cannot be reached, whether opening it or reading the reviews
+          and their context; no partial listing is returned.
         - A stored review has a kind with no registered spec; the error names the kind and no
           review is listed.
         - Any other unexpected failure (a fixed generic message).
@@ -156,7 +163,7 @@ def list_near_misses(  # `environment` is injected by the server and hidden from
                 config=config,
                 dependencies=_review_dependencies(environment),
             )
-        except McpGraphUnavailableError:
+        except McpGraphUnavailableError, redis.exceptions.RedisError:
             return _GRAPH_UNAVAILABLE_MESSAGE
         except ReviewKindUnsupportedError as exc:
             return f"error: {exc}"

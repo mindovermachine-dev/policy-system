@@ -113,3 +113,58 @@ def test_the_skill_does_not_describe_a_one_review_merge() -> None:
 
     assert 'resolve-near-miss` with `review_id` and `decision="merge"' not in text
     assert "check-near-miss-" + "approval" not in text
+
+
+_LIST_HEADING = "### Listing reviews"
+
+
+def _list_section() -> str:
+    lines = _skill().splitlines()
+    start = next(i for i, line in enumerate(lines) if line.strip() == _LIST_HEADING)
+    end = next(
+        (i for i in range(start + 1, len(lines)) if re.match(r"#{2,3} ", lines[i])),
+        len(lines),
+    )
+    return _normalise("\n".join(lines[start:end]))
+
+
+def test_the_listing_renders_one_side_by_side_row_per_review() -> None:
+    """One row per review; number, incoming, existing, similarity, shared signal."""
+    section = _list_section()
+
+    assert "one table row per review" in section
+    assert "| # | Incoming | Existing | Similarity | Shares an Obligation |" in _normalise(
+        re.sub(r" {2,}", " ", section)
+    )
+    for field in (
+        "incoming_text",
+        "nearest_existing_text",
+        "incoming.description",
+        "incoming.obligations",
+        "source_refs",
+        "shares_obligation",
+    ):
+        assert f"`{field}`" in section
+
+
+def test_a_role_review_says_roles_cannot_share_an_obligation() -> None:
+    section = _list_section()
+
+    assert "For a Role review" in section
+    assert "Roles cannot share an Obligation" in section
+
+
+def test_the_skill_never_recommends_a_decision() -> None:
+    text = _normalise(_skill())
+
+    assert "Do not recommend merge or keep-separate." in text
+    assert "Do not add a recommendation column or any merge or keep-separate advice" in (
+        _list_section()
+    )
+
+
+def test_the_old_one_line_per_side_output_block_is_gone() -> None:
+    text = _skill()
+
+    assert "incoming: <incoming_text>" not in text
+    assert "existing: <nearest_existing_text>" not in text

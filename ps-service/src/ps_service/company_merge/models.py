@@ -315,6 +315,55 @@ class PendingReviewRecord:
 
 
 @dataclass(frozen=True, slots=True)
+class ObligationContext:
+    """One Obligation linked to a reviewed node, as a near-miss listing shows it.
+
+    Attributes:
+        text: The Obligation's text.
+        source_refs: Each distinct `source_ref` of the `EXPRESSES` edges of the Requirements the
+            Obligation satisfies, sorted; empty when there are none.
+    """
+
+    text: str
+    source_refs: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class ReviewSideContext:
+    """What a reviewer needs to judge one side of a near-miss review, without its node id.
+
+    Attributes:
+        description: The node's `description`, or None when it has none.
+        obligations: The Obligations linked to the node (see `ReviewableKind.obligation_link`),
+            sorted by text; empty when there are none.
+    """
+
+    description: str | None
+    obligations: tuple[ObligationContext, ...]
+
+
+EMPTY_SIDE_CONTEXT: ReviewSideContext = ReviewSideContext(description=None, obligations=())
+"""The context of a side with no description and no linked Obligations."""
+
+
+@dataclass(frozen=True, slots=True)
+class PendingReviewContext:
+    """The context of both sides of one `PendingReview`.
+
+    Attributes:
+        incoming: Context of the incoming node.
+        existing: Context of the nearest existing node.
+        shares_obligation: For a kind whose Obligations `REQUIRES` its nodes (a Capability), True
+            when at least one Obligation requires both nodes and False otherwise. None for a kind
+            whose Obligations belong to exactly one node (a Role), where the two cannot share one.
+    """
+
+    incoming: ReviewSideContext
+    existing: ReviewSideContext
+    shares_obligation: bool | None
+
+
+@dataclass(frozen=True, slots=True)
 class ResolveOutcome:
     """The result of resolving one `PendingReview`.
 

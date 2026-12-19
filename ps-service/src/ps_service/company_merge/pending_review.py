@@ -12,6 +12,8 @@ Public functions:
         onto another node; ingest and restore share it.
     `list_pending_reviews`: read the reviews a Compliance Officer can still act on.
     `get_pending_review`: read one review by id, resolvable or not.
+    `read_review_contexts`: read the description and linked Obligations of both sides of listed
+        reviews, and whether a Capability pair shares an Obligation, in a fixed number of reads.
     `resolve_review`: keep a review's pair separate (deletes the review only).
     `read_review_merge_sides`, `choose_survivor`: read a review's pair and pick the survivor of a
         merge, which the graph-cleanup approval of the review's kind then performs.
@@ -49,7 +51,14 @@ from ps_service.company_merge.errors import (
 )
 from ps_service.company_merge.generated_values import SYSTEM_VALUES
 from ps_service.company_merge.graph_submission import read_rows, submit_group
-from ps_service.company_merge.models import PendingReviewRecord, ResolveOutcome
+from ps_service.company_merge.models import (
+    EMPTY_SIDE_CONTEXT,
+    ObligationContext,
+    PendingReviewContext,
+    PendingReviewRecord,
+    ResolveOutcome,
+    ReviewSideContext,
+)
 from ps_service.company_merge.reviewable_kinds import (
     require_registered,
     reviewable_kind,
@@ -75,6 +84,7 @@ __all__ = [
     "get_pending_review",
     "list_pending_reviews",
     "persist_pending_reviews",
+    "read_review_contexts",
     "read_review_merge_sides",
     "read_unresolved_review_pairs",
     "resolve_review",
@@ -127,6 +137,13 @@ _FIND_REVIEW_QUERY = "MATCH (r:PendingReview {id: $review_id}) RETURN r.kind"
 _REVIEW_KIND_QUERY = (
     "MATCH (r:PendingReview {id: $review_id}) RETURN r.kind, r.incoming_id, r.nearest_existing_id"
 )
+
+# How a node of a kind reaches its Obligations, by `ReviewableKind.obligation_link`. Each fragment
+# binds `o`; the context query reads each Obligation's Requirements and their `EXPRESSES` edges.
+_OBLIGATION_MATCH = {
+    "required-by": "OPTIONAL MATCH (o:Obligation)-[:REQUIRES]->(n) ",
+    "held-by": "OPTIONAL MATCH (n)-[:HAS]->(o:Obligation) ",
+}
 
 _REVIEW_ID_PREFIX = "review_"
 
@@ -378,6 +395,137 @@ def get_pending_review(
     result = single_tenant_graph.query(_GET_REVIEW_QUERY, params={"review_id": review_id})
     rows = cast("list[list[object]]", result.result_set)
     return _record_from_row(rows[0]) if rows else None
+
+
+def _side_context_query(kind: ReviewableKind) -> str:
+    """Build the read of the description and Obligations of `kind`'s nodes among `$ids`.
+
+    The label comes from the registered spec, a plain identifier by construction, never from
+    stored or user input. One row per (node, Obligation, `EXPRESSES` edge); a node with no
+    Obligation yields one row with null Obligation columns.
+    """
+    nodes = f"MATCH (n:{kind.label}) WHERE n.id IN $ids "
+    if kind.obligation_link is None:
+        return nodes + "RETURN n.id, n.description, null, null, null"
+    return (
+        nodes
+        + _OBLIGATION_MATCH[kind.obligation_link]
+        + "OPTIONAL MATCH (q:Requirement)-[:SATISFIED_BY]->(o) "
+        "OPTIONAL MATCH (:RegulatoryInstrument)-[e:EXPRESSES]->(q) "
+        "RETURN n.id, n.description, o.id, o.text, e.source_ref"
+    )
+
+
+def _shared_obligation_query(kind: ReviewableKind) -> str:
+    """Build the read of the pairs among `$pairs` whose two nodes one Obligation `REQUIRES`."""
+    return (
+        "UNWIND $pairs AS p "
+        f"MATCH (a:{kind.label} {{id: p.incoming_id}})<-[:REQUIRES]-(:Obligation)"
+        f"-[:REQUIRES]->(b:{kind.label} {{id: p.nearest_existing_id}}) "
+        "RETURN DISTINCT p.incoming_id, p.nearest_existing_id"
+    )
+
+
+def _side_contexts(rows: list[list[object]]) -> dict[str, ReviewSideContext]:
+    """Fold the rows of `_side_context_query` into one context per node id."""
+    descriptions: dict[str, str | None] = {}
+    obligations: dict[str, dict[str, tuple[str, set[str]]]] = {}
+    for node_id, description, obligation_id, obligation_text, source_ref in rows:
+        node = cast("str", node_id)
+        descriptions[node] = cast("str | None", description)
+        linked = obligations.setdefault(node, {})
+        if obligation_id is None:
+            continue
+        _, refs = linked.setdefault(
+            cast("str", obligation_id), (cast("str", obligation_text), set())
+        )
+        if source_ref is not None:
+            refs.add(cast("str", source_ref))
+    return {
+        node: ReviewSideContext(
+            description=description,
+            obligations=tuple(
+                sorted(
+                    (
+                        ObligationContext(text=text, source_refs=tuple(sorted(refs)))
+                        for text, refs in obligations[node].values()
+                    ),
+                    key=lambda obligation: (obligation.text, obligation.source_refs),
+                )
+            ),
+        )
+        for node, description in descriptions.items()
+    }
+
+
+def read_review_contexts(
+    single_tenant_graph: GraphHandle, records: Sequence[PendingReviewRecord]
+) -> dict[str, PendingReviewContext]:
+    """Read the context a reviewer needs to decide each of `records`, without exposing node ids.
+
+    For each side: the node's `description` and the Obligations linked to it, each with the
+    distinct `source_ref`s of the Requirements it satisfies. For a kind whose Obligations
+    `REQUIRES` its nodes (a Capability), also whether one Obligation requires both nodes.
+
+    The number of reads does not depend on how many reviews there are: one context read per kind
+    among `records`, plus one shared-Obligation read for each such kind linked by `REQUIRES`.
+    Nothing is read for no records.
+
+    Args:
+        single_tenant_graph: Read handle on the single-tenant `policy_system` graph.
+        records: Reviews as `list_pending_reviews` returned them.
+
+    Returns:
+        One context per record, keyed by review id. A side whose node has no description, or that
+        a concurrent write removed since the listing, has a None description and no Obligations.
+
+    Raises:
+        UnknownReviewKindError: A record has a kind with no registered spec.
+        redis.exceptions.RedisError: The graph is unreachable; nothing partial is returned.
+    """
+    by_kind: dict[str, list[PendingReviewRecord]] = {}
+    for record in records:
+        by_kind.setdefault(record.kind, []).append(record)
+    contexts: dict[str, PendingReviewContext] = {}
+    for label, kind_records in by_kind.items():
+        kind = reviewable_kind(label)
+        node_ids = sorted(
+            {r.incoming_id for r in kind_records} | {r.nearest_existing_id for r in kind_records}
+        )
+        side_rows = cast(
+            "list[list[object]]",
+            single_tenant_graph.query(
+                _side_context_query(kind), params={"ids": node_ids}
+            ).result_set,
+        )
+        sides = _side_contexts(side_rows)
+        shared: set[tuple[str, str]] | None = None
+        if kind.obligation_link == "required-by":
+            shared_rows = cast(
+                "list[list[object]]",
+                single_tenant_graph.query(
+                    _shared_obligation_query(kind),
+                    params={
+                        "pairs": [
+                            {
+                                "incoming_id": r.incoming_id,
+                                "nearest_existing_id": r.nearest_existing_id,
+                            }
+                            for r in kind_records
+                        ]
+                    },
+                ).result_set,
+            )
+            shared = {(cast("str", row[0]), cast("str", row[1])) for row in shared_rows}
+        for r in kind_records:
+            contexts[r.id] = PendingReviewContext(
+                incoming=sides.get(r.incoming_id, EMPTY_SIDE_CONTEXT),
+                existing=sides.get(r.nearest_existing_id, EMPTY_SIDE_CONTEXT),
+                shares_obligation=(
+                    None if shared is None else (r.incoming_id, r.nearest_existing_id) in shared
+                ),
+            )
+    return contexts
 
 
 def _record_from_row(row: list[object]) -> PendingReviewRecord:

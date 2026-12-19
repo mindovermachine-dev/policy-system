@@ -493,11 +493,42 @@ class ChangeCheckResponse(BaseModel):
     instruments: list[InstrumentCheckOutcomeBody]
 
 
+class ReviewObligationBody(BaseModel):
+    """One Obligation linked to a reviewed node.
+
+    Attributes:
+        text: The Obligation's text.
+        source_refs: Each distinct `source_ref` of the `EXPRESSES` edges of the Requirements the
+            Obligation satisfies, sorted; empty when there are none.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    text: str
+    source_refs: list[str]
+
+
+class ReviewSideBody(BaseModel):
+    """The context of one side of a near-miss review. It carries no node id.
+
+    Attributes:
+        description: The node's description; None when it has none.
+        obligations: The Obligations linked to the node, sorted by text: for a Capability the
+            Obligations that `REQUIRES` it, for a Role the Obligations it `HAS`. Empty when there
+            are none.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    description: str | None
+    obligations: list[ReviewObligationBody]
+
+
 class PendingReviewEntry(BaseModel):
     """One unresolved near-miss `PendingReview` as returned by `GET /near-misses`.
 
-    It carries the review's own id, the two texts and the similarity score, but not the ids of
-    the two graph nodes the review refers to.
+    It carries the review's own id, the two texts, the similarity score and the context of each
+    side, but not the ids of the two graph nodes the review refers to.
 
     Attributes:
         id: Identifier of the review; non-empty.
@@ -505,6 +536,11 @@ class PendingReviewEntry(BaseModel):
         incoming_text: Text of the newly derived entity; non-empty.
         nearest_existing_text: Text of the existing entity it resembles; non-empty.
         similarity: Similarity score between the two texts, from 0.0 to 1.0.
+        incoming: Description and linked Obligations of the newly derived entity.
+        existing: Description and linked Obligations of the existing entity.
+        shares_obligation: For a Capability review, True when at least one Obligation `REQUIRES`
+            both Capabilities and False otherwise. None for a Role review, because an Obligation
+            belongs to exactly one Role.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -514,6 +550,9 @@ class PendingReviewEntry(BaseModel):
     incoming_text: str = Field(min_length=1)
     nearest_existing_text: str = Field(min_length=1)
     similarity: float = Field(ge=0.0, le=1.0)
+    incoming: ReviewSideBody
+    existing: ReviewSideBody
+    shares_obligation: bool | None
 
 
 class PendingReviewListResponse(BaseModel):
