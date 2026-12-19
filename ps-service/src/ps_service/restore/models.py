@@ -45,7 +45,8 @@ class RestoreOutcome:
         stages: Names, in order, of the restore stages that ran; an audit-facing summary, not a
             control-flow signal.
         near_miss_reviews_created: Number of Capability `PendingReview` nodes the restore
-            recorded for a Compliance Officer to resolve; 0 when there were none.
+            recorded for a Compliance Officer to resolve; 0 when there were none. A near miss whose
+            incoming Capability this run resolved onto another one is not recorded or counted.
     """
 
     instrument_id: str

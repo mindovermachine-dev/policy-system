@@ -10,6 +10,9 @@ decide. This happens for Capabilities, and an ingestion also records it for two 
 Only pairs at or above a threshold are recorded. The operator sets it for each kind, with
 `PS_COMPANYMERGE_CAPABILITY_REVIEW_THRESHOLD` and `PS_COMPANYMERGE_ROLE_REVIEW_THRESHOLD`.
 
+The run summary's `near_miss_reviews_created` counts only the reviews you can list and decide. A pair already waiting for review
+is not recorded again. If the same run merged a Capability onto an existing one, no review is recorded for that Capability.
+
 Decide all near misses of an instrument before you [export](../export/) it. The export is refused until then.
 
 ## List the near misses

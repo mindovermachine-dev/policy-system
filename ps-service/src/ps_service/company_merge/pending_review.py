@@ -8,6 +8,8 @@ Public functions:
     `persist_pending_reviews`: write one node per near miss as one gateway group.
     `read_unresolved_review_pairs`: which near-miss pairs already have a review.
     `drop_already_reviewed`: the near misses that do not yet have one; ingest and restore share it.
+    `drop_resolved_incoming`: the near misses whose incoming node the same run did not resolve
+        onto another node; ingest and restore share it.
     `list_pending_reviews`: read the reviews a Compliance Officer can still act on.
     `get_pending_review`: read one review by id, resolvable or not.
     `resolve_review`: keep a review's pair separate (deletes the review only).
@@ -56,10 +58,12 @@ from ps_service.graph_gateway.models import DeleteNode, UpsertNode
 from ps_service.logging import emit_log_entry
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from ps_service.company_merge.falkordb_client import GraphHandle
     from ps_service.company_merge.generated_values import ValueSource
     from ps_service.company_merge.graph_submission import GraphWriteTarget
-    from ps_service.company_merge.models import NearMissPair
+    from ps_service.company_merge.models import CanonicalResolution, NearMissPair
     from ps_service.company_merge.reviewable_kinds import ReviewableKind
     from ps_service.logging import LogEmitter
 
@@ -67,6 +71,7 @@ __all__ = [
     "ReviewMergeSides",
     "choose_survivor",
     "drop_already_reviewed",
+    "drop_resolved_incoming",
     "get_pending_review",
     "list_pending_reviews",
     "persist_pending_reviews",
@@ -299,6 +304,29 @@ def drop_already_reviewed(
     return tuple(
         pair for pair in near_misses if (pair.incoming_id, pair.nearest_existing_id) not in reviewed
     )
+
+
+def drop_resolved_incoming(
+    near_misses: tuple[NearMissPair, ...],
+    resolutions: Sequence[CanonicalResolution],
+) -> tuple[NearMissPair, ...]:
+    """Return the near misses whose incoming node this run did not resolve away, in input order.
+
+    A semantic resolution (or any whose `canonical_id` differs from its `incoming_id`) means the
+    incoming id is never minted: it exists only as a `ResolvedCapability` marker. A review naming
+    it could never be listed or decided, so it is dropped before reviews are filtered and written.
+    A Capability redirected by an earlier marker or cleanup merge never reaches dedup, so it
+    cannot appear here.
+
+    Args:
+        near_misses: The pairs the run's dedup pass cited.
+        resolutions: The same pass's resolutions.
+
+    Returns:
+        The pairs of `near_misses` whose incoming id was minted or already held under its own id.
+    """
+    resolved_away = {r.incoming_id for r in resolutions if r.canonical_id != r.incoming_id}
+    return tuple(pair for pair in near_misses if pair.incoming_id not in resolved_away)
 
 
 def list_pending_reviews(single_tenant_graph: GraphHandle) -> tuple[PendingReviewRecord, ...]:
