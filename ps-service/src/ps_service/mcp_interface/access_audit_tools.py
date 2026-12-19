@@ -148,9 +148,8 @@ def grant_access_role(  # noqa: D417  # `environment` is injected by the server 
 
     Granting `SystemAdmin` or `SystemOwner` requires the caller to hold `SystemOwner`. Granting
     `PolicyManager` or `ComplianceOfficer` requires `SystemOwner` or `SystemAdmin`. A caller may
-    never
-    grant a role to themselves. Requires a real authenticated session; the local-test bypass does
-    not
+    not grant a role to themselves unless they hold `SystemOwner`; a `SystemOwner` may grant
+    themselves any role. Requires a real authenticated session; the local-test bypass does not
     provide one.
 
     Args:
@@ -167,7 +166,7 @@ def grant_access_role(  # noqa: D417  # `environment` is injected by the server 
         - The caller has no real authenticated session.
         - `access_role` is not grantable.
         - The caller lacks the role the grant requires.
-        - `principal_subject` is the caller.
+        - `principal_subject` is the caller and the caller does not hold `SystemOwner`.
         - The authorization store cannot be reached.
         - Any other unexpected failure (a fixed generic message).
 
@@ -212,10 +211,11 @@ def revoke_access_role(  # noqa: D417  # `environment` is injected by the server
 
     Revoking `SystemOwner` requires the caller to hold `SystemOwner` or `SystemAdmin`. Revoking
     `SystemAdmin`, `PolicyManager` or `ComplianceOfficer` requires the same role that granting it
-    requires. A caller may never revoke a role from themselves; that check runs before the floor
-    check,
-    which rejects revoking the last active `SystemOwner` whoever the caller is. Requires a real
-    authenticated session; the local-test bypass does not provide one.
+    requires. A caller may not revoke their own roles unless they hold `SystemOwner`; a
+    `SystemOwner` may revoke any of their own roles except `SystemOwner`, which no one may revoke
+    from themselves. That check runs before the floor check, which rejects revoking the last
+    active `SystemOwner` whoever the caller is. Requires a real authenticated session; the
+    local-test bypass does not provide one.
 
     Args:
         principal_subject: Subject (`sub`) of the principal who loses the role; at least 1
@@ -231,7 +231,8 @@ def revoke_access_role(  # noqa: D417  # `environment` is injected by the server
         - The caller has no real authenticated session.
         - `access_role` is not one of the four managed roles.
         - The caller lacks the role the revocation requires.
-        - `principal_subject` is the caller.
+        - `principal_subject` is the caller, and either the caller does not hold `SystemOwner` or
+          `access_role` is `SystemOwner`.
         - The revocation would leave zero active `SystemOwner` principals.
         - The authorization store cannot be reached.
         - Any other unexpected failure (a fixed generic message).
