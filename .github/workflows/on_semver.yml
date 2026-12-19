@@ -209,6 +209,10 @@ jobs:
             echo "$arch=$digest" >> "$GITHUB_OUTPUT"
           done
 
+      # anchore/sbom-action does not create the parent folder of `output-file`.
+      - name: Create the SBOM output folder
+        run: mkdir -p "$SBOM_DIR"
+
       - name: Generate the linux/amd64 SBOM from its pushed digest
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
