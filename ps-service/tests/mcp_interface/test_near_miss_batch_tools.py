@@ -116,7 +116,7 @@ def test_an_unknown_review_id_gives_an_error_and_no_approval(env: BatchEnv) -> N
 
     text = env.merge(["missing"])
 
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "missing" in text
     assert approval_row_count(env.store) == 0
     assert env.snapshot() == before
@@ -130,8 +130,10 @@ def test_another_principal_checking_the_batch_gets_the_same_error_as_an_unknown_
     foreign = env.check(approval_id, who=_STRANGER)
     unknown = env.check("no-such-id", who=_STRANGER)
 
-    assert foreign == f"error: no pending approval with id {approval_id!r}"
-    assert unknown == "error: no pending approval with id 'no-such-id'"
+    assert foreign == (
+        f"error[pending_approval_not_found]: no pending approval with id {approval_id!r}"
+    )
+    assert unknown == "error[pending_approval_not_found]: no pending approval with id 'no-such-id'"
 
 
 def test_a_mixed_batch_returns_one_approval_and_a_preview_entry_per_review_id_in_selection_order(
@@ -162,7 +164,7 @@ def test_a_refused_request_is_an_error_string_listing_each_review_id_and_its_sta
 
     text = env.merge([REVIEW, "missing", stale.review_id])
 
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "'missing': no unresolved near-miss review has this id" in text
     assert f"{stale.review_id!r}: " in text
     assert "stale" in text
@@ -174,7 +176,7 @@ def test_a_refused_request_is_an_error_string_listing_each_review_id_and_its_sta
 def test_an_empty_or_duplicated_selection_is_an_error_naming_the_problem(env: BatchEnv) -> None:
     assert "no review ids" in env.merge([])
     duplicated = env.merge([REVIEW, REVIEW])
-    assert duplicated.startswith("error: ")
+    assert duplicated.startswith("error[")
     assert REVIEW in duplicated
     assert approval_row_count(env.store) == 0
 
@@ -191,7 +193,7 @@ def test_an_unreachable_graph_gives_the_fixed_message_and_no_approval(
 
     text = env.merge()
 
-    assert text == "error: the policy graph database is not reachable"
+    assert text == "error[graph_unavailable]: the policy graph database is not reachable"
     assert "10.0.0.1" not in text
     assert approval_row_count(env.store) == 0
     assert env.snapshot() == before
@@ -211,7 +213,7 @@ def test_an_unexpected_failure_gives_the_fixed_message_and_no_approval(
 
     text = env.merge()
 
-    assert text == "error: an unexpected error occurred"
+    assert text == "error[internal_error]: an unexpected error occurred"
     for secret in ("hunter2", "10.1.2.3"):
         assert secret not in text
     assert approval_row_count(env.store) == 0
@@ -229,10 +231,10 @@ def test_the_overlap_and_policy_refusals_create_no_approval_row(env: BatchEnv) -
     overlap = env.merge([REVIEW, "review_share"])
     policies = env.merge([other.review_id])
 
-    assert overlap.startswith("error: ")
+    assert overlap.startswith("error[")
     assert REVIEW in overlap
     assert "review_share" in overlap
-    assert policies.startswith("error: ")
+    assert policies.startswith("error[")
     assert "release-capability-governance" in policies
     assert other.review_id in policies
     assert approval_row_count(env.store) == 0
@@ -277,7 +279,7 @@ def test_an_acknowledgment_that_does_not_apply_is_an_error_and_creates_no_approv
 ) -> None:
     text = env.merge(acknowledged=[REVIEW])
 
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert REVIEW in text
     assert approval_row_count(env.store) == 0
 
@@ -287,7 +289,7 @@ def test_a_batch_approval_is_not_visible_through_the_cleanup_approval_check(env:
 
     text = call_tool("check-cleanup-approval", {"pending_approval_id": approval_id}, OFFICER)
 
-    assert text == f"error: no pending approval with id {approval_id!r}"
+    assert text == f"error[pending_approval_not_found]: no pending approval with id {approval_id!r}"
 
 
 def test_check_reports_failed_and_merged_entries_side_by_side_for_a_partially_failed_batch(
@@ -342,7 +344,7 @@ def test_an_unreadable_audit_trail_while_settling_gives_the_fixed_check_again_me
 
     text = env.check(approval_id)
 
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "10.1.2.3" not in text
     assert "try again" in text
     stored = env.store.get_by_id(approval_id)

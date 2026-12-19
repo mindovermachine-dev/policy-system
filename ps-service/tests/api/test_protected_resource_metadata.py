@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING
 
 from fastapi.testclient import TestClient
 
+from ps_service.api.error_handlers import error_body
 from ps_service.config import ServiceConfig
 from ps_service.main import create_app
 
@@ -213,4 +214,6 @@ def test_path_specific_document_is_404_for_any_non_mcp_path(
     client = TestClient(create_app(_config(mock_oidc_provider)))
 
     for suffix in ("api", "mcpx/", "mcp/extra", "../evil"):
-        assert client.get(f"{_PATH}/{suffix}").status_code == 404
+        response = client.get(f"{_PATH}/{suffix}")
+        assert response.status_code == 404
+        assert response.json() == error_body(code="not_found", message="Not Found.", run_id=None)

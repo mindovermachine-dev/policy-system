@@ -294,7 +294,10 @@ def test_an_unreachable_graph_at_signing_gives_a_fixed_outcome_and_a_failed_row(
     assert response.status_code == 200
     assert response.json() == {
         "status": "signed",
-        "error": "the policy graph database could not be reached; nothing was changed",
+        "error": {
+            "code": "graph_unavailable",
+            "message": "the policy graph database could not be reached; nothing was changed",
+        },
     }
     for leak in _LEAKS:
         assert leak not in response.text

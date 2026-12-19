@@ -38,7 +38,7 @@ request, not shown by default.
    unreachable (error-state table, Process step 2; full test: see
    Guardrails). Always refetch this turn — never reuse a prior turn's or
    session's copy, and never assume the schema is unchanged. If the call
-   fails, or returns a string beginning `error:`, report that distinctly
+   fails, or returns a string beginning `error[<code>]:`, report that distinctly
    (same table) before doing anything else — never fall back to
    memorized domain vocabulary.
 
@@ -142,13 +142,13 @@ request, not shown by default.
    the On Load `get-domain-concepts` call) must be distinguished into one of
    these named states — never collapsed into a generic "no answer":
 
-   | Result shape                                                            | Named state                                                  | Notes                                                                                                                                                                                              |
-   | ----------------------------------------------------------------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-   | Connection/transport failure or auth-rejection                          | "PS Service is unreachable or the caller is unauthenticated" | Report distinctly and stop — do not construct an answer.                                                                                                                                           |
-   | Rate-limit/throttle-shaped error (`429`-equivalent)                     | "PS Service is throttling requests"                          | PS Service does not yet enforce server-side rate limiting — not exercisable end-to-end today, but the skill must still recognize and report it distinctly. Never mistake for unreachable or empty. |
-   | `error:` from a write/schema-change clause rejected by the Query Engine | "the query was rejected by the Query Engine"                 | Report the rejection verbatim where possible — never present as "no data," and stop.                                                                                                               |
-   | Zero rows, or an explicit "graph is unseeded" signal                    | "the graph does not contain this information"                | State plainly; do not fabricate, round up, or fill the gap with assumed knowledge.                                                                                                                 |
-   | Rows returned                                                           | —                                                            | Proceed below.                                                                                                                                                                                     |
+   | Result shape                                                                                   | Named state                                                  | Notes                                                                                                                                                                                              |
+   | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | Connection/transport failure or auth-rejection                                                 | "PS Service is unreachable or the caller is unauthenticated" | Report distinctly and stop — do not construct an answer.                                                                                                                                           |
+   | Rate-limit/throttle-shaped error (`429`-equivalent)                                            | "PS Service is throttling requests"                          | PS Service does not yet enforce server-side rate limiting — not exercisable end-to-end today, but the skill must still recognize and report it distinctly. Never mistake for unreachable or empty. |
+   | `error[write_clause_rejected]:` from a write/schema-change clause rejected by the Query Engine | "the query was rejected by the Query Engine"                 | Report the rejection verbatim where possible — never present as "no data," and stop.                                                                                                               |
+   | Zero rows, or an explicit "graph is unseeded" signal                                           | "the graph does not contain this information"                | State plainly; do not fabricate, round up, or fill the gap with assumed knowledge.                                                                                                                 |
+   | Rows returned                                                                                  | —                                                            | Proceed below.                                                                                                                                                                                     |
 
    Print "Building the answer…" and build a plain-English answer from the
    retrieved rows — only what the data supports. Every factual claim must

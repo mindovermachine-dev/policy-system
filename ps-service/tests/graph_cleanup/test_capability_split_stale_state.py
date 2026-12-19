@@ -30,7 +30,11 @@ if TYPE_CHECKING:
     from graph_cleanup._gateway_fakes import CleanupRig
 
 _STALE = {
-    "error": "the graph changed since the preview; nothing was changed, ask for a new approval"
+    "error": {
+        "code": "approval_stale",
+        "message": "the graph changed since the preview; nothing was changed, ask for a new "
+        "approval",
+    }
 }
 _X_PRESENT_READ = graph_reader._CAPABILITY_PRESENT_QUERY  # pyright: ignore[reportPrivateUsage]
 """Read once by the executor's re-plan and once by the write step's guard."""
@@ -83,7 +87,12 @@ def test_marker_deleted_between_preview_and_signing_writes_nothing_and_one_faile
 
     outcome = run_capability_split(rig, row=row)
 
-    assert outcome == {"error": f"there is no automatic resolution of capability {SPLIT_X!r}"}
+    assert outcome == {
+        "error": {
+            "code": "graph_cleanup_rejected",
+            "message": f"there is no automatic resolution of capability {SPLIT_X!r}",
+        }
+    }
     assert graph_state(rig) == before
     assert len(rig.store.groups) == groups
     details = only_failed_details(rig, row)

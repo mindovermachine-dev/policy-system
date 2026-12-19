@@ -36,12 +36,17 @@ def test_the_skill_documents_the_tool_the_connector_and_the_role_gate() -> None:
 def test_the_skill_names_every_error_state_of_the_tool() -> None:
     text = _text(_SKILL)
 
-    assert "error: access-role management requires a real authenticated caller" in text
-    assert "error: You do not have the required access role for this action." in text
+    assert (
+        "error[unauthenticated]: access-role management requires a real authenticated caller"
+    ) in text
+    assert "error[access_denied]: You do not have the required access role for this action." in text
     assert "access_denied" in text
-    assert "error: The authorization store is temporarily unavailable." in text
+    assert (
+        "error[authorization_store_unavailable]: "
+        "The authorization store is temporarily unavailable."
+    ) in text
     assert "authorization_store_unavailable" in text
-    assert "error: an unexpected error occurred" in text
+    assert "error[internal_error]: an unexpected error occurred" in text
     assert "local-test bypass" in text
 
 

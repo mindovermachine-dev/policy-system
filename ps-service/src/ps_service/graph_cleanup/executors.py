@@ -108,6 +108,7 @@ from ps_service.passkey_signing.executors import (
     register_approval_executor,
     register_effect_verifier,
 )
+from ps_service.passkey_signing.outcome_errors import OutcomeError
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -170,6 +171,7 @@ CLEANUP_TOOL_NAMES = frozenset(
     }
 )
 _COMPONENT = "graph_cleanup"
+_REJECTED_CODE = "graph_cleanup_rejected"
 _AUDIT_ERRORS = (
     AuditPostgresUnavailableError,
     AuditPersistenceError,
@@ -177,45 +179,68 @@ _AUDIT_ERRORS = (
     AuditInvalidDetailsError,
 )
 
-_NOT_AUTHORISED = (
-    "this action could not be completed; the approver no longer holds the required role"
+_NOT_AUTHORISED = OutcomeError(
+    "approver_role_revoked",
+    "this action could not be completed; the approver no longer holds the required role",
 )
-_STALE = "the graph changed since the preview; nothing was changed, ask for a new approval"
-_NOT_AUDITED = "the merge was not performed because it could not be audited; nothing was changed"
-_WRITE_FAILED = (
-    "the merge could not be completed; check its status with check-cleanup-approval before retrying"
+_STALE = OutcomeError(
+    "approval_stale",
+    "the graph changed since the preview; nothing was changed, ask for a new approval",
 )
-_BAD_APPROVAL = "this approval could not be executed; ask for a new approval"
-_ACK_REQUIRED = (
+_NOT_AUDITED = OutcomeError(
+    "action_not_audited",
+    "the merge was not performed because it could not be audited; nothing was changed",
+)
+_WRITE_FAILED = OutcomeError(
+    "action_write_failed",
+    "the merge could not be completed; "
+    "check its status with check-cleanup-approval before retrying",
+)
+_BAD_APPROVAL = OutcomeError(
+    "approval_unusable", "this approval could not be executed; ask for a new approval"
+)
+_ACK_REQUIRED = OutcomeError(
+    "acknowledgment_missing",
     "the governance change was not acknowledged in this approval; nothing was changed, "
-    "ask for a new approval with acknowledge_governance_change"
+    "ask for a new approval with acknowledge_governance_change",
 )
-_RELEASE_NOT_AUDITED = (
-    "the release was not performed because it could not be audited; nothing was changed"
+_RELEASE_NOT_AUDITED = OutcomeError(
+    "action_not_audited",
+    "the release was not performed because it could not be audited; nothing was changed",
 )
-_RELEASE_WRITE_FAILED = (
+_RELEASE_WRITE_FAILED = OutcomeError(
+    "action_write_failed",
     "the release could not be completed; "
-    "check its status with check-cleanup-approval before retrying"
+    "check its status with check-cleanup-approval before retrying",
 )
-_UNAVAILABLE = "the policy graph database could not be reached; nothing was changed"
-_AUDIT_UNREADABLE = "the audit trail could not be read; nothing was changed"
-_UNMERGE_NOT_AUDITED = (
-    "the unmerge was not performed because it could not be audited; nothing was changed"
+_UNAVAILABLE = OutcomeError(
+    "graph_unavailable", "the policy graph database could not be reached; nothing was changed"
 )
-_SPLIT_NOT_AUDITED = (
-    "the split was not performed because it could not be audited; nothing was changed"
+_AUDIT_UNREADABLE = OutcomeError(
+    "audit_trail_unreadable", "the audit trail could not be read; nothing was changed"
 )
-_SPLIT_WRITE_FAILED = (
-    "the split could not be completed; check its status with check-cleanup-approval before retrying"
+_UNMERGE_NOT_AUDITED = OutcomeError(
+    "action_not_audited",
+    "the unmerge was not performed because it could not be audited; nothing was changed",
 )
-_UNMERGE_WRITE_FAILED = (
+_SPLIT_NOT_AUDITED = OutcomeError(
+    "action_not_audited",
+    "the split was not performed because it could not be audited; nothing was changed",
+)
+_SPLIT_WRITE_FAILED = OutcomeError(
+    "action_write_failed",
+    "the split could not be completed; "
+    "check its status with check-cleanup-approval before retrying",
+)
+_UNMERGE_WRITE_FAILED = OutcomeError(
+    "action_write_failed",
     "the unmerge could not be completed; "
-    "check its status with check-cleanup-approval before retrying"
+    "check its status with check-cleanup-approval before retrying",
 )
 
 
-def _error(message: str) -> dict[str, object]:
-    return {"error": message}
+def _error(error: OutcomeError) -> dict[str, object]:
+    return error.as_outcome()
 
 
 def _log(row: PendingApprovalRow, outcome: str, reason: str | None = None) -> None:
@@ -377,10 +402,10 @@ def _role_refusal_details(
 
 @dataclass(frozen=True)
 class _Refusal:
-    """Why and how a merge is refused: the reason code, the message returned, the log detail."""
+    """Why and how a merge is refused: the reason code, the error returned, the log detail."""
 
     reason: CleanupFailedReason
-    message: str
+    error: OutcomeError
     log_detail: str | None = None
 
 
@@ -428,7 +453,7 @@ def _refuse_as(
         )
     except _AUDIT_ERRORS as exc:
         _log(row, "failed", f"failed_row_not_recorded:{type(exc).__name__}")
-    return _error(refusal.message)
+    return _error(refusal.error)
 
 
 def _refuse(
@@ -439,7 +464,7 @@ def _refuse(
     survivor_id: str,
     absorbed_id: str,
     reason: CleanupFailedReason,
-    message: str,
+    error: OutcomeError,
     log_detail: str | None = None,
 ) -> dict[str, object]:
     """Refuse a Capability merge before the audit-first write: a `failed` `capability.merge` row."""
@@ -450,7 +475,7 @@ def _refuse(
         config,
         survivor_id=survivor_id,
         absorbed_id=absorbed_id,
-        refusal=_Refusal(reason, message, log_detail),
+        refusal=_Refusal(reason, error, log_detail),
     )
 
 
@@ -506,9 +531,9 @@ def _write_after_audit(
             review_id=_review_id(row),
         )
     except GraphCleanupStaleStateError:
-        reason, message = "graph_guard_missed", _STALE
+        reason, error = "graph_guard_missed", _STALE
     except GraphCleanupPersistenceError:
-        reason, message = "graph_write_failed", _WRITE_FAILED
+        reason, error = "graph_write_failed", _WRITE_FAILED
     else:
         _log(row, "succeeded")
         return {"survivor_id": survivor_id, "absorbed_id": absorbed_id, "merged": True}
@@ -530,7 +555,7 @@ def _write_after_audit(
         )
     except _AUDIT_ERRORS as exc:
         _log(row, "failed", f"failed_row_not_recorded:{type(exc).__name__}")
-    return _error(message)
+    return _error(error)
 
 
 def _graph_unavailable(
@@ -554,7 +579,7 @@ def _graph_unavailable(
         survivor_id=survivor_id,
         absorbed_id=absorbed_id,
         reason="graph_unavailable",
-        message=_UNAVAILABLE,
+        error=_UNAVAILABLE,
         log_detail=f"graph_unavailable:{type(exc).__name__}",
     )
 
@@ -600,7 +625,7 @@ def _stale_refusal(
     Checks, in order: the signed acknowledgment (defence in depth), the state digest, and that the
     near-miss review the approval resolves still names this pair.
     """
-    refusal: tuple[CleanupFailedReason, str] | None = None
+    refusal: tuple[CleanupFailedReason, OutcomeError] | None = None
     governance = plan.preview.governance
     review_id = _review_id(row)
     if (
@@ -618,7 +643,7 @@ def _stale_refusal(
         refusal = ("review_missing_or_changed", _STALE)
     if refusal is None:
         return None
-    reason, message = refusal
+    reason, error = refusal
     return _refuse(
         row,
         dependencies,
@@ -626,7 +651,7 @@ def _stale_refusal(
         survivor_id=survivor_id,
         absorbed_id=absorbed_id,
         reason=reason,
-        message=message,
+        error=error,
     )
 
 
@@ -655,7 +680,7 @@ def _replan_capability_merge(
             survivor_id=survivor_id,
             absorbed_id=absorbed_id,
             reason="revalidation_rejected",
-            message=str(exc),
+            error=OutcomeError(_REJECTED_CODE, str(exc)),
         )
     except Exception as exc:  # noqa: BLE001 -- opening/reading the graph may fail in driver-specific ways; the message returned never carries them
         return _graph_unavailable(
@@ -700,9 +725,9 @@ def execute_capability_merge(
 
     Returns:
         On success `{"survivor_id", "absorbed_id", "merged": True}`. On any expected failure
-        `{"error": <short message without internal detail>}`; this function does not raise for
-        them (malformed arguments, lost authority, drift, unavailable graph or audit, failed
-        write).
+        `{"error": {"code", "message"}}` with a message free of internal detail; this function does
+        not raise for them (malformed arguments, lost authority, drift, unavailable graph or audit,
+        failed write).
 
     Side Effects:
         Writes an `applied` `capability.merge` audit row, then one gateway group that deletes
@@ -726,7 +751,7 @@ def execute_capability_merge(
             survivor_id=survivor_id,
             absorbed_id=absorbed_id,
             reason="actor_not_authorised",
-            message=_NOT_AUTHORISED,
+            error=_NOT_AUTHORISED,
         )
     replanned = _replan_capability_merge(
         row,
@@ -851,9 +876,9 @@ def _write_obligation_after_audit(
             expected=plan.expected,
         )
     except GraphCleanupStaleStateError:
-        reason, message = "graph_guard_missed", _STALE
+        reason, error = "graph_guard_missed", _STALE
     except GraphCleanupPersistenceError:
-        reason, message = "graph_write_failed", _WRITE_FAILED
+        reason, error = "graph_write_failed", _WRITE_FAILED
     else:
         _log(row, "succeeded")
         return {"survivor_id": survivor_id, "absorbed_id": absorbed_id, "merged": True}
@@ -875,7 +900,7 @@ def _write_obligation_after_audit(
         )
     except _AUDIT_ERRORS as exc:
         _log(row, "failed", f"failed_row_not_recorded:{type(exc).__name__}")
-    return _error(message)
+    return _error(error)
 
 
 def execute_obligation_merge(
@@ -897,8 +922,8 @@ def execute_obligation_merge(
 
     Returns:
         On success `{"survivor_id", "absorbed_id", "merged": True}`. On any expected failure
-        `{"error": <short message without internal detail>}`; this function does not raise for
-        them.
+        `{"error": {"code", "message"}}` with a message free of internal detail; this function does
+        not raise for them.
 
     Side Effects:
         Writes an `applied` `obligation.merge` audit row, then one gateway group that deletes
@@ -920,7 +945,7 @@ def execute_obligation_merge(
         plan = plan_obligation_merge(state)
     except GraphCleanupValidationError as exc:
         _log(row, "failed", "revalidation_rejected")
-        return _error(str(exc))
+        return _error(OutcomeError(_REJECTED_CODE, str(exc)))
     except Exception as exc:  # noqa: BLE001 -- opening/reading the graph may fail in driver-specific ways; the message returned never carries them
         _log(row, "failed", f"graph_unavailable:{type(exc).__name__}")
         return _error(_UNAVAILABLE)
@@ -1043,9 +1068,9 @@ def _write_role_after_audit(
             review_id=_review_id(row),
         )
     except GraphCleanupStaleStateError:
-        reason, message = "graph_guard_missed", _STALE
+        reason, error = "graph_guard_missed", _STALE
     except GraphCleanupPersistenceError:
-        reason, message = "graph_write_failed", _WRITE_FAILED
+        reason, error = "graph_write_failed", _WRITE_FAILED
     else:
         _log(row, "succeeded")
         return {"survivor_id": survivor_id, "absorbed_id": absorbed_id, "merged": True}
@@ -1067,7 +1092,7 @@ def _write_role_after_audit(
         )
     except _AUDIT_ERRORS as exc:
         _log(row, "failed", f"failed_row_not_recorded:{type(exc).__name__}")
-    return _error(message)
+    return _error(error)
 
 
 def _refuse_role(
@@ -1078,7 +1103,7 @@ def _refuse_role(
     survivor_id: str,
     absorbed_id: str,
     reason: CleanupFailedReason,
-    message: str,
+    error: OutcomeError,
     log_detail: str | None = None,
 ) -> dict[str, object]:
     """Refuse a Role merge before the audit-first write: a `failed` `role.merge` row."""
@@ -1089,7 +1114,7 @@ def _refuse_role(
         config,
         survivor_id=survivor_id,
         absorbed_id=absorbed_id,
-        refusal=_Refusal(reason, message, log_detail),
+        refusal=_Refusal(reason, error, log_detail),
     )
 
 
@@ -1136,7 +1161,7 @@ def _replan_role_merge(
             survivor_id=survivor_id,
             absorbed_id=absorbed_id,
             reason="revalidation_rejected",
-            message=str(exc),
+            error=OutcomeError(_REJECTED_CODE, str(exc)),
         )
     except Exception as exc:  # noqa: BLE001 -- opening/reading the graph may fail in driver-specific ways; the message returned never carries them
         return _refuse_role(
@@ -1146,7 +1171,7 @@ def _replan_role_merge(
             survivor_id=survivor_id,
             absorbed_id=absorbed_id,
             reason="graph_unavailable",
-            message=_UNAVAILABLE,
+            error=_UNAVAILABLE,
             log_detail=f"graph_unavailable:{type(exc).__name__}",
         )
     if plan.state_digest != digest:
@@ -1157,7 +1182,7 @@ def _replan_role_merge(
             survivor_id=survivor_id,
             absorbed_id=absorbed_id,
             reason="state_digest_mismatch",
-            message=_STALE,
+            error=_STALE,
         )
     if not review_holds:
         return _refuse_role(
@@ -1167,7 +1192,7 @@ def _replan_role_merge(
             survivor_id=survivor_id,
             absorbed_id=absorbed_id,
             reason="review_missing_or_changed",
-            message=_STALE,
+            error=_STALE,
         )
     return graph, plan
 
@@ -1188,8 +1213,8 @@ def execute_role_merge(
 
     Returns:
         On success `{"survivor_id", "absorbed_id", "merged": True}`. On any expected failure
-        `{"error": <short message without internal detail>}`; this function does not raise for
-        them.
+        `{"error": {"code", "message"}}` with a message free of internal detail; this function does
+        not raise for them.
 
     Side Effects:
         Writes an `applied` `role.merge` audit row, then one gateway group that moves the absorbed
@@ -1213,7 +1238,7 @@ def execute_role_merge(
             survivor_id=survivor_id,
             absorbed_id=absorbed_id,
             reason="actor_not_authorised",
-            message=_NOT_AUTHORISED,
+            error=_NOT_AUTHORISED,
         )
     replanned = _replan_role_merge(
         row, config, dependencies, survivor_id=survivor_id, absorbed_id=absorbed_id, digest=digest
@@ -1326,9 +1351,9 @@ def _write_release_after_audit(
             policy_id=plan.preview.policy_id,
         )
     except GraphCleanupStaleStateError:
-        reason, message = "graph_guard_missed", _STALE
+        reason, error = "graph_guard_missed", _STALE
     except GraphCleanupPersistenceError:
-        reason, message = "graph_write_failed", _RELEASE_WRITE_FAILED
+        reason, error = "graph_write_failed", _RELEASE_WRITE_FAILED
     else:
         _log(row, "succeeded")
         return {
@@ -1343,7 +1368,7 @@ def _write_release_after_audit(
         )
     except _AUDIT_ERRORS as exc:
         _log(row, "failed", f"failed_row_not_recorded:{type(exc).__name__}")
-    return _error(message)
+    return _error(error)
 
 
 def execute_release_governance(
@@ -1363,8 +1388,8 @@ def execute_release_governance(
 
     Returns:
         On success `{"capability_id", "policy_id", "released": True}`. On any expected failure
-        `{"error": <short message without internal detail>}`; this function does not raise for
-        them.
+        `{"error": {"code", "message"}}` with a message free of internal detail; this function does
+        not raise for them.
 
     Side Effects:
         Writes an `applied` `capability.release_governance` audit row, then one gateway group
@@ -1385,7 +1410,7 @@ def execute_release_governance(
         plan = plan_release_governance(read_release_state(graph, capability_id=capability_id))
     except GraphCleanupValidationError as exc:
         _log(row, "failed", "revalidation_rejected")
-        return _error(str(exc))
+        return _error(OutcomeError(_REJECTED_CODE, str(exc)))
     except Exception as exc:  # noqa: BLE001 -- opening/reading the graph may fail in driver-specific ways; the message returned never carries them
         _log(row, "failed", f"graph_unavailable:{type(exc).__name__}")
         return _error(_UNAVAILABLE)
@@ -1659,7 +1684,7 @@ def _refuse_unmerge(
     """
     if kind != "role":
         _log(row, "failed", refusal.log_detail or refusal.reason)
-        return _error(refusal.message)
+        return _error(refusal.error)
     return _refuse_as(
         _ROLE_UNMERGE_REFUSAL,
         row,
@@ -1723,9 +1748,9 @@ def _write_unmerge_after_audit(
     try:
         kind.write(graph, graph_write_target(dependencies, config), audit_event_id, plan)
     except GraphCleanupStaleStateError:
-        reason, message = "graph_guard_missed", _STALE
+        reason, error = "graph_guard_missed", _STALE
     except GraphCleanupPersistenceError:
-        reason, message = "graph_write_failed", _UNMERGE_WRITE_FAILED
+        reason, error = "graph_write_failed", _UNMERGE_WRITE_FAILED
     else:
         _log(row, "succeeded")
         return kind.outcome(plan)
@@ -1734,7 +1759,7 @@ def _write_unmerge_after_audit(
         _record_unmerge_failed(row, dependencies, config, plan=plan, failed_reason=reason)
     except _AUDIT_ERRORS as exc:
         _log(row, "failed", f"failed_row_not_recorded:{type(exc).__name__}")
-    return _error(message)
+    return _error(error)
 
 
 def _replan_unmerge(
@@ -1758,7 +1783,7 @@ def _replan_unmerge(
         graph = dependencies.open_single_tenant_graph(config)
         plan = plan_unmerge(graph, dependencies.audit_store(config), merged_id=merged_id)
     except GraphCleanupValidationError as exc:
-        return _refused(_Refusal("revalidation_rejected", str(exc)))
+        return _refused(_Refusal("revalidation_rejected", OutcomeError(_REJECTED_CODE, str(exc))))
     except _AUDIT_ERRORS as exc:
         _log(row, "failed", f"audit_unreadable:{type(exc).__name__}")
         return _error(_AUDIT_UNREADABLE)
@@ -1794,8 +1819,9 @@ def execute_unmerge(
         On success `{"merged_id", "survivor_id", "unmerged": True, "survivor_added_edges"}`, or for
         a Role `{"merged_id", "survivor_id", "unmerged": True,
         "survivor_obligations_added_since_merge"}`. On any expected failure
-        `{"error": <short message without internal detail>}`; this function does not raise for
-        them. A `kind` other than `capability`, `obligation` or `role` is a malformed approval.
+        `{"error": {"code", "message"}}` with a message free of internal detail; this function does
+        not raise for them. A `kind` other than `capability`, `obligation` or `role` is a malformed
+        approval.
 
     Side Effects:
         Writes an `applied` unmerge audit row, then one gateway group that restores the absorbed
@@ -1996,7 +2022,7 @@ def _replan_capability_split(
         baselines = dependencies.open_baseline_graphs(config)
         plan = plan_capability_split(read_capability_split_state(graph, baselines, x_id))
     except GraphCleanupValidationError as exc:
-        return _refused(_Refusal("revalidation_rejected", str(exc)))
+        return _refused(_Refusal("revalidation_rejected", OutcomeError(_REJECTED_CODE, str(exc))))
     except Exception as exc:  # noqa: BLE001 -- opening/reading the graphs may fail in driver-specific ways; the message returned never carries them
         return _refused(
             _Refusal("graph_unavailable", _UNAVAILABLE, f"graph_unavailable:{type(exc).__name__}")
@@ -2053,9 +2079,9 @@ def _write_split_after_audit(
             created_at=datetime.now(UTC).isoformat(),
         )
     except GraphCleanupStaleStateError:
-        reason, message = "graph_guard_missed", _STALE
+        reason, error = "graph_guard_missed", _STALE
     except GraphCleanupPersistenceError:
-        reason, message = "graph_write_failed", _SPLIT_WRITE_FAILED
+        reason, error = "graph_write_failed", _SPLIT_WRITE_FAILED
     else:
         _log(row, "succeeded")
         return {"x_id": x_id, "a_id": a_id, "split": True}
@@ -2072,7 +2098,7 @@ def _write_split_after_audit(
         )
     except _AUDIT_ERRORS as exc:
         _log(row, "failed", f"failed_row_not_recorded:{type(exc).__name__}")
-    return _error(message)
+    return _error(error)
 
 
 def execute_capability_split(
@@ -2093,9 +2119,9 @@ def execute_capability_split(
 
     Returns:
         On success `{"x_id", "a_id", "split": True}`. On any expected failure
-        `{"error": <short message without internal detail>}`; this function does not raise for
-        them (malformed arguments, lost authority, drift, unavailable graph or audit, failed
-        write).
+        `{"error": {"code", "message"}}` with a message free of internal detail; this function does
+        not raise for them (malformed arguments, lost authority, drift, unavailable graph or audit,
+        failed write).
 
     Side Effects:
         Writes an `applied` `capability.split` audit row, then one gateway group that mints X

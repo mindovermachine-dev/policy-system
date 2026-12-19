@@ -54,7 +54,9 @@ if TYPE_CHECKING:
 _ISSUER = "https://issuer.example.com/"
 _TOOL = "set-catalog-source"
 _ARGS: dict[str, object] = {"url": _OVERRIDE_URL}
-_UNAUTHENTICATED_MESSAGE = "error: this action requires a real authenticated caller"
+_UNAUTHENTICATED_MESSAGE = (
+    "error[unauthenticated]: this action requires a real authenticated caller"
+)
 
 
 @pytest.fixture(name="audit_store")

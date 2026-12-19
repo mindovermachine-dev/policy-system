@@ -44,14 +44,14 @@ _WRITE_CLAUSE = re.compile(r"\b(CREATE|MERGE|DELETE|SET|REMOVE|DROP|FOREACH)\b",
 _WRITE_CLAUSE_REJECTION_MESSAGE = (
     "this command is read-only -- query contains a write clause "
     "(CREATE/MERGE/DELETE/SET/REMOVE/DROP/FOREACH). Not executed."
-)  # returned to the caller verbatim, prefixed with "error: "
+)  # returned to the MCP caller verbatim as the message of an `error[<code>]: ` result
 
 # One cheap, generic, label-agnostic read: no label appears in this query at all, so the
 # label-interpolation allow-list rule does not apply here.
 _SEED_CHECK_QUERY = "MATCH (n) RETURN count(n) AS c LIMIT 1"
 
 _GRAPH_UNSEEDED_DETAIL = "the policy graph has no seeded content yet"
-# returned to the caller verbatim, prefixed with "error: " -- a fixed,
+# returned to the MCP caller verbatim as the message of an `error[<code>]: ` result -- a fixed,
 # sanitized string carrying no host/port/path detail.
 
 

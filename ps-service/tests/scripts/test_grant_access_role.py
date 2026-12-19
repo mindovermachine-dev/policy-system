@@ -95,7 +95,12 @@ class _Handler(BaseHTTPRequestHandler):
         elif service.mode == "server-error":
             self._send(500, b"boom")
         elif service.mode == "tool-error-text":
-            self._send(200, service.tool_result("error: caller is not a SystemOwner", body["id"]))
+            self._send(
+                200,
+                service.tool_result(
+                    "error[access_denied]: caller is not a SystemOwner", body["id"]
+                ),
+            )
         elif service.mode == "sse":
             data = service.tool_result("granted", body["id"]).decode()
             self._send(200, f"event: message\ndata: {data}\n\n".encode(), "text/event-stream")
@@ -201,7 +206,7 @@ def test_tool_error_text_exits_one_with_grant_failed(ps_service: Running, tmp_pa
     result = _run(tmp_path, ps_service.url, *GRANT)
 
     assert result.returncode == 1
-    assert "Grant failed: error: caller is not a SystemOwner" in result.stderr
+    assert "Grant failed: error[access_denied]: caller is not a SystemOwner" in result.stderr
     _assert_no_token_leak(result)
 
 

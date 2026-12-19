@@ -220,7 +220,7 @@ def test_an_id_that_cannot_be_split_is_an_error_and_creates_no_approval(
 
     text = call_tool(_TOOL, {"x_id": _X}, _OFFICER)
 
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert fragment in text
     assert approval_row_count(pending) == 0
     assert _snapshot(rig) == before

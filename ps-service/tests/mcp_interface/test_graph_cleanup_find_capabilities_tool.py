@@ -144,7 +144,7 @@ def test_unreachable_graph_returns_the_sanitised_error(monkeypatch: pytest.Monke
     with _actor(_OFFICER):
         text = _call("find-capability-merge-candidates")
 
-    assert text == "error: the policy graph database is not reachable"
+    assert text == "error[graph_unavailable]: the policy graph database is not reachable"
 
 
 @pytest.mark.parametrize("bad", [0.5, 0.2, 1.01])

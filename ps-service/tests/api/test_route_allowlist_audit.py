@@ -43,7 +43,7 @@ second, still-active gate -- not a silent bypass -- by hitting the real
 `create_app()` composition root's `/mcp/` mount directly with no
 `Authorization` header and confirming the *inner* gate still rejects it,
 with the MCP-side rejection shape (a `WWW-Authenticate: Bearer ...` header;
-the MCP SDK's own body shape, not REST's `_error_body` JSON -- see
+the MCP SDK's own body shape, not REST's `error_body` JSON -- see
 `tests/mcp_interface/test_mcp_auth.py`, for the same observed
 shape).
 
@@ -339,7 +339,7 @@ def test_mcp_mount_rejects_unauthenticated_request_via_its_own_sdk_gate(
 
     # The MCP SDK's own `RequireAuthMiddleware` rejects this before the `initialize`
     # handshake ever completes -- observed shape per `test_mcp_auth.py`:
-    # 401 with a `WWW-Authenticate: Bearer ...` header, not REST's `_error_body` JSON
+    # 401 with a `WWW-Authenticate: Bearer ...` header, not REST's `error_body` JSON
     # shape (the two gates are deliberately allowed to differ).
     assert response.status_code == 401
     assert response.headers["www-authenticate"].startswith("Bearer ")

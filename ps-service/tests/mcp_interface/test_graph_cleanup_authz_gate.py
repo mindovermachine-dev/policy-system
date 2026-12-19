@@ -54,8 +54,8 @@ _TOOLS: list[tuple[str, dict[str, object]]] = [
 
 _OWNER = "existing-system-owner"
 _ISSUER = "https://issuer.example.com/"
-_ACCESS_DENIED = "error: You do not have the required access role for this action."
-_UNAUTHENTICATED = "error: graph cleanup requires a real authenticated caller"
+_ACCESS_DENIED = "error[access_denied]: You do not have the required access role for this action."
+_UNAUTHENTICATED = "error[unauthenticated]: graph cleanup requires a real authenticated caller"
 
 
 @contextlib.contextmanager
@@ -155,5 +155,8 @@ def test_store_outage_fails_closed(
     with _verified_actor("caller"):
         text = _call(name, args)
 
-    assert text == "error: The authorization store is temporarily unavailable."
+    assert text == (
+        "error[authorization_store_unavailable]: "
+        "The authorization store is temporarily unavailable."
+    )
     assert opener.calls == 0

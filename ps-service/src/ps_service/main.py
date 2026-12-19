@@ -31,6 +31,7 @@ from starlette.requests import Request
 from ps_service.api.enrolment_done import ENROLMENT_DONE_PATH
 from ps_service.api.error_handlers import (
     _make_verbatim_handler,  # pyright: ignore[reportPrivateUsage]  # shared body-shaping helper; reused so the 413 body matches every other ApiError's shape exactly
+    error_body,
     register_exception_handlers,
 )
 from ps_service.api.errors import RequestBodyTooLargeError
@@ -197,13 +198,18 @@ _REPLAY_GATE_EXEMPT_PATHS = frozenset(
 )
 _REPLAY_GATE_EXEMPT_PREFIX = "/.well-known/"
 _REPLAY_GATE_RETRY_AFTER_SECONDS = "5"
+_REPLAY_GATE_CODE = "service_not_ready"
+_REPLAY_GATE_MESSAGE = (
+    "PS Service is starting and not ready yet; retry after the Retry-After interval."
+)
 
 
 class _ReplayReadGateMiddleware:
     """Pure ASGI middleware that serves nothing graph-related while the startup replay runs.
 
     While `graph_replay` is unhealthy a graph may be empty or half rebuilt, so any request that
-    could read it gets `503` with the status-only `/readyz` body. Exempt: `/livez`, `/readyz`,
+    could read it gets `503` with the API's error body (code `service_not_ready`) and a
+    `Retry-After` header. Exempt: `/livez`, `/readyz`,
     `/status`, `/metrics`, the `/.well-known/` metadata and the enrolment done page `/enrolled`,
     the only paths that are unauthenticated (or, for `/status`, verify an optional token in their
     own handler) and graph-free. The done page is exempt because a first passkey enrolment
@@ -237,7 +243,9 @@ class _ReplayReadGateMiddleware:
             response = JSONResponse(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 headers={"Retry-After": _REPLAY_GATE_RETRY_AFTER_SECONDS},
-                content={"status": "not_ready"},
+                content=error_body(
+                    code=_REPLAY_GATE_CODE, message=_REPLAY_GATE_MESSAGE, run_id=None
+                ),
             )
             await response(scope, receive, send)
             return

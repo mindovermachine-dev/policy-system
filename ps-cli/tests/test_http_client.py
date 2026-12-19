@@ -231,7 +231,7 @@ class TestIngestInternal:
 
         Confirmed by reading ps_service/api/routes.py's
         _INTERNAL_NOT_IMPLEMENTED_MESSAGE constant and ps_service/api/
-        error_handlers.py's _API_ERROR_SPECS entry for
+        error_codes.py's API_ERROR_CODES entry for
         InternalIngestionNotImplementedError -- read-only reference, this test
         does not import from ps_service. Asserts PsCliError carries that exact
         message and the run_id.
@@ -522,6 +522,62 @@ def _make_status_handler(
 
 def _anonymous_client(handler: Callable[[httpx.Request], httpx.Response]) -> PsServiceClient:
     return PsServiceClient(_SERVICE_URL, transport=httpx.MockTransport(handler))
+
+
+class TestServiceWideErrorBodies:
+    """The bodies PS Service sends outside any route handler render as the server's error."""
+
+    @pytest.mark.parametrize(
+        ("status_code", "body", "headers", "expected"),
+        [
+            pytest.param(
+                503,
+                {
+                    "error": {
+                        "code": "service_not_ready",
+                        "message": "PS Service is starting and not ready yet; "
+                        "retry after the Retry-After interval.",
+                        "failing_stage": None,
+                    },
+                    "run_id": None,
+                },
+                {"retry-after": "5"},
+                "PS Service reported service_not_ready: PS Service is starting and not ready "
+                "yet; retry after the Retry-After interval.",
+                id="replay-gate-503",
+            ),
+            pytest.param(
+                404,
+                {
+                    "error": {"code": "not_found", "message": "Not Found.", "failing_stage": None},
+                    "run_id": None,
+                },
+                {},
+                "PS Service reported not_found: Not Found.",
+                id="unknown-route-404",
+            ),
+        ],
+    )
+    def test_renders_the_code_and_message_without_a_run_id_hint(
+        self,
+        status_code: int,
+        body: dict[str, object],
+        headers: dict[str, str],
+        expected: str,
+    ) -> None:
+        """The service's code and message are shown, not the generic HTTP status fallback."""
+
+        def _handler(request: httpx.Request) -> httpx.Response:
+            del request
+            return httpx.Response(status_code, json=body, headers=headers)
+
+        client = PsServiceClient(_SERVICE_URL, transport=httpx.MockTransport(_handler))
+
+        with pytest.raises(PsCliError) as excinfo:
+            client.export_instrument("CRA-1.0")
+
+        assert excinfo.value.msg == expected
+        assert excinfo.value.hint is None
 
 
 class TestGetStatus:

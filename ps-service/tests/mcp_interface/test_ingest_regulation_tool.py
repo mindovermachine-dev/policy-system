@@ -1407,7 +1407,9 @@ def test_mcp_existing_celex_returns_error_string_naming_existing_short_name(
     result = _call_ingest_regulation(_CELEX, "othername")
 
     assert result.is_error is False
-    assert _text(result) == f"error: CELEX {_CELEX} is already ingested as short_name 'cra'"
+    assert _text(result) == (
+        f"error[celex_already_ingested]: CELEX {_CELEX} is already ingested as short_name 'cra'"
+    )
     assert fake.recorder.calls == []
 
 
@@ -1429,7 +1431,9 @@ def test_mcp_celex_check_graph_failure_returns_stage_error(
     result = _call_ingest_regulation(_CELEX, _SHORT_NAME)
 
     assert result.is_error is False
-    assert _text(result) == "error: celex_check stage failed: celex_check failed"
+    assert _text(result) == (
+        "error[pipeline_stage_failed]: celex_check stage failed: celex_check failed"
+    )
     assert fake.recorder.calls == []
 
 
@@ -1453,7 +1457,8 @@ def test_short_name_collision_with_an_already_ingested_different_celex_is_reject
 
     assert result.is_error is False
     assert _text(result) == (
-        f"error: short_name '{given_short_name.upper()}' is already claimed by CELEX 32024R0001"
+        "error[short_name_collision]: "
+        f"short_name '{given_short_name.upper()}' is already claimed by CELEX 32024R0001"
     )
     assert fake.recorder.calls == []
 
@@ -1516,7 +1521,8 @@ def test_non_curated_celex_repeated_ingestion_with_drifting_titles_resolves_iden
     assert first_body["outcome"] == "fresh"
     assert first_body["regulatory_instrument_id"] == f"{given_short_name.upper()}-1.0"
     assert _text(second) == (
-        f"error: CELEX {_NONCURATED_CELEX} is already ingested as short_name "
+        "error[celex_already_ingested]: "
+        f"CELEX {_NONCURATED_CELEX} is already ingested as short_name "
         f"'{given_short_name.upper()}'"
     )
 
@@ -1579,9 +1585,9 @@ def test_rest_and_mcp_return_identical_outcomes_for_the_same_request(
 ) -> None:
     """``POST /ingestions`` and the ``ingest-regulation`` MCP tool both
     call ``resolve_ingestion_entry``, so for the same CELEX/short_name and the same graph and
-    Cellar state they accept or reject identically -- the MCP ``error: <message>`` string
-    equals the REST error body's own message, and an accepted request yields the same
-    instrument id, source, outcome and stage list.
+    Cellar state they accept or reject identically -- the MCP ``error[<code>]: <message>``
+    string carries the REST error body's own code and message, and an accepted request yields
+    the same instrument id, source, outcome and stage list.
     """
     scenario = _PARITY_SCENARIOS[scenario_id]
     _configure_complete_llm_env(monkeypatch)
@@ -1629,7 +1635,7 @@ def test_rest_and_mcp_return_identical_outcomes_for_the_same_request(
             if error.get("failing_stage")
             else error["message"]
         )
-        assert mcp_text == f"error: {expected_message}"
+        assert mcp_text == f"error[{error['code']}]: {expected_message}"
         assert mcp_fake.recorder.order == rest_fake.recorder.order == []
 
 
@@ -1657,7 +1663,7 @@ def test_non_curated_celex_not_found_on_cellar_returns_catalog_identifier_not_fo
 
     assert result.is_error is False
     expected = f"CELEX {_NONCURATED_CELEX!r} does not exist on Cellar/ELI."
-    assert _text(result) == f"error: {expected}"
+    assert _text(result) == f"error[catalog_identifier_not_found]: {expected}"
     assert fake.recorder.calls == []
 
 
@@ -1685,7 +1691,8 @@ def test_ingestion_config_incomplete_returns_named_error_before_any_stage_runs(
 
     assert result.is_error is False
     assert _text(result) == (
-        "error: ingestion configuration incomplete: llm_interface_model, "
+        "error[ingestion_config_incomplete]: "
+        "ingestion configuration incomplete: llm_interface_model, "
         "llm_interface_embed_model, company_merge_capability_merge_threshold, "
         "company_merge_capability_review_threshold, company_merge_role_review_threshold not set"
     )
@@ -1720,7 +1727,9 @@ def test_pipeline_stage_error_surfaces_verbatim_with_sanitised_reason(
     result = _call_ingest_regulation(_CELEX, _SHORT_NAME)
 
     assert result.is_error is False
-    assert _text(result) == "error: extraction stage failed: extraction failed"
+    assert _text(result) == (
+        "error[pipeline_stage_failed]: extraction stage failed: extraction failed"
+    )
     assert fixture.stage_order == ["ingestion", "extraction"]
     # The real ingest stage genuinely completed (RegulatoryInstrument
     # registered in the native graph) before extraction genuinely failed --
@@ -1748,7 +1757,7 @@ def test_llm_interface_unhealthy_returns_named_error_without_opening_any_graph(
     result = _call_ingest_regulation(_CELEX, _SHORT_NAME)
 
     assert result.is_error is False
-    assert _text(result) == "error: LLM Interface is unavailable."
+    assert _text(result) == "error[llm_interface_unavailable]: LLM Interface is unavailable."
     emitter.flush()
     all_lines = read_lines(resolve_default_log_path())
     lines = [
@@ -1786,7 +1795,7 @@ def test_graph_unavailable_returns_named_error_when_native_graph_open_fails(
     result = _call_ingest_regulation(_CELEX, _SHORT_NAME)
 
     assert result.is_error is False
-    assert _text(result) == "error: the policy graph database is not reachable"
+    assert _text(result) == "error[graph_unavailable]: the policy graph database is not reachable"
     assert fake.recorder.calls == []
 
 
@@ -1821,7 +1830,7 @@ def test_collision_check_graph_unreachable_returns_graph_unavailable_error_witho
     result = _call_ingest_regulation(_CELEX, _SHORT_NAME)
 
     assert result.is_error is False
-    assert _text(result) == "error: the policy graph database is not reachable"
+    assert _text(result) == "error[graph_unavailable]: the policy graph database is not reachable"
     assert fake.recorder.calls == []
 
 
@@ -1850,7 +1859,9 @@ def test_collision_check_query_failure_surfaces_as_pipeline_stage_error_not_grap
     result = _call_ingest_regulation(_CELEX, _SHORT_NAME)
 
     assert result.is_error is False
-    assert _text(result) == "error: collision_check stage failed: collision_check failed"
+    assert _text(result) == (
+        "error[pipeline_stage_failed]: collision_check stage failed: collision_check failed"
+    )
     assert fake.recorder.calls == []
 
 
@@ -1884,7 +1895,7 @@ def test_residual_unexpected_exception_returns_generic_error_and_logs_detail(
     result = _call_ingest_regulation(_CELEX, _SHORT_NAME)
 
     assert result.is_error is False
-    assert _text(result) == "error: an unexpected error occurred"
+    assert _text(result) == "error[internal_error]: an unexpected error occurred"
     emitter.flush()
     all_lines = read_lines(resolve_default_log_path())
     lines = [
@@ -2051,7 +2062,7 @@ def test_failed_call_under_a_real_verified_token_logs_no_principal(
             client, token=token, celex=_CELEX, short_name=_SHORT_NAME
         )
 
-    assert result_text == "error: LLM Interface is unavailable."
+    assert result_text == "error[llm_interface_unavailable]: LLM Interface is unavailable."
     assert fake.recorder.calls == []
 
     emitter.flush()

@@ -385,7 +385,7 @@ def _call_cypher(query: str) -> CallToolResult:
 
 def _cypher_body(result: CallToolResult) -> dict[str, object]:
     text = _text(result)
-    assert not text.startswith("error:"), text
+    assert not text.startswith("error["), text
     return cast("dict[str, object]", json.loads(text))
 
 
@@ -584,7 +584,9 @@ def test_scenario_4_governing_draft_not_caller_owned_reports_access_denied(
     assert get_result.is_error is False
     assert json.loads(_text(get_result))["owner_subject"] == _OTHER_SUBJECT
     assert edit_result.is_error is False
-    assert _text(edit_result) == "error: you do not have access to this Policy"
+    assert _text(edit_result) == (
+        "error[policy_draft_access_denied]: you do not have access to this Policy"
+    )
     # not forkable either (only an approved prior can be forked) --
     # block and report, never a competing `create-policy-draft` call.
     assert handle.write_queries == []
@@ -685,7 +687,8 @@ def test_scenario_5b_fork_from_proposed_prior_reports_named_error(
     assert fork_result.is_error is False
     text = _text(fork_result)
     assert text == (
-        f"error: Policy {_PROPOSED_POLICY_ID!r} cannot be superseded: "
+        "error[policy_supersede_prior_not_approved]: "
+        f"Policy {_PROPOSED_POLICY_ID!r} cannot be superseded: "
         "current status is 'proposed', requires 'approved'"
     )
     # Rejected before `find_existing_policy`/the fork-content read/any write.
@@ -793,7 +796,9 @@ def test_scenario_7b_unowned_draft_fork_is_access_denied_and_not_re_forked(
 
     # Skill state `superseded_by_unowned_draft`: stop, no create-policy-draft.
     assert json.loads(_text(get_result))["owner_subject"] == _OTHER_SUBJECT
-    assert _text(edit_result) == "error: you do not have access to this Policy"
+    assert _text(edit_result) == (
+        "error[policy_draft_access_denied]: you do not have access to this Policy"
+    )
     assert handle.write_queries == []
 
 

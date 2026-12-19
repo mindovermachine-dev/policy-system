@@ -42,6 +42,7 @@ from ps_service.mcp_interface.tool_core import declared_tool as _gated_tool
 from ps_service.mcp_interface.tool_core import gated_actor as _gated_actor
 from ps_service.mcp_interface.tool_core import resolve_authz_actor as _resolve_authz_actor
 from ps_service.mcp_interface.tool_core import run_mcp_action as _run_mcp_action
+from ps_service.mcp_interface.tool_errors import tool_error_from
 from ps_service.mcp_interface.tool_gates import GateEnvironment, register_declared_tools
 
 if TYPE_CHECKING:
@@ -99,7 +100,7 @@ def list_access_roles(environment: GateEnvironment) -> dict[str, object] | str:
         `{"assignments": [{"principal_subject", "principal_issuer", "access_role", "granted_at",
         "granted_by_subject", "granted_by_issuer"}, ...], "system_owner_floor_warning": bool}`.
 
-    Errors (returned as a string beginning `error: `, never raised):
+    Errors (returned as a string beginning `error[<code>]: `, never raised):
         - The caller has no real authenticated session.
         - The caller lacks the required role.
         - The authorization store cannot be reached.
@@ -108,7 +109,7 @@ def list_access_roles(environment: GateEnvironment) -> dict[str, object] | str:
     Side Effects:
         Reads the authorization store. The first-ever call also writes the bootstrap assignments and
         their audit events. The call is logged.
-        A caller refused by the role gate gets the unchanged `error: ` string and one
+        A caller refused by the role gate gets the unchanged `error[<code>]: ` string and one
         best-effort `access.gate` audit row for this operation; no row is written for a caller
         with no verified identity.
     """
@@ -120,7 +121,7 @@ def list_access_roles(environment: GateEnvironment) -> dict[str, object] | str:
         try:
             result = list_assignments(actor, store=store)
         except AuthorizationStoreUnavailableError as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         return {
             "assignments": [_assignment_to_dict(row) for row in result.assignments],
             "system_owner_floor_warning": result.system_owner_floor_warning,
@@ -162,7 +163,7 @@ def grant_access_role(  # noqa: D417  # `environment` is injected by the server 
     Returns:
         `{"principal_subject", "access_role", "granted_by_subject", "system_owner_floor_warning"}`.
 
-    Errors (returned as a string beginning `error: `, never raised):
+    Errors (returned as a string beginning `error[<code>]: `, never raised):
         - The caller has no real authenticated session.
         - `access_role` is not grantable.
         - The caller lacks the role the grant requires.
@@ -190,7 +191,7 @@ def grant_access_role(  # noqa: D417  # `environment` is injected by the server 
                 issuer=issuer,
             )
         except _GRANT_REVOKE_ERRORS as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         return {
             "principal_subject": principal_subject,
             "access_role": access_role,
@@ -227,7 +228,7 @@ def revoke_access_role(  # noqa: D417  # `environment` is injected by the server
     Returns:
         `{"principal_subject", "access_role", "revoked_by_subject", "system_owner_floor_warning"}`.
 
-    Errors (returned as a string beginning `error: `, never raised):
+    Errors (returned as a string beginning `error[<code>]: `, never raised):
         - The caller has no real authenticated session.
         - `access_role` is not one of the four managed roles.
         - The caller lacks the role the revocation requires.
@@ -257,7 +258,7 @@ def revoke_access_role(  # noqa: D417  # `environment` is injected by the server
                 issuer=issuer,
             )
         except _GRANT_REVOKE_ERRORS as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         return {
             "principal_subject": principal_subject,
             "access_role": access_role,
@@ -349,7 +350,7 @@ def list_audit_events(  # noqa: D417, PLR0913, PLR0917 -- every parameter is an 
         "resource_id", "outcome", "details"}, ...], "next_cursor": str | None}`; `next_cursor` is
         `None` once no further events remain.
 
-    Errors (returned as a string beginning `error: `, never raised):
+    Errors (returned as a string beginning `error[<code>]: `, never raised):
         - The caller has no real authenticated session.
         - The caller lacks the required role.
         - A filter, `page_size` or `cursor` is invalid, including a disallowed `details` key.
@@ -358,7 +359,7 @@ def list_audit_events(  # noqa: D417, PLR0913, PLR0917 -- every parameter is an 
 
     Side Effects:
         Reads the audit trail; nothing is written. The call is logged.
-        A caller refused by the role gate gets the unchanged `error: ` string and one
+        A caller refused by the role gate gets the unchanged `error[<code>]: ` string and one
         best-effort `access.gate` audit row for this operation; no row is written for a caller
         with no verified identity.
     """
@@ -388,7 +389,7 @@ def list_audit_events(  # noqa: D417, PLR0913, PLR0917 -- every parameter is an 
                 audit_store=audit_store,
             )
         except _LIST_AUDIT_EVENTS_ERRORS as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         return {
             "events": [_audit_event_to_dict(row) for row in page.events],
             "next_cursor": page.next_cursor,
@@ -440,7 +441,7 @@ def verify_audit_log(environment: GateEnvironment) -> dict[str, object] | str:
         `{"kind": "head_mismatch", "head_chain_seq"}` means every remaining row verifies but
         the newest rows are gone (the tail was truncated).
 
-    Errors (returned as a string beginning `error: `, never raised):
+    Errors (returned as a string beginning `error[<code>]: `, never raised):
         - The caller has no real authenticated session.
         - The caller lacks the required role.
         - The audit or authorization store cannot be reached.
@@ -450,7 +451,7 @@ def verify_audit_log(environment: GateEnvironment) -> dict[str, object] | str:
         Reads the audit trail; nothing is written. The call is logged. The check is
         tamper-evident, not tamper-proof: a database superuser who rewrites the whole chain and
         its head consistently is not detected.
-        A caller refused by the role gate gets the unchanged `error: ` string and one
+        A caller refused by the role gate gets the unchanged `error[<code>]: ` string and one
         best-effort `access.gate` audit row for this operation; no row is written for a caller
         with no verified identity.
     """
@@ -465,7 +466,7 @@ def verify_audit_log(environment: GateEnvironment) -> dict[str, object] | str:
                 actor, access_role_store=access_role_store, audit_store=audit_store
             )
         except _VERIFY_AUDIT_LOG_ERRORS as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         return {
             "intact": verification.intact,
             "rows_checked": verification.rows_checked,

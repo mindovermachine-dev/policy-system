@@ -602,7 +602,7 @@ def test_the_approval_status_path_is_no_longer_routed() -> None:
     response = TestClient(app).get(f"/near-misses/approvals/{uuid.uuid4()}")
 
     assert response.status_code in (404, 405)
-    assert "error" not in response.json()
+    assert response.json()["error"]["code"] in ("not_found", "method_not_allowed")
     assert not [p for p in app.openapi()["paths"] if p.startswith("/near-misses/approvals")]
 
 

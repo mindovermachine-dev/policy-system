@@ -166,7 +166,7 @@ def test_error_string_returned_verbatim(emitter: LogEmitter) -> None:
         "MATCH (n) RETURN n", graph=fake, emitter=emitter, timeout_ms=5000, row_cap=1000
     )
 
-    assert result == "error: boom"
+    assert result == "error[query_failed]: boom"
 
 
 def test_success_dict_not_rewrapped_or_truncated(emitter: LogEmitter) -> None:
@@ -200,7 +200,7 @@ def test_write_clause_rejected_and_graph_query_never_called(emitter: LogEmitter)
         "CREATE (n) RETURN n", graph=fake, emitter=emitter, timeout_ms=5000, row_cap=1000
     )
 
-    assert result == f"error: {_WRITE_CLAUSE_REJECTION_MESSAGE}"
+    assert result == f"error[write_clause_rejected]: {_WRITE_CLAUSE_REJECTION_MESSAGE}"
     assert fake.calls == []
 
 
@@ -211,7 +211,7 @@ def test_falkordb_execution_error_surfaced_verbatim(emitter: LogEmitter) -> None
         "MATCH (n RETURN n", graph=fake, emitter=emitter, timeout_ms=5000, row_cap=1000
     )
 
-    assert result == "error: syntax error at offset 4"
+    assert result == "error[query_failed]: syntax error at offset 4"
     assert isinstance(result, str)
     assert "Traceback" not in result
 

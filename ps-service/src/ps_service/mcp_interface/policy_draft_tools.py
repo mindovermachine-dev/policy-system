@@ -11,7 +11,8 @@ Business Rules:
     - Draft authoring is gated by the policy-author and draft-access gates.
     - A typed `fields` or `standards` argument is validated against the tool's input schema before
       the tool runs; a malformed one is rejected there and never reaches the tool body. Domain
-      failures are returned as `error: <message>` strings, never raised across the MCP boundary.
+      failures are returned as `error[<code>]: <message>` strings, never raised across the MCP
+      boundary.
 """
 
 from __future__ import annotations
@@ -44,6 +45,7 @@ from ps_service.mcp_interface.tool_core import (
     resolve_policy_lifecycle_actor as _resolve_policy_lifecycle_actor,
 )
 from ps_service.mcp_interface.tool_core import run_mcp_action as _run_mcp_action
+from ps_service.mcp_interface.tool_errors import tool_error_from
 from ps_service.mcp_interface.tool_gates import (
     GateEnvironment,
     ToolGate,
@@ -137,7 +139,7 @@ def create_policy_draft(  # noqa: D417  # `environment` is injected by the serve
         `governed_capability_ids`
         is empty when none are governed or on an amendment.
 
-    Errors (returned as a string beginning `error: `, never raised):
+    Errors (returned as a string beginning `error[<code>]: `, never raised):
         - The caller has no real authenticated session.
         - `supersedes_policy_id` names no Policy, or a Policy that is not `approved`.
         - A `capability_ids` entry names no Capability or one that is already governed; nothing is
@@ -160,7 +162,7 @@ def create_policy_draft(  # noqa: D417  # `environment` is injected by the serve
         try:
             graph = _resolve_graph(config, environment=environment)
         except McpGraphUnavailableError as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         audit_store = environment.audit_store_factory(config)
         try:
             # Fail closed before any read or write: no write path, no lifecycle write.
@@ -177,7 +179,7 @@ def create_policy_draft(  # noqa: D417  # `environment` is injected by the serve
                 graph_name=config.falkordb_graph,
             )
         except _CREATE_POLICY_DRAFT_ERRORS as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         return {
             "policy_id": result.policy_id,
             "title": result.title,
@@ -228,7 +230,7 @@ def update_policy_draft(  # noqa: D417  # `environment` is injected by the serve
         `{"policy_id", "updated_fields"}`, where `updated_fields` is every key supplied in `fields`,
         sorted.
 
-    Errors (returned as a string beginning `error: `, never raised):
+    Errors (returned as a string beginning `error[<code>]: `, never raised):
         - The caller has no real authenticated session.
         - No Policy has `policy_id`.
         - The caller is neither the owner nor a `SystemOwner` or `SystemAdmin`.
@@ -249,7 +251,7 @@ def update_policy_draft(  # noqa: D417  # `environment` is injected by the serve
         try:
             graph = _resolve_graph(config, environment=environment)
         except McpGraphUnavailableError as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         access_role_store = environment.access_role_store(config)
         try:
             # Fail closed before any read or write: no write path, no draft edit.
@@ -264,7 +266,7 @@ def update_policy_draft(  # noqa: D417  # `environment` is injected by the serve
                 graph_name=config.falkordb_graph,
             )
         except _UPDATE_POLICY_DRAFT_ERRORS as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         return {
             "policy_id": result.policy_id,
             "updated_fields": list(result.updated_fields),
@@ -314,7 +316,7 @@ def add_standard_to_draft(  # noqa: D417  # `environment` is injected by the ser
         `{"standard_id", "policy_id", "title", "status"}`; `standard_id` can be used in later calls
         immediately.
 
-    Errors (returned as a string beginning `error: `, never raised):
+    Errors (returned as a string beginning `error[<code>]: `, never raised):
         - The caller has no real authenticated session.
         - No Policy has `policy_id`.
         - The caller is neither the owner nor a `SystemOwner` or `SystemAdmin`.
@@ -334,7 +336,7 @@ def add_standard_to_draft(  # noqa: D417  # `environment` is injected by the ser
         try:
             graph = _resolve_graph(config, environment=environment)
         except McpGraphUnavailableError as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         access_role_store = environment.access_role_store(config)
         try:
             # Fail closed before any read or write: no write path, no draft write.
@@ -350,7 +352,7 @@ def add_standard_to_draft(  # noqa: D417  # `environment` is injected by the ser
                 graph_name=config.falkordb_graph,
             )
         except _ADD_STANDARD_TO_DRAFT_ERRORS as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         return {
             "standard_id": result.standard_id,
             "policy_id": result.policy_id,
@@ -399,7 +401,7 @@ def update_standard_draft(  # noqa: D417  # `environment` is injected by the ser
     Returns:
         `{"standard_id", "policy_id", "title", "status"}`.
 
-    Errors (returned as a string beginning `error: `, never raised):
+    Errors (returned as a string beginning `error[<code>]: `, never raised):
         - The caller has no real authenticated session.
         - No Standard has `standard_id`.
         - The caller is neither the parent Policy's owner nor a `SystemOwner` or `SystemAdmin`.
@@ -419,7 +421,7 @@ def update_standard_draft(  # noqa: D417  # `environment` is injected by the ser
         try:
             graph = _resolve_graph(config, environment=environment)
         except McpGraphUnavailableError as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         access_role_store = environment.access_role_store(config)
         try:
             # Fail closed before any read or write: no write path, no draft write.
@@ -434,7 +436,7 @@ def update_standard_draft(  # noqa: D417  # `environment` is injected by the ser
                 graph_name=config.falkordb_graph,
             )
         except _UPDATE_STANDARD_DRAFT_ERRORS as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         return {
             "standard_id": result.standard_id,
             "policy_id": result.policy_id,
@@ -493,7 +495,7 @@ def add_control_to_draft(  # noqa: D417  # `environment` is injected by the serv
         `{"control_id", "standard_id", "policy_id", "title", "status"}`; `control_id` can be used in
         later calls immediately.
 
-    Errors (returned as a string beginning `error: `, never raised):
+    Errors (returned as a string beginning `error[<code>]: `, never raised):
         - The caller has no real authenticated session.
         - No Standard has `standard_id`.
         - The caller is neither the parent Policy's owner nor a `SystemOwner` or `SystemAdmin`.
@@ -513,7 +515,7 @@ def add_control_to_draft(  # noqa: D417  # `environment` is injected by the serv
         try:
             graph = _resolve_graph(config, environment=environment)
         except McpGraphUnavailableError as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         access_role_store = environment.access_role_store(config)
         try:
             # Fail closed before any read or write: no write path, no draft write.
@@ -530,7 +532,7 @@ def add_control_to_draft(  # noqa: D417  # `environment` is injected by the serv
                 graph_name=config.falkordb_graph,
             )
         except _ADD_CONTROL_TO_DRAFT_ERRORS as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         return {
             "control_id": result.control_id,
             "standard_id": result.standard_id,
@@ -583,7 +585,7 @@ def update_control_draft(  # noqa: D417  # `environment` is injected by the serv
     Returns:
         `{"control_id", "standard_id", "policy_id", "title", "status"}`.
 
-    Errors (returned as a string beginning `error: `, never raised):
+    Errors (returned as a string beginning `error[<code>]: `, never raised):
         - The caller has no real authenticated session.
         - No Control has `control_id`.
         - The caller is neither the root Policy's owner nor a `SystemOwner` or `SystemAdmin`.
@@ -603,7 +605,7 @@ def update_control_draft(  # noqa: D417  # `environment` is injected by the serv
         try:
             graph = _resolve_graph(config, environment=environment)
         except McpGraphUnavailableError as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         access_role_store = environment.access_role_store(config)
         try:
             # Fail closed before any read or write: no write path, no draft write.
@@ -618,7 +620,7 @@ def update_control_draft(  # noqa: D417  # `environment` is injected by the serv
                 graph_name=config.falkordb_graph,
             )
         except _UPDATE_CONTROL_DRAFT_ERRORS as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         return {
             "control_id": result.control_id,
             "standard_id": result.standard_id,

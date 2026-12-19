@@ -390,7 +390,11 @@ def test_a_failed_applied_audit_write_means_no_graph_write_and_a_fixed_message(
     outcome = run_role_merge(rig, row=row)
 
     assert outcome == {
-        "error": "the merge was not performed because it could not be audited; nothing was changed"
+        "error": {
+            "code": "action_not_audited",
+            "message": "the merge was not performed because it could not be audited; nothing was "
+            "changed",
+        }
     }
     assert not any(leak in str(outcome) for leak in _LEAKS)
     assert rig.audit.rows == []
@@ -414,7 +418,10 @@ def test_an_unreachable_graph_at_sign_time_is_a_fixed_message_with_a_failed_row(
     outcome = run_role_merge(rig, row=row, dependencies=deps)
 
     assert outcome == {
-        "error": "the policy graph database could not be reached; nothing was changed"
+        "error": {
+            "code": "graph_unavailable",
+            "message": "the policy graph database could not be reached; nothing was changed",
+        }
     }
     assert not any(leak in str(outcome) for leak in _LEAKS)
     assert _only_failed_row(rig)["reason_code"] == "graph_unavailable"

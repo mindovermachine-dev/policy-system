@@ -16,7 +16,7 @@ class McpGraphUnavailableError(Exception):
     error while constructing its client, or when the `PS_FALKORDB_*` configuration is invalid. The
     message is deliberately generic: host, port, driver and environment-variable detail must not
     cross
-    the MCP boundary. Tools catch it and return a fixed `error: ` string to the client.
+    the MCP boundary. Tools catch it and return a fixed `error[<code>]: ` string to the client.
     """
 
 

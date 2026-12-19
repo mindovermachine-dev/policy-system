@@ -105,7 +105,9 @@ def test_the_local_test_bypass_is_refused_before_any_verification(
     result = _call()  # no AccessToken bound: the local-test bypass
 
     assert result.is_error is False
-    assert _text(result) == "error: access-role management requires a real authenticated caller"
+    assert _text(result) == (
+        "error[unauthenticated]: access-role management requires a real authenticated caller"
+    )
     assert audit.verify_calls == []
 
 
@@ -120,7 +122,9 @@ def test_a_caller_with_no_access_role_is_rejected_and_nothing_is_verified(
         result = _call()
 
     assert result.is_error is False
-    assert _text(result) == "error: You do not have the required access role for this action."
+    assert _text(result) == (
+        "error[access_denied]: You do not have the required access role for this action."
+    )
     assert audit.verify_calls == []
 
 
@@ -137,7 +141,9 @@ def test_a_policy_manager_only_caller_is_rejected_and_nothing_is_verified(
     with _verified_actor(sub=_MANAGER):
         result = _call()
 
-    assert _text(result) == "error: You do not have the required access role for this action."
+    assert _text(result) == (
+        "error[access_denied]: You do not have the required access role for this action."
+    )
     assert audit.verify_calls == []
 
 
@@ -233,7 +239,10 @@ def test_an_unreachable_audit_store_is_a_named_error(monkeypatch: pytest.MonkeyP
     with _verified_actor(sub=_OWNER):
         result = _call()
 
-    assert _text(result) == "error: The authorization store is temporarily unavailable."
+    assert _text(result) == (
+        "error[authorization_store_unavailable]: "
+        "The authorization store is temporarily unavailable."
+    )
 
 
 def test_an_unreachable_role_store_fails_closed_without_verifying(
@@ -244,7 +253,10 @@ def test_an_unreachable_role_store_fails_closed_without_verifying(
     with _verified_actor(sub=_OWNER):
         result = _call()
 
-    assert _text(result) == "error: The authorization store is temporarily unavailable."
+    assert _text(result) == (
+        "error[authorization_store_unavailable]: "
+        "The authorization store is temporarily unavailable."
+    )
     assert audit.verify_calls == []
 
 

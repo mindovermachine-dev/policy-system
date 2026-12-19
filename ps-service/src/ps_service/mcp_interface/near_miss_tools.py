@@ -68,6 +68,7 @@ from ps_service.mcp_interface.tool_core import (
     sanitize_cleanup_graph_open as _sanitize_cleanup_graph_open,
 )
 from ps_service.mcp_interface.tool_core import sanitize_graph_open as _sanitize_graph_open
+from ps_service.mcp_interface.tool_errors import tool_error, tool_error_from
 from ps_service.mcp_interface.tool_gates import GateEnvironment, register_declared_tools
 
 if TYPE_CHECKING:
@@ -145,7 +146,7 @@ def list_near_misses(  # `environment` is injected by the server and hidden from
         none does, and null for a Role review (an Obligation belongs to one Role only). The two
         canonical node ids a review references are deliberately omitted.
 
-    Errors (returned as a string beginning `error: `, never raised):
+    Errors (returned as a string beginning `error[<code>]: `, never raised):
         - The policy graph database cannot be reached, whether opening it or reading the reviews
           and their context; no partial listing is returned.
         - A stored review has a kind with no registered spec; the error names the kind and no
@@ -166,7 +167,7 @@ def list_near_misses(  # `environment` is injected by the server and hidden from
         except McpGraphUnavailableError, redis.exceptions.RedisError:
             return _GRAPH_UNAVAILABLE_MESSAGE
         except ReviewKindUnsupportedError as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         return result.model_dump()
 
     return _run_mcp_action("list-near-misses", _body)
@@ -191,7 +192,7 @@ def resolve_near_miss(  # noqa: D417  # `environment` is injected by the server 
     Returns:
         `{"review_id", "decision"}`.
 
-    Errors (returned as a string beginning `error: `, never raised):
+    Errors (returned as a string beginning `error[<code>]: `, never raised):
         - `review_id` does not exist, was already resolved, or no longer matches two live
           nodes of its kind (stale).
         - The review has a kind with no registered spec; the error names the kind and nothing is
@@ -223,7 +224,7 @@ def resolve_near_miss(  # noqa: D417  # `environment` is injected by the server 
             ReviewKindUnsupportedError,
             AuditTrailUnavailableError,
         ) as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         except McpGraphUnavailableError:
             return _GRAPH_UNAVAILABLE_MESSAGE
         return {"review_id": result.review_id, "decision": result.decision}
@@ -271,8 +272,8 @@ def merge_near_misses(  # noqa: D417  # `environment` is injected by the server 
         "status"}}], "message", "merges": [...]}`; repeat the call with those review ids in
         `acknowledged_review_ids`.
 
-    Errors (returned as a string beginning `error: `, never raised; no approval is created on any
-    error):
+    Errors (returned as a string beginning `error[<code>]: `, never raised; no approval is created
+    on any error):
         - The caller is not an authenticated Compliance Officer.
         - Two selected reviews share a node, a Capability pair is governed by two different
           Policies (use `release-capability-governance`) or has a non-active side; the error names
@@ -286,7 +287,7 @@ def merge_near_misses(  # noqa: D417  # `environment` is injected by the server 
     Side Effects:
         Reads the policy graph and creates one pending approval row with an expiry and writes one
         log entry; the graph is not changed.
-        A caller refused by the role gate gets the unchanged `error: ` string and one
+        A caller refused by the role gate gets the unchanged `error[<code>]: ` string and one
         best-effort `access.gate` audit row for this operation; no row is written for a caller
         with no verified identity.
     """
@@ -313,7 +314,7 @@ def merge_near_misses(  # noqa: D417  # `environment` is injected by the server 
                 "merges": [entry.wire_form() for entry in exc.merges],
             }
         except GraphCleanupValidationError as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         except McpGraphUnavailableError, GraphCleanupPersistenceError:
             return _GRAPH_UNAVAILABLE_MESSAGE
         return {
@@ -352,7 +353,7 @@ def check_near_miss_merges(  # noqa: D417  # `environment` is injected by the se
         merge is not yet known (the signing was interrupted and has not been settled yet); check
         again later, and do not treat it as merged or as failed.
 
-    Errors (returned as a string beginning `error: `, never raised):
+    Errors (returned as a string beginning `error[<code>]: `, never raised):
         - No such pending approval is visible to this caller.
         - The status of a signed batch could not be settled right now (graph or audit trail
           unreachable); try again shortly.
@@ -383,7 +384,9 @@ def check_near_miss_merges(  # noqa: D417  # `environment` is injected by the se
         ):
             return _CLEANUP_APPROVAL_UNSETTLED_MESSAGE
         if status is None:
-            return f"error: no pending approval with id {pending_approval_id!r}"
+            return tool_error(
+                "pending_approval_not_found", f"no pending approval with id {pending_approval_id!r}"
+            )
         return {
             "pending_approval_id": status.pending_approval_id,
             "status": status.status,

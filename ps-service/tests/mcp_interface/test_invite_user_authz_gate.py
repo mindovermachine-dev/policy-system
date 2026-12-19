@@ -128,4 +128,7 @@ def test_store_outage_fails_closed_instead_of_defaulting_or_succeeding(
         result = _call()
 
     assert result.is_error is False
-    assert _text(result) == "error: The authorization store is temporarily unavailable."
+    assert _text(result) == (
+        "error[authorization_store_unavailable]: "
+        "The authorization store is temporarily unavailable."
+    )

@@ -156,7 +156,7 @@ def _events(result: CallToolResult) -> list[dict[str, object]]:
     assert result.is_error is False
     block = result.content[0]
     assert isinstance(block, TextContent)
-    assert not block.text.startswith("error: "), block.text
+    assert not block.text.startswith("error["), block.text
     events: list[dict[str, object]] = json.loads(block.text)["events"]
     return events
 

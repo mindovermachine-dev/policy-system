@@ -46,15 +46,15 @@ is governed.
 
 ## Named states
 
-| Tool result                                                   | Named state to report                                                                  |
-| ------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| the gate and graph errors listed in the discovery table       | the same named states as discovery                                                     |
-| an `error:` saying there is no automatic resolution of the id | "No automatic resolution": check the id against `list-capability-resolutions`          |
-| an `error:` saying the id already exists as a Capability      | "Already a Capability": there is nothing to split                                      |
-| an `error:` saying the id was merged by a cleanup merge       | "Cleanup merge": a cleanup merge is reversed with `unmerge-entities`, not split        |
-| an `error:` saying no regulation baseline holds the id        | "No baseline": X cannot be recreated; report it, never invent its name                 |
-| `acknowledgment_required: true` (no approval created)         | "Acknowledgment needed": show the `message`, get an explicit yes, then repeat the call |
-| `split: true` in the `check-cleanup-approval` outcome         | Done: X is its own Capability and the resolution is gone                               |
-| `outcome.error` of a signed approval                          | Report the message; the approval is spent, so a retry needs a new preview and approval |
+| Tool result                                                                           | Named state to report                                                                  |
+| ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| the gate and graph errors listed in the discovery table                               | the same named states as discovery                                                     |
+| an `error[graph_cleanup_rejected]:` saying there is no automatic resolution of the id | "No automatic resolution": check the id against `list-capability-resolutions`          |
+| an `error[graph_cleanup_rejected]:` saying the id already exists as a Capability      | "Already a Capability": there is nothing to split                                      |
+| an `error[graph_cleanup_rejected]:` saying the id was merged by a cleanup merge       | "Cleanup merge": a cleanup merge is reversed with `unmerge-entities`, not split        |
+| an `error[graph_cleanup_rejected]:` saying no regulation baseline holds the id        | "No baseline": X cannot be recreated; report it, never invent its name                 |
+| `acknowledgment_required: true` (no approval created)                                 | "Acknowledgment needed": show the `message`, get an explicit yes, then repeat the call |
+| `split: true` in the `check-cleanup-approval` outcome                                 | Done: X is its own Capability and the resolution is gone                               |
+| `outcome.error` (`{"code", "message"}`) of a signed approval                          | Report the message; the approval is spent, so a retry needs a new preview and approval |
 
 For every other error and outcome, read `references/error-reference.md`.

@@ -13,13 +13,13 @@ import inspect
 from pathlib import Path
 
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
 import ps_service.api.error_handlers as error_handlers_module
 from ps_service.api.error_handlers import (
-    _error_body,  # pyright: ignore[reportPrivateUsage]  # test drives this module-internal helper directly
     _scrub_text,  # pyright: ignore[reportPrivateUsage]  # test drives this module-internal helper directly
+    error_body,
     is_safe_verbatim,
     register_exception_handlers,
 )
@@ -86,7 +86,7 @@ def test_scrub_text_removes_host_port_and_urls() -> None:
 
 
 def test_error_body_has_the_fixed_shape() -> None:
-    body = _error_body(code="x", message="y", run_id=None, failing_stage="merge")
+    body = error_body(code="x", message="y", run_id=None, failing_stage="merge")
 
     assert body == {
         "error": {"code": "x", "message": "y", "failing_stage": "merge"},
@@ -345,3 +345,46 @@ def test_audit_trail_unavailable_maps_to_503_with_fixed_message() -> None:
     assert body["error"]["message"] == (
         "The audit trail is temporarily unavailable; the operation was not performed."
     )
+
+
+def _build_app_with_one_get_route() -> FastAPI:
+    """A minimal app with one GET route and the real handlers registered."""
+    app = FastAPI()
+    register_exception_handlers(app)
+
+    async def _only_get() -> dict[str, str]:
+        return {"ok": "yes"}
+
+    app.add_api_route("/only-get", _only_get, methods=["GET"])
+    return app
+
+
+def test_unknown_route_answers_404_in_the_error_body_shape() -> None:
+    client = TestClient(_build_app_with_one_get_route())
+
+    response = client.get("/no-such-route?probe=secret-value")
+
+    assert response.status_code == 404
+    assert response.json() == error_body(code="not_found", message="Not Found.", run_id=None)
+
+
+def test_wrong_method_answers_405_in_the_error_body_shape_and_keeps_the_allow_header() -> None:
+    client = TestClient(_build_app_with_one_get_route())
+
+    response = client.delete("/only-get")
+
+    assert response.status_code == 405
+    assert response.json() == error_body(
+        code="method_not_allowed", message="Method Not Allowed.", run_id=None
+    )
+    assert response.headers["allow"] == "GET"
+
+
+def test_http_exception_detail_never_reaches_the_body() -> None:
+    exc = HTTPException(status_code=404, detail="no file at /srv/secret/path for host db:5432")
+    client = TestClient(_build_app_that_raises(exc))
+
+    response = client.get("/boom")
+
+    assert response.status_code == 404
+    assert response.json() == error_body(code="not_found", message="Not Found.", run_id=None)

@@ -12,7 +12,7 @@ here and patched here by tests.
 Business Rules:
     - Ingestion and change-check tools need `ComplianceOfficer`; ingestion status reads and the
       instrument ingestion-status check are plain reads.
-    - A tool failure crosses the MCP boundary as an `error: <message>` string with fixed,
+    - A tool failure crosses the MCP boundary as an `error[<code>]: <message>` string with fixed,
       detail-free wording for infrastructure failures.
 """
 
@@ -90,6 +90,10 @@ from ps_service.mcp_interface.tool_core import resolve_authz_actor as _resolve_a
 from ps_service.mcp_interface.tool_core import resolve_graph as _resolve_graph
 from ps_service.mcp_interface.tool_core import run_mcp_action as _run_mcp_action
 from ps_service.mcp_interface.tool_core import sanitize_graph_open as _sanitize_graph_open
+from ps_service.mcp_interface.tool_errors import (
+    tool_error,
+    tool_error_from,
+)
 from ps_service.mcp_interface.tool_gates import GateEnvironment, register_declared_tools
 from ps_service.metrics import record_ingestion_run
 from ps_service.query_engine import (
@@ -119,7 +123,9 @@ if TYPE_CHECKING:
 # `CatalogIngestionRequest.short_name`, so REST and MCP accept the same names.
 
 # Same wording ps-cli uses for this condition, so both client paths read alike to operators.
-_LLM_INTERFACE_UNAVAILABLE_MESSAGE = "error: LLM Interface is unavailable."
+_LLM_INTERFACE_UNAVAILABLE_MESSAGE = tool_error(
+    "llm_interface_unavailable", "LLM Interface is unavailable."
+)
 
 
 def _sanitize_pipeline_graph_opens(dependencies: PipelineDependencies) -> PipelineDependencies:
@@ -180,7 +186,7 @@ class _PreparedCatalogIngestion:
 
 
 # Domain errors that `_prepare_catalog_ingestion` and `_run_prepared_catalog_ingestion` map to
-# `f"error: {exc}"`, shared by both halves so the map can never drift.
+# `tool_error_from(exc)`, shared by both halves so the map can never drift.
 _CATALOG_INGESTION_ERRORS = (
     CatalogIdentifierNotFoundError,
     CelexAlreadyIngestedError,
@@ -209,8 +215,8 @@ def _prepare_catalog_ingestion(
         config: Resolved service configuration.
 
     Returns:
-        The prepared request, or an `error: ` string for a mapped domain error (identifier not
-        found, already ingested, short-name collision, incomplete configuration, graph write
+        The prepared request, or an `error[<code>]: ` string for a mapped domain error (identifier
+        not found, already ingested, short-name collision, incomplete configuration, graph write
         unavailable, pipeline stage failure) or the fixed graph-unavailable text.
 
     Raises:
@@ -227,7 +233,7 @@ def _prepare_catalog_ingestion(
             celex, short_name, single_tenant_graph=single_tenant_graph
         )
     except _CATALOG_INGESTION_ERRORS as exc:
-        return f"error: {exc}"
+        return tool_error_from(exc)
     except McpGraphUnavailableError:
         return _GRAPH_UNAVAILABLE_MESSAGE
     return _PreparedCatalogIngestion(
@@ -275,7 +281,7 @@ def _run_prepared_catalog_ingestion(
 
     Returns:
         The accepted-response dict (`run_id`, instrument id, source and per-stage summaries), or an
-        `error: ` string for a mapped domain error or the fixed graph-unavailable text.
+        `error[<code>]: ` string for a mapped domain error or the fixed graph-unavailable text.
 
     Raises:
         Exception: Any error not in the mapped set propagates to `_run_mcp_action`.
@@ -297,7 +303,7 @@ def _run_prepared_catalog_ingestion(
     except (*_CATALOG_INGESTION_ERRORS, AuditTrailUnavailableError) as exc:
         if capture is not None:
             capture.reason_code = classify_ingestion_failure(exc)
-        return f"error: {exc}"
+        return tool_error_from(exc)
     except McpGraphUnavailableError as exc:
         if capture is not None:
             capture.reason_code = classify_ingestion_failure(exc)
@@ -317,9 +323,9 @@ def _resolve_and_ingest(
 
     Delegates to `run_audited_catalog_ingestion`, the orchestration `POST /ingestions` also calls.
     It writes the `ingestion_run.submit` opening row first (fail-closed: an unavailable audit trail
-    yields the fixed `error: ` text and nothing runs), resolves the request's identity, runs the
-    pipeline and writes the terminal row. The sanitised dependency bundle makes a graph failure map
-    to `_GRAPH_UNAVAILABLE_MESSAGE`. Response shaping stays outside the `try`.
+    yields the fixed `error[<code>]: ` text and nothing runs), resolves the request's identity,
+    runs the pipeline and writes the terminal row. The sanitised dependency bundle makes a graph
+    failure map to `_GRAPH_UNAVAILABLE_MESSAGE`. Response shaping stays outside the `try`.
 
     Args:
         celex: CELEX identifier of the regulation.
@@ -329,8 +335,8 @@ def _resolve_and_ingest(
         audit: Actor and audit store for the two audit rows.
 
     Returns:
-        The accepted-response dict, or an `error: ` string for a mapped domain error, an unavailable
-        audit trail or the fixed graph-unavailable text.
+        The accepted-response dict, or an `error[<code>]: ` string for a mapped domain error, an
+        unavailable audit trail or the fixed graph-unavailable text.
 
     Raises:
         Exception: Any error not in the mapped set propagates to `_run_mcp_action`.
@@ -350,7 +356,7 @@ def _resolve_and_ingest(
             audit=audit,
         )
     except (*_CATALOG_INGESTION_ERRORS, AuditTrailUnavailableError) as exc:
-        return f"error: {exc}"
+        return tool_error_from(exc)
     except McpGraphUnavailableError:
         return _GRAPH_UNAVAILABLE_MESSAGE
     return _to_accepted_response(run_id, outcome).model_dump()
@@ -383,7 +389,7 @@ def ingest_regulation(  # noqa: D417  # `environment` is injected by the server 
         entry per completed pipeline stage (ingestion, extraction, derivation, merge), each with a
         small integer `summary`.
 
-    Errors (returned as a string beginning `error: `, never raised):
+    Errors (returned as a string beginning `error[<code>]: `, never raised):
         - The caller is not authenticated or lacks the ComplianceOfficer role.
         - `celex` is already ingested (under any `short_name`), or `short_name` is already claimed,
           in any letter case, by a different CELEX.
@@ -402,7 +408,7 @@ def ingest_regulation(  # noqa: D417  # `environment` is injected by the server 
         row records the instrument id and the counts of new Obligations, new Capabilities and
         matched Capabilities, or an enumerated failure `reason_code`. An already-ingested CELEX is
         audited too.
-        A caller refused by the role gate gets the unchanged `error: ` string and one
+        A caller refused by the role gate gets the unchanged `error[<code>]: ` string and one
         best-effort `access.gate` audit row for this operation; no row is written for a caller
         with no verified identity.
     """
@@ -434,8 +440,9 @@ _RECONCILER_AUDIT_ACTOR = (INGESTION_RUN_RECONCILER_ACTOR, INGESTION_RUN_RECONCI
 """Audit actor of a run completed by a status poll rather than by its own worker."""
 
 
-_INTERRUPTED_RUN_MESSAGE = (
-    "error: the ingestion run was interrupted before it finished; its outcome is unknown"
+_INTERRUPTED_RUN_MESSAGE = tool_error(
+    "ingestion_run_interrupted",
+    "the ingestion run was interrupted before it finished; its outcome is unknown",
 )
 
 
@@ -578,7 +585,7 @@ def _check_ingestion_config(config: ServiceConfig) -> str | None:
     try:
         _require_ingestion_config(config)
     except IngestionConfigIncompleteError as exc:
-        return f"error: {exc}"
+        return tool_error_from(exc)
     return None
 
 
@@ -607,7 +614,7 @@ def _submit_ingestion_run(
             max_in_flight_runs=config.ingestion_runs_max_in_flight,
         )
     except (IngestionRunCapacityExceededError, IngestionRunAlreadyInProgressError) as exc:
-        return f"error: {exc}"
+        return tool_error_from(exc)
     try:
         store.create_run(
             run_id=run_id,
@@ -627,7 +634,7 @@ def _submit_ingestion_run(
         )
     except IngestionRunStoreError as exc:
         release_run_slot(run_id)
-        return f"error: {exc}"
+        return tool_error_from(exc)
     except BaseException:
         release_run_slot(run_id)  # no leaked slot on any non-store error; a no-op if already freed
         raise
@@ -673,7 +680,7 @@ def start_ingestion(  # noqa: D417  # `environment` is injected by the server an
     Returns:
         `{"run_id": <id>, "status": "running"}`.
 
-    Errors (returned as a string beginning `error: `, never raised):
+    Errors (returned as a string beginning `error[<code>]: `, never raised):
         - The caller is not authenticated or lacks the ComplianceOfficer role.
         - Any pre-flight failure `ingest-regulation` reports: `celex` already ingested, `short_name`
           claimed by a different CELEX, `celex` not found on Cellar/ELI, LLM Interface unhealthy,
@@ -687,7 +694,7 @@ def start_ingestion(  # noqa: D417  # `environment` is injected by the server an
         Creates an ingestion-run record, reserves a run slot and starts a background thread. The
         thread then runs the pipeline exactly as `ingest-regulation` does (graph writes,
         `trigger='async_ingest'` audit rows) and records the run's terminal outcome.
-        A caller refused by the role gate gets the unchanged `error: ` string and one
+        A caller refused by the role gate gets the unchanged `error[<code>]: ` string and one
         best-effort `access.gate` audit row for this operation; no row is written for a caller
         with no verified identity.
     """
@@ -737,10 +744,10 @@ def get_ingestion_status(  # noqa: D417  # `environment` is injected by the serv
         One fixed shape for every outcome: `run_id`; `status` (`running`, `succeeded`, `failed`, or
         `unknown` for an id that was never submitted); `stage` (the stage a running run is
         executing, when known, else `None`); `result` (on success, the same summary
-        `ingest-regulation` returns); and `error` (on failure, the `error: ...` text
+        `ingest-regulation` returns); and `error` (on failure, the `error[<code>]: ...` text
         `ingest-regulation` would have returned).
 
-    Errors (returned as a string beginning `error: `, never raised):
+    Errors (returned as a string beginning `error[<code>]: `, never raised):
         - The caller is not authenticated or lacks the ComplianceOfficer role.
         - The run store is unavailable.
         - Any other unexpected failure (a fixed generic message).
@@ -749,7 +756,7 @@ def get_ingestion_status(  # noqa: D417  # `environment` is injected by the serv
         Read-only except for one idempotent repair: a run recorded as `running` that no worker in
         the service holds (its terminal write failed, or the process restarted) is marked `failed`
         as interrupted, with its completion audit row, so it is not reported `running` forever.
-        A caller refused by the role gate gets the unchanged `error: ` string and one
+        A caller refused by the role gate gets the unchanged `error[<code>]: ` string and one
         best-effort `access.gate` audit row for this operation; no row is written for a caller
         with no verified identity.
     """
@@ -760,7 +767,7 @@ def get_ingestion_status(  # noqa: D417  # `environment` is injected by the serv
         try:
             row = store.get_run(run_id)
         except IngestionRunStoreError as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         if row is not None:
             row = _reconcile_orphaned_run(store, row)
         return _ingestion_run_status_response(run_id, row)
@@ -784,9 +791,9 @@ def _run_audited_change_check(
         environment: Supplies the audit store the sweep's audit context carries.
 
     Returns:
-        The change-check response dict, or an `error: ` string: the fixed authentication text when
-        there is no actor and no bypass, the fixed graph-unavailable text, or the message of an
-        unavailable audit trail or compliance graph write.
+        The change-check response dict, or an `error[<code>]: ` string: the fixed authentication
+        text when there is no actor and no bypass, the fixed graph-unavailable text, or the message
+        of an unavailable audit trail or compliance graph write.
 
     Raises:
         Exception: Any other error propagates to `_run_mcp_action`.
@@ -811,7 +818,7 @@ def _run_audited_change_check(
     except McpGraphUnavailableError:
         return _GRAPH_UNAVAILABLE_MESSAGE
     except (AuditTrailUnavailableError, GraphWriteUnavailableError) as exc:
-        return f"error: {exc}"
+        return tool_error_from(exc)
     return _to_change_check_response(result).model_dump()
 
 
@@ -830,7 +837,7 @@ def check_regulations(environment: GateEnvironment) -> dict[str, object] | str:
         `not_configured`, `skipped` or `reingest_failed`), plus `detail` and `reingest_run_id` where
         applicable.
 
-    Errors (returned as a string beginning `error: `, never raised):
+    Errors (returned as a string beginning `error[<code>]: `, never raised):
         - The caller is not authenticated or lacks the ComplianceOfficer role.
         - The language-model service is currently unavailable (checked before any graph is opened).
         - The policy graph database cannot be reached.
@@ -845,7 +852,7 @@ def check_regulations(environment: GateEnvironment) -> dict[str, object] | str:
         from the merge result, or the failure `reason_code`), keyed by the re-ingest's own run id
         (the `reingest_run_id` in the result) and attributed to the caller. Read them with
         `list-audit-events`.
-        A caller refused by the role gate gets the unchanged `error: ` string and one
+        A caller refused by the role gate gets the unchanged `error[<code>]: ` string and one
         best-effort `access.gate` audit row for this operation; no row is written for a caller
         with no verified identity.
     """
@@ -908,7 +915,7 @@ def check_instrument_ingestion_status(  # noqa: D417  # `environment` is injecte
         signals
         a provisioning or connectivity problem than a genuinely empty one.
 
-    Errors (returned as a string beginning `error: `, never raised):
+    Errors (returned as a string beginning `error[<code>]: `, never raised):
         - Any unexpected failure outside the graph lookup (a fixed generic message).
 
     Side Effects:

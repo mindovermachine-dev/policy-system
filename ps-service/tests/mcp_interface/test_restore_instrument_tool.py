@@ -836,7 +836,7 @@ def test_catalog_fetch_failure_surfaces_as_the_existing_curated_source_unavailab
     result = _call_restore_instrument()
 
     assert result.is_error is False
-    assert _text(result).startswith("error: ")
+    assert _text(result).startswith("error[")
     assert "connection refused" in _text(result)
 
 
@@ -888,7 +888,7 @@ def test_ambiguous_case_collision_is_rejected_naming_both_colliding_ids(
 
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert _INSTRUMENT_ID in text
     assert _INSTRUMENT_ID.lower() in text
     requested_filenames = {req.full_url.rsplit("/", 1)[-1] for req in transport.requests}
@@ -932,7 +932,7 @@ def test_no_catalog_match_in_any_case_is_rejected_naming_the_closest_id(
 
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert _INSTRUMENT_ID in text
     requested_filenames = {req.full_url.rsplit("/", 1)[-1] for req in transport.requests}
     assert requested_filenames == {"catalog.json"}
@@ -1295,7 +1295,7 @@ def test_failed_call_under_a_real_verified_token_logs_no_principal(
     with _authenticated_test_client(auth_context=auth_context) as client:
         result_text = _call_restore_instrument_over_http(client, token=token)
 
-    assert result_text.startswith("error: ")
+    assert result_text.startswith("error[")
 
     emitter.flush()
     all_lines = read_lines(resolve_default_log_path())
@@ -1334,8 +1334,8 @@ def test_curated_source_unreachable_returns_named_error_and_never_calls_the_dele
 
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: ")
-    assert text != "error: an unexpected error occurred"
+    assert text.startswith("error[")
+    assert text != "error[internal_error]: an unexpected error occurred"
     assert open_db_calls == []
 
 
@@ -1369,9 +1369,9 @@ def test_override_read_failure_returns_named_error_and_never_fetches_or_opens_th
     result = _call_restore_instrument()
 
     assert result.is_error is False
-    assert _text(result).startswith("error: ")
+    assert _text(result).startswith("error[")
     assert "5432" not in _text(result)
-    assert _text(result) != "error: an unexpected error occurred"
+    assert _text(result) != "error[internal_error]: an unexpected error occurred"
     assert transport.requests == []
     assert open_db_calls == []
 
@@ -1391,7 +1391,7 @@ def test_checksum_mismatch_returns_named_error(monkeypatch: pytest.MonkeyPatch) 
 
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "checksum mismatch" in text
 
 
@@ -1410,7 +1410,7 @@ def test_schema_version_mismatch_returns_named_error(monkeypatch: pytest.MonkeyP
 
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "schema_version" in text
 
 
@@ -1430,8 +1430,8 @@ def test_restore_stage_failure_returns_named_error(monkeypatch: pytest.MonkeyPat
 
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: ")
-    assert text != "error: an unexpected error occurred"
+    assert text.startswith("error[")
+    assert text != "error[internal_error]: an unexpected error occurred"
 
 
 def test_missing_merge_threshold_returns_named_configuration_error(
@@ -1460,7 +1460,7 @@ def test_missing_merge_threshold_returns_named_configuration_error(
 
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "PS_COMPANYMERGE_CAPABILITY_MERGE_THRESHOLD" in text
     assert open_db_calls == []
 
@@ -1487,7 +1487,7 @@ def test_missing_review_threshold_returns_named_configuration_error(
 
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "PS_COMPANYMERGE_CAPABILITY_REVIEW_THRESHOLD" in text
     assert open_db_calls == []
 
@@ -1513,7 +1513,7 @@ def test_missing_role_review_threshold_returns_named_configuration_error(
     result = _call_restore_instrument()
 
     text = _text(result)
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "PS_COMPANYMERGE_ROLE_REVIEW_THRESHOLD" in text
     assert open_db_calls == []
 
@@ -1538,7 +1538,7 @@ def test_graph_unavailable_returns_generic_graph_message(monkeypatch: pytest.Mon
     result = _call_restore_instrument()
 
     assert result.is_error is False
-    assert _text(result) == "error: the policy graph database is not reachable"
+    assert _text(result) == "error[graph_unavailable]: the policy graph database is not reachable"
 
 
 def test_residual_unexpected_exception_returns_generic_error_and_logs_detail(
@@ -1567,7 +1567,7 @@ def test_residual_unexpected_exception_returns_generic_error_and_logs_detail(
     result = _call_restore_instrument()
 
     assert result.is_error is False
-    assert _text(result) == "error: an unexpected error occurred"
+    assert _text(result) == "error[internal_error]: an unexpected error occurred"
     emitter.flush()
     lines = _mcp_log_lines(read_lines(resolve_default_log_path()))
     assert [line["outcome"] for line in lines] == ["started", "failed"]
@@ -1640,7 +1640,7 @@ def test_restore_instrument_returns_error_prefix_when_audit_unavailable_and_rest
     result = _call_restore_instrument()
 
     text = _text(result)
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "temporarily unavailable" in text
     assert "db.internal" not in text
     assert open_db_calls == []
@@ -1658,7 +1658,7 @@ def test_restore_instrument_failure_writes_a_failed_row_with_a_reason_code(
 
     result = _call_restore_instrument()
 
-    assert _text(result).startswith("error: ")
+    assert _text(result).startswith("error[")
     assert [
         (r.outcome, r.details["status"], r.details.get("reason_code")) for r in audit_store.rows
     ] == [
@@ -1725,7 +1725,7 @@ def test_restore_instrument_without_a_gateway_fails_closed_and_audits_graph_unav
 
     result = _call_restore_instrument()
 
-    assert _text(result).startswith("error: graph writes are unavailable")
+    assert _text(result).startswith("error[graph_write_unavailable]: graph writes are unavailable")
     assert rig.store.groups == []
     assert [
         (r.outcome, r.details["status"], r.details.get("reason_code")) for r in audit_store.rows

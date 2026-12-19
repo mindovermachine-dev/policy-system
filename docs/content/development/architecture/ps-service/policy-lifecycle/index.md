@@ -86,7 +86,7 @@ If the auto-deprecation of a prior fails, the successor stays `approved`, the pr
 Write behaviour:
 
 1. The `GOVERNED_BY`, `SUPPORTED_BY`, `IMPLEMENTED_BY` and `SUPERSEDED_BY` edges carry the gateway `identity` property.
-2. A lifecycle MCP tool fails closed without the gateway: it answers `error:` and records no audit row. `get-policy` needs the gateway only when a backfill is needed.
+2. A lifecycle MCP tool fails closed without the gateway: it answers `error[<code>]:` and records no audit row. `get-policy` needs the gateway only when a backfill is needed.
 3. A failed backfill or draft edit also surfaces as `PolicyLifecycleGraphUnavailableError` with a `FalkorDB write failed: ` message and leaks no raw driver error.
 4. A group that is committed but not yet applied fails the call, because the graph must be caught up before a lifecycle call returns.
 5. Creating a Policy that claims Capabilities, and moving Capabilities to an approved fork, are guarded by the log position and a second read checked in Python. An unrelated write to the graph between the read and the submit therefore also refuses them.

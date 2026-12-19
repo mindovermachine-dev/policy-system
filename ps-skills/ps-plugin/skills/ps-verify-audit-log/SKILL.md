@@ -56,14 +56,14 @@ proceeding against it. From here on, "the PS Service connector" means the `ps-mc
    the following named states — never collapsed into a generic "verification
    failed":
 
-   | Tool result shape                                                                                     | Named state to report                                                                                                             |
-   | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-   | Connection/transport failure, or `error: access-role management requires a real authenticated caller` | "PS Service is unreachable or the caller is unauthenticated" — verification is never available under the local-test bypass        |
-   | `error: You do not have the required access role for this action.`                                    | `access_denied` — the caller does not hold `SystemOwner` or `SystemAdmin`                                                         |
-   | `error: The authorization store is temporarily unavailable.`                                          | `authorization_store_unavailable` — the authorization or audit store cannot be reached; the check fails closed until it can be    |
-   | `error: an unexpected error occurred`                                                                 | An unrecognised failure — report it as an unexpected error, distinct from every other named state above; never guess at its cause |
-   | `intact` is `true` and `first_break` is `null`                                                        | Intact — report `rows_checked` and `head_chain_seq`                                                                               |
-   | `intact` is `false` and `first_break` is set                                                          | A break — report the `first_break` as described under Output; this is a security finding, not a transient error                   |
+   | Tool result shape                                                                                                      | Named state to report                                                                                                             |
+   | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+   | Connection/transport failure, or `error[unauthenticated]: access-role management requires a real authenticated caller` | "PS Service is unreachable or the caller is unauthenticated" — verification is never available under the local-test bypass        |
+   | `error[access_denied]: You do not have the required access role for this action.`                                      | `access_denied` — the caller does not hold `SystemOwner` or `SystemAdmin`                                                         |
+   | `error[authorization_store_unavailable]: The authorization store is temporarily unavailable.`                          | `authorization_store_unavailable` — the authorization or audit store cannot be reached; the check fails closed until it can be    |
+   | `error[internal_error]: an unexpected error occurred`                                                                  | An unrecognised failure — report it as an unexpected error, distinct from every other named state above; never guess at its cause |
+   | `intact` is `true` and `first_break` is `null`                                                                         | Intact — report `rows_checked` and `head_chain_seq`                                                                               |
+   | `intact` is `false` and `first_break` is set                                                                           | A break — report the `first_break` as described under Output; this is a security finding, not a transient error                   |
 
 3. **Read a break by its kind.** `first_break.kind` is one of:
    - `sequence_gap` — a row is missing: the chain sequence jumps, or the trail

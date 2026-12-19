@@ -56,7 +56,9 @@ _NON_ADMIN_SUBJECT = "authenticated-user-only-caller"
 _NEW_SYSTEM_ADMIN_SUBJECT = "newly-granted-system-admin"
 _CALLER_ISSUER = "https://issuer.example.com/"
 
-_ACCESS_DENIED_MESSAGE = "error: You do not have the required access role for this action."
+_ACCESS_DENIED_MESSAGE = (
+    "error[access_denied]: You do not have the required access role for this action."
+)
 
 
 @contextlib.contextmanager
@@ -202,7 +204,10 @@ def test_store_outage_fails_closed_instead_of_defaulting_or_succeeding(
         result = _call(tool, args)
 
     assert result.is_error is False
-    assert _text(result) == "error: The authorization store is temporarily unavailable."
+    assert _text(result) == (
+        "error[authorization_store_unavailable]: "
+        "The authorization store is temporarily unavailable."
+    )
     assert store_of_overrides.rows == {}  # the gate rejected before any mutation
 
 

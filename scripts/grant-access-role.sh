@@ -61,10 +61,10 @@ if [[ -z "${reply}" ]]; then
   exit 1
 fi
 
-# A tool error arrives either as a JSON-RPC error or as result.isError / an "error: ..." text.
+# A tool error arrives either as a JSON-RPC error or as result.isError / an "error[<code>]: ..." text.
 text="$(jq -r '.error.message // (.result.content // [] | map(.text // "") | join("\n"))' <<<"${reply}")"
 is_error="$(jq -r '(.error != null) or (.result.isError // false)' <<<"${reply}")"
-if [[ "${is_error}" == "true" || "${text}" == error:* ]]; then
+if [[ "${is_error}" == "true" || "${text}" =~ ^error\[[a-z][a-z_]*\]:\  ]]; then
   printf 'Grant failed: %s\n' "${text}" >&2
   exit 1
 fi

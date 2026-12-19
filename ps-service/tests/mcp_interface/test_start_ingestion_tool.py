@@ -289,9 +289,9 @@ def test_resubmitting_an_ingested_celex_is_rejected_before_any_row_or_thread(
 
     rejected = text(call_start_ingestion(_CELEX, _SHORT_NAME))
 
-    assert (
-        rejected
-        == f"error: CELEX {_CELEX} is already ingested as short_name '{_SHORT_NAME.upper()}'"
+    assert rejected == (
+        "error[celex_already_ingested]: "
+        f"CELEX {_CELEX} is already ingested as short_name '{_SHORT_NAME.upper()}'"
     )
     assert set(store.rows) == {first}
     assert dispatch.in_flight_run_count() == 0
@@ -372,7 +372,9 @@ def test_a_failed_row_write_at_submit_reports_it_and_starts_nothing(
 
     result = text(call_start_ingestion(_CELEX, _SHORT_NAME))
 
-    assert result == "error: The ingestion run could not be recorded."
+    assert result == (
+        "error[ingestion_run_store_unavailable]: The ingestion run could not be recorded."
+    )
     assert store.rows == {}
     assert dispatch.in_flight_run_count() == 0
 
@@ -385,7 +387,10 @@ def test_an_unavailable_run_store_at_submit_reports_it_and_releases_the_slot(
 
     result = text(call_start_ingestion(_CELEX, _SHORT_NAME))
 
-    assert result == "error: The ingestion run store is temporarily unavailable."
+    assert result == (
+        "error[ingestion_run_store_unavailable]: "
+        "The ingestion run store is temporarily unavailable."
+    )
     assert dispatch.in_flight_run_count() == 0
 
 
@@ -398,7 +403,7 @@ def test_an_unexpected_exception_at_submit_is_sanitized_and_releases_the_slot(
 
     result = text(call_start_ingestion(_CELEX, _SHORT_NAME))
 
-    assert result == "error: an unexpected error occurred"
+    assert result == "error[internal_error]: an unexpected error occurred"
     assert "boom" not in result
     assert store.rows == {}
     assert dispatch.in_flight_run_count() == 0
@@ -407,7 +412,8 @@ def test_an_unexpected_exception_at_submit_is_sanitized_and_releases_the_slot(
 # --- bounded admission and isolation between concurrent runs ------------------------------
 
 _CAP_ERROR = (
-    "error: too many ingestion runs are already in progress (limit 1); "
+    "error[ingestion_run_capacity_exceeded]: "
+    "too many ingestion runs are already in progress (limit 1); "
     "wait for one to finish, then try again"
 )
 
@@ -564,7 +570,8 @@ def test_resubmitting_a_short_name_that_is_in_flight_is_rejected_before_the_cap(
         rejected = text(call_start_ingestion(_CELEX, _SHORT_NAME))
 
         assert rejected == (
-            f"error: an ingestion run for short_name '{_SHORT_NAME.upper()}' "
+            "error[ingestion_run_in_progress]: "
+            f"an ingestion run for short_name '{_SHORT_NAME.upper()}' "
             "is already in progress; "
             "wait for it to finish instead of submitting it again"
         )
@@ -587,7 +594,9 @@ def test_the_duplicate_short_name_error_wins_over_the_cap_error(
 
         rejected = text(call_start_ingestion(_CELEX, _SHORT_NAME))
 
-        assert rejected.startswith("error: an ingestion run for short_name ")
+        assert rejected.startswith(
+            "error[ingestion_run_in_progress]: an ingestion run for short_name "
+        )
     finally:
         pipeline.release_all()
     wait_for_run(first)
@@ -722,7 +731,9 @@ def test_background_run_failure_records_failed_row_with_reason_pipeline_stage_fa
     }
     # The sanitized text stays on the run row, never in the audit row.
     assert "error" not in completion.entry.details
-    assert store.rows[run_id].error == "error: extraction stage failed: extraction failed"
+    assert store.rows[run_id].error == (
+        "error[pipeline_stage_failed]: extraction stage failed: extraction failed"
+    )
 
 
 def test_background_run_unexpected_exception_records_unexpected_error_reason(
@@ -835,7 +846,7 @@ def test_start_ingestion_writes_no_audit_row_for_a_rejected_identity_check(
 
     result = text(call_start_ingestion(_CELEX, _SHORT_NAME))
 
-    assert result.startswith("error: ")
+    assert result.startswith("error[")
     assert len(store.audit_entries) == before
 
 
@@ -846,7 +857,7 @@ def test_a_failed_opening_row_starts_no_worker_and_releases_the_slot(
     fixture = _use_real_pipeline_stages(monkeypatch)
     store.fail_next_create = 1
 
-    assert text(call_start_ingestion(_CELEX, _SHORT_NAME)).startswith("error: ")
+    assert text(call_start_ingestion(_CELEX, _SHORT_NAME)).startswith("error[")
 
     assert store.audit_entries == []
     assert fixture.stage_order == []
@@ -859,6 +870,6 @@ def test_a_rejected_submission_writes_no_audit_entry(
     store.fail_next_create = 1
     _use_real_pipeline_stages(monkeypatch)
 
-    assert text(call_start_ingestion(_CELEX, _SHORT_NAME)).startswith("error: ")
+    assert text(call_start_ingestion(_CELEX, _SHORT_NAME)).startswith("error[")
 
     assert store.audit_entries == []

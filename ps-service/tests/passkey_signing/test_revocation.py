@@ -47,8 +47,11 @@ ISSUER = "https://auth.example.test/application/o/ps/"
 OTHER_ISSUER = "https://other.example.test/application/o/ps/"
 OTHER_SUBJECT = "someone@example.com"
 VOID_OUTCOME = {
-    "error": "this approval was cancelled because the approver's signing passkeys were reset; "
-    "ask for a new approval"
+    "error": {
+        "code": "approval_voided",
+        "message": "this approval was cancelled because the approver's signing passkeys were "
+        "reset; ask for a new approval",
+    }
 }
 
 

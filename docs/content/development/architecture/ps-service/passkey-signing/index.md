@@ -37,7 +37,7 @@ These are PS Service's own operational security records, not concepts of the PS 
 | `nonce` | Fresh random bytes, domain-separating this row's challenges from any other | bytes | — | — | Required |
 | `display_summary` | The WYSIWYS summary shown to the signer before they approve | object | — | — | Required |
 | `status` | `pending` \| `signed` | enum | — | — | Required; `expired` is derived live from `expires_at`, never itself stored |
-| `outcome` | The executed action's result (e.g. `survivor_id`/`absorbed_id` with `merged`, or `released`/`unmerged`/`split`; for a batch `merges`, with `winner_id`/`loser_id` per item), or a safe error message | object | — | — | Optional; set only once `status="signed"` |
+| `outcome` | The executed action's result (e.g. `survivor_id`/`absorbed_id` with `merged`, or `released`/`unmerged`/`split`; for a batch `merges`, with `winner_id`/`loser_id` per item), or `error`, an object `{"code", "message"}` with a safe message; a row stored with a plain-string `error` is read back with code `approval_failed` | object | — | — | Optional; set only once `status="signed"` |
 | `created_at` / `expires_at` | Creation time and its 15-minutes-later expiry | datetime | — | — | Required |
 
 #### Attributes (`signing_credentials`)
@@ -90,7 +90,7 @@ After the signature is consumed, `post_sign_verify` runs the executor registered
 
 - **No executor:** the request is rejected before the signature is consumed, and the approval stays `pending` until it expires.
 - **The executor raises:** one generic safe error is stored as the outcome, and nothing is retried.
-- **The executor refuses** (a revoked grant, stale state, a `PendingReview` that is gone or repointed, an unreachable gateway): the refusal is recorded as a safe error message on the now `signed` row and as a `failed` audit row, never re-raised.
+- **The executor refuses** (a revoked grant, stale state, a `PendingReview` that is gone or repointed, an unreachable gateway): the refusal is recorded as an `error` object `{"code", "message"}` on the now `signed` row and as a `failed` audit row, never re-raised.
 
 The validity of the signature never depends on whether the write succeeds.
 

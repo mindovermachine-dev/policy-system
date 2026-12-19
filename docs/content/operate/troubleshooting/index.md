@@ -171,7 +171,7 @@ The cause is in the log of the service:
 | --- | --- | --- |
 | A stage failed | `grep failing_stage ps-service.jsonl` | `failing_stage`, for example `merge` |
 | `internal_error`: an exception that no handler names, for example an unreachable graph before any stage ran, or on a route that is not an ingestion | `grep <run_id> ps-service.jsonl`, with the `run_id` of the response, or `grep unhandled_request_error ps-service.jsonl` | `component` `api`, `action` `unhandled_request_error`. A request without a run has no `run_id`. |
-| An MCP tool failed, and the caller sees `error: an unexpected error occurred` | `grep <run_id> ps-service.jsonl`, or `grep '"action": "<tool name>"' ps-service.jsonl` | `component` `mcp_interface`, `action` is the name of the tool. The `started` and `failed` entries have the same `run_id`. |
+| An MCP tool failed, and the caller sees `error[internal_error]: an unexpected error occurred` | `grep <run_id> ps-service.jsonl`, or `grep '"action": "<tool name>"' ps-service.jsonl` | `component` `mcp_interface`, `action` is the name of the tool. The `started` and `failed` entries have the same `run_id`. |
 | A run from `start-ingestion` failed in the background | `grep <run_id> ps-service.jsonl`, with the run id that `start-ingestion` returned, or `grep background_ingestion_run ps-service.jsonl` | `component` `mcp_interface`, `action` `background_ingestion_run` |
 
 Every one of these entries has `outcome` `failed`, `exception_type` and `detail`.
@@ -205,11 +205,11 @@ is not configured, or the gateway could not be created at startup. There is no d
 | Ingestion, including the Domain Mapper (extraction and derivation), the merge stage of Company Merge, and a re-ingest that continues at one of these stages | `503` | Nothing was written. |
 | Resolving a near miss, or signing a near-miss merge approval | `503` | The approval stays pending. Sign it again after the restart. |
 | Restore: `POST /restorations` and `POST /restorations/from-catalog` | `503`, before any graph is read | Nothing was written. |
-| Restore: the `restore-instrument` tool | `error: ...` with the same text | Nothing was written. |
-| Policy Lifecycle: the tools that create, edit, add to or move a Policy, and `get-policy` when an old Policy has no `status` or `version` yet | `error: ...` with the same text | Nothing was written, and there is no audit row. |
+| Restore: the `restore-instrument` tool | `error[graph_write_unavailable]: ...` with the same text | Nothing was written. |
+| Policy Lifecycle: the tools that create, edit, add to or move a Policy, and `get-policy` when an old Policy has no `status` or `version` yet | `error[graph_write_unavailable]: ...` with the same text | Nothing was written, and there is no audit row. |
 | Graph Cleanup, when an approval is signed | No `503`. The Compliance Officer is told that the edit could not be completed. | The edit was not made. The audit trail has an `applied` row and then a `failed` row. Read the outcome with `check-cleanup-approval`, and preview again after the restart. |
 | Regulatory Change Monitor: `POST /change-checks`, including a `finalize` or link-only re-ingest | `503`, before any graph is opened | Nothing was written. |
-| Regulatory Change Monitor: the `check-regulations` tool | `error: ...` with the same text | Nothing was written. |
+| Regulatory Change Monitor: the `check-regulations` tool | `error[graph_write_unavailable]: ...` with the same text | Nothing was written. |
 | Export: `POST /exports` | `503` | Nothing was written. Export needs the gateway to store missing embeddings, and the PS state database. |
 
 If an approval is signed while the graph is behind its log, it is settled when the graph has caught up. Until then,

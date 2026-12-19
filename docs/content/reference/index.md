@@ -10,6 +10,7 @@ description: Settings, formats, limits and the domain model.
 - [Intake format](./intake-format/): the JSON format for importing an internal document.
 - [Domain model](./domain-model/): every node, property and relationship of the compliance graph.
 - [Status and metrics](./status-and-metrics/): the status endpoint, the probes and the Prometheus metrics.
+- [Error responses](./error-responses/): the error body, every error code, MCP tool errors and approval outcome errors.
 - [Service limits and timeouts](./service-limits/): timeouts, request limits and approval addresses.
 - [Production security](./production-security/): what a production installation exposes, and how its keys are protected.
 - [Evaluator security](./evaluator-security/): what the evaluator exposes and the risks that remain.

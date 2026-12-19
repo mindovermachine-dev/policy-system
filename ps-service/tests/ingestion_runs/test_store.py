@@ -172,13 +172,17 @@ def test_complete_run_failed_stores_the_error_text(store: IngestionRunStore) -> 
     store.create_run(run_id=run_id, celex="32024R2847", short_name="cra", actor=_ACTOR)
 
     completed = store.complete_run(
-        run_id, status="failed", result=None, error="error: boom", reason_code="unexpected_error"
+        run_id,
+        status="failed",
+        result=None,
+        error=("error[query_failed]: boom"),
+        reason_code="unexpected_error",
     )
 
     assert completed is True
     row = store.get_run(run_id)
     assert row is not None
-    assert (row.status, row.result, row.error) == ("failed", None, "error: boom")
+    assert (row.status, row.result, row.error) == ("failed", None, "error[query_failed]: boom")
 
 
 def test_complete_run_rejects_a_failure_without_a_reason_code_and_leaves_the_run_running(
@@ -188,7 +192,7 @@ def test_complete_run_rejects_a_failure_without_a_reason_code_and_leaves_the_run
     store.create_run(run_id=run_id, celex="32024R2847", short_name="cra", actor=_ACTOR)
 
     with pytest.raises(IngestionRunInvalidCompletionError):
-        store.complete_run(run_id, status="failed", result=None, error="error: boom")
+        store.complete_run(run_id, status="failed", result=None, error="error[query_failed]: boom")
 
     row = store.get_run(run_id)
     assert row is not None
@@ -399,7 +403,7 @@ def test_a_failed_completion_is_audited_as_failed_with_a_reason_code_and_no_erro
         run_id,
         status="failed",
         result=None,
-        error="error: boom",
+        error="error[query_failed]: boom",
         reason_code="pipeline_stage_failed",
     )
 

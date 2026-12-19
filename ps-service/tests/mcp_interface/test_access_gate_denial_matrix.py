@@ -42,11 +42,15 @@ if TYPE_CHECKING:
     from ps_service.config import ServiceConfig
 
 _ISSUER = "https://issuer.example.com/"
-_DEFAULT_UNAUTHENTICATED = "error: this action requires a real authenticated caller"
-_ROLE_MANAGEMENT_UNAUTHENTICATED = (
-    "error: access-role management requires a real authenticated caller"
+_DEFAULT_UNAUTHENTICATED = (
+    "error[unauthenticated]: this action requires a real authenticated caller"
 )
-_CLEANUP_UNAUTHENTICATED = "error: graph cleanup requires a real authenticated caller"
+_ROLE_MANAGEMENT_UNAUTHENTICATED = (
+    "error[unauthenticated]: access-role management requires a real authenticated caller"
+)
+_CLEANUP_UNAUTHENTICATED = (
+    "error[unauthenticated]: graph cleanup requires a real authenticated caller"
+)
 
 _CELEX_ARGS: dict[str, object] = {"celex": "32024R2847", "short_name": "CRA"}
 

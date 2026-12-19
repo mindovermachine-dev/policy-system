@@ -120,7 +120,7 @@ def test_complete_details_have_no_free_text_error_field() -> None:
     assert "error" not in audit_actions.IngestionRunCompleteDetails.model_fields
     with pytest.raises(ValidationError):
         audit_actions.IngestionRunCompleteDetails.model_validate(
-            {**_valid_complete(), "error": "error: boom"}
+            {**_valid_complete(), "error": "error[query_failed]: boom"}
         )
 
 

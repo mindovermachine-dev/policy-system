@@ -165,7 +165,8 @@ def test_ingest_regulation_returns_error_prefix_when_audit_unavailable_and_runs_
     result = _call_ingest_regulation(_CELEX, _SHORT_NAME)
 
     assert _text(result) == (
-        "error: The audit trail is temporarily unavailable; the operation was not performed."
+        "error[audit_trail_unavailable]: "
+        "The audit trail is temporarily unavailable; the operation was not performed."
     )
     assert "db.internal" not in _text(result)
     assert fixture.stage_order == []
@@ -186,7 +187,7 @@ def test_re_ingesting_an_ingested_celex_audits_already_ingested_and_returns_the_
 
     second = _text(_call_ingest_regulation(_CELEX, _SHORT_NAME))
 
-    assert second.startswith("error: ")
+    assert second.startswith("error[")
     new_rows = audit_store.rows[first_rows:]
     assert [(r.action, r.outcome) for r in new_rows] == [
         ("ingestion_run.submit", "applied"),

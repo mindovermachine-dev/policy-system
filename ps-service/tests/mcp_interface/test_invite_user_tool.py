@@ -174,7 +174,7 @@ def test_authentik_unreachable_returns_sanitized_error_no_stack_trace_no_token(
 
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error:")
+    assert text.startswith("error[")
     assert _TOKEN not in text
     assert "Traceback" not in text
 
@@ -281,7 +281,8 @@ def test_invite_user_returns_error_and_calls_nothing_when_audit_unavailable(
         result = _call({"email": _EMAIL})
 
     assert _text(result) == (
-        "error: The audit trail is temporarily unavailable; the operation was not performed."
+        "error[audit_trail_unavailable]: "
+        "The audit trail is temporarily unavailable; the operation was not performed."
     )
     assert transport.requests == []
     assert audit_store.rows == []
@@ -298,7 +299,7 @@ def test_invite_user_failure_records_a_failed_row_with_a_reason_code(
     with _verified_actor(sub=_NEW_SYSTEM_ADMIN_SUBJECT):
         result = _call({"email": _EMAIL})
 
-    assert _text(result).startswith("error:")
+    assert _text(result).startswith("error[")
     assert [r.outcome for r in audit_store.rows] == ["applied", "failed"]
     assert audit_store.rows[1].details == {
         "invitee_email": _EMAIL,

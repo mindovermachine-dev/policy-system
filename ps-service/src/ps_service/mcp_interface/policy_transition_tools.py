@@ -9,8 +9,8 @@ module imports only `tool_core` and `tool_gates` (never another tool group).
 Business Rules:
     - `approve-policy` and `reject-policy` are body-gated, so an unknown policy id is reported
       before an access denial.
-    - Domain failures are returned as `error: <message>` strings, never raised across the MCP
-      boundary.
+    - Domain failures are returned as `error[<code>]: <message>` strings, never raised across the
+      MCP boundary.
 """
 
 from __future__ import annotations
@@ -39,6 +39,7 @@ from ps_service.mcp_interface.tool_core import (
     resolve_policy_lifecycle_actor as _resolve_policy_lifecycle_actor,
 )
 from ps_service.mcp_interface.tool_core import run_mcp_action as _run_mcp_action
+from ps_service.mcp_interface.tool_errors import tool_error_from
 from ps_service.mcp_interface.tool_gates import (
     GateEnvironment,
     ToolGate,
@@ -91,7 +92,7 @@ def get_policy(  # noqa: D417  # `environment` is injected by the server and hid
         where `standards` is a list of `{"standard_id", "title", "status", "controls"}` and each
         `controls` is a list of `{"control_id", "title", "control_type", "status"}`.
 
-    Errors (returned as a string beginning `error: `, never raised):
+    Errors (returned as a string beginning `error[<code>]: `, never raised):
         - The caller has no real authenticated session.
         - No Policy has `policy_id`.
         - The policy graph cannot be reached or its write path is unavailable.
@@ -110,7 +111,7 @@ def get_policy(  # noqa: D417  # `environment` is injected by the server and hid
         try:
             graph = _resolve_graph(config, environment=environment)
         except McpGraphUnavailableError as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         try:
             result = run_get_policy(
                 policy_id=policy_id,
@@ -121,7 +122,7 @@ def get_policy(  # noqa: D417  # `environment` is injected by the server and hid
                 graph_name=config.falkordb_graph,
             )
         except _GET_POLICY_ERRORS as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         return {
             "policy_id": result.policy_id,
             "title": result.title,
@@ -179,7 +180,7 @@ def propose_policy(  # noqa: D417  # `environment` is injected by the server and
         in
         the tree.
 
-    Errors (returned as a string beginning `error: `, never raised):
+    Errors (returned as a string beginning `error[<code>]: `, never raised):
         - The caller has no real authenticated session.
         - No Policy has `policy_id`.
         - The caller does not own the Policy.
@@ -200,7 +201,7 @@ def propose_policy(  # noqa: D417  # `environment` is injected by the server and
         try:
             graph = _resolve_graph(config, environment=environment)
         except McpGraphUnavailableError as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         audit_store = environment.audit_store_factory(config)
         try:
             # Fail closed before any read or write: no write path, no lifecycle write.
@@ -214,7 +215,7 @@ def propose_policy(  # noqa: D417  # `environment` is injected by the server and
                 graph_name=config.falkordb_graph,
             )
         except _PROPOSE_POLICY_ERRORS as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         return {
             "policy_id": result.policy_id,
             "status": result.status,
@@ -266,7 +267,7 @@ def approve_policy(  # noqa: D417  # `environment` is injected by the server and
         when
         none).
 
-    Errors (returned as a string beginning `error: `, never raised):
+    Errors (returned as a string beginning `error[<code>]: `, never raised):
         - The caller has no real authenticated session.
         - No Policy has `policy_id`.
         - The caller does not hold `PolicyManager`, or is the Policy's owner.
@@ -281,7 +282,7 @@ def approve_policy(  # noqa: D417  # `environment` is injected by the server and
         Changes the status of the whole tree (and of the superseded tree, when there is one) and
         moves
         Capability governance in one graph write, and records audit events.
-        A caller refused by the role gate gets the unchanged `error: ` string and one
+        A caller refused by the role gate gets the unchanged `error[<code>]: ` string and one
         best-effort `access.gate` audit row for this operation; no row is written for a caller
         with no verified identity.
     """
@@ -294,7 +295,7 @@ def approve_policy(  # noqa: D417  # `environment` is injected by the server and
         try:
             graph = _resolve_graph(config, environment=environment)
         except McpGraphUnavailableError as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         audit_store = environment.audit_store_factory(config)
         try:
             # Fail closed before any read or write: no write path, no lifecycle write.
@@ -311,7 +312,7 @@ def approve_policy(  # noqa: D417  # `environment` is injected by the server and
                 graph_name=config.falkordb_graph,
             )
         except _APPROVE_POLICY_ERRORS as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         return {
             "policy_id": result.policy_id,
             "status": result.status,
@@ -356,7 +357,7 @@ def reject_policy(  # noqa: D417  # `environment` is injected by the server and 
         in
         the tree.
 
-    Errors (returned as a string beginning `error: `, never raised):
+    Errors (returned as a string beginning `error[<code>]: `, never raised):
         - The caller has no real authenticated session.
         - No Policy has `policy_id`.
         - The caller does not hold `PolicyManager`, or is the Policy's owner.
@@ -368,7 +369,7 @@ def reject_policy(  # noqa: D417  # `environment` is injected by the server and 
     Side Effects:
         Changes the status of the Policy and every Standard and Control in its tree in one cascading
         graph write and records an audit event.
-        A caller refused by the role gate gets the unchanged `error: ` string and one
+        A caller refused by the role gate gets the unchanged `error[<code>]: ` string and one
         best-effort `access.gate` audit row for this operation; no row is written for a caller
         with no verified identity.
     """
@@ -381,7 +382,7 @@ def reject_policy(  # noqa: D417  # `environment` is injected by the server and 
         try:
             graph = _resolve_graph(config, environment=environment)
         except McpGraphUnavailableError as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         audit_store = environment.audit_store_factory(config)
         try:
             # Fail closed before any read or write: no write path, no lifecycle write.
@@ -398,7 +399,7 @@ def reject_policy(  # noqa: D417  # `environment` is injected by the server and 
                 graph_name=config.falkordb_graph,
             )
         except _REJECT_POLICY_ERRORS as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         return {
             "policy_id": result.policy_id,
             "status": result.status,
@@ -437,7 +438,7 @@ def revert_policy_to_draft(  # noqa: D417  # `environment` is injected by the se
         in
         the tree.
 
-    Errors (returned as a string beginning `error: `, never raised):
+    Errors (returned as a string beginning `error[<code>]: `, never raised):
         - The caller has no real authenticated session.
         - No Policy has `policy_id`.
         - The caller does not own the Policy.
@@ -458,7 +459,7 @@ def revert_policy_to_draft(  # noqa: D417  # `environment` is injected by the se
         try:
             graph = _resolve_graph(config, environment=environment)
         except McpGraphUnavailableError as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         audit_store = environment.audit_store_factory(config)
         try:
             # Fail closed before any read or write: no write path, no lifecycle write.
@@ -472,7 +473,7 @@ def revert_policy_to_draft(  # noqa: D417  # `environment` is injected by the se
                 graph_name=config.falkordb_graph,
             )
         except _REVERT_POLICY_TO_DRAFT_ERRORS as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         return {
             "policy_id": result.policy_id,
             "status": result.status,

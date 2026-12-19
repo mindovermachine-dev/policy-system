@@ -4,8 +4,8 @@ A tool is registered through `gated_tool`, which records its `ToolGate` declarat
 registry of its server and, for a `ROLE` gate, wraps the tool so the role check runs once, before
 the tool body. The wrapper resolves the caller, applies the declared local-test-bypass policy, runs
 the request gate (`ps_service.authz.request_gate.enforce_role_gate`, which writes the `access.gate`
-audit row on a denial) and turns a denial into the tool's usual `error: ...` return value, logged
-through the same started/failed pair as any other handled tool failure.
+audit row on a denial) and turns a denial into the tool's usual `error[<code>]: ...` return value,
+logged through the same started/failed pair as any other handled tool failure.
 
 This module cannot import `ps_service.mcp_interface.tool_core` (`tool_core` imports this module),
 so the environment is handed in: a `GateEnvironment` of callables for the configuration loader, the
@@ -36,6 +36,7 @@ from ps_service.api.errors import AccessDeniedError, AuthorizationStoreUnavailab
 from ps_service.audit.actor import resolve_audit_actor
 from ps_service.audit.store import AuditChainVerifier, AuditStore
 from ps_service.authz.request_gate import RoleGate, enforce_role_gate
+from ps_service.mcp_interface.tool_errors import tool_error, tool_error_from
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
@@ -92,7 +93,7 @@ class ToolGate:
         kind: How access is controlled.
         role: The minimum `AccessRole`; required for `ROLE` and `BODY`, absent otherwise.
         bypass: The local-test-bypass policy; `NOT_APPLICABLE` when there is no role gate.
-        unauthenticated_message: The `error: ...` string returned when no verified caller is
+        unauthenticated_message: The `error[<code>]: ...` string returned when no verified caller is
             bound; required for `ROLE` and `BODY`.
         reason: Why the tool needs no role gate; required for `AUTHENTICATED_ONLY` and
             `SELF_AUDITED`.
@@ -264,7 +265,7 @@ def _check_gate(environment: GateEnvironment, name: str, gate: ToolGate) -> _Gat
             audit_store=environment.audit_store_factory(config),
         )
     except (AccessDeniedError, AuthorizationStoreUnavailableError) as exc:
-        return _GateOutcome(f"error: {exc}", actor)
+        return _GateOutcome(tool_error_from(exc), actor)
     return _GateOutcome(None, actor)
 
 
@@ -443,9 +444,10 @@ def install_strict_arguments(server: MCPServer) -> None:
                             content=[
                                 TextContent(
                                     type="text",
-                                    text=(
-                                        f"error: unknown argument(s) for {tool.name}: "
-                                        f"{', '.join(unknown)}"
+                                    text=tool_error(
+                                        "unknown_argument",
+                                        f"unknown argument(s) for {tool.name}: "
+                                        f"{', '.join(unknown)}",
                                     ),
                                 )
                             ],

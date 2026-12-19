@@ -49,12 +49,12 @@ proceeding against it. From here on, "the PS Service connector" means the `ps-mc
    of the following named states — never collapsed into a generic
    "listing failed":
 
-   | Tool result shape                                               | Named state to report                                                                                                                                                                       |
-   | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-   | Connection/transport failure, or an auth-rejection-shaped error | "PS Service is unreachable or the caller is unauthenticated"                                                                                                                                |
-   | `error: <message naming the curated-content source>`            | The configured curated-content source is unreachable or returned a missing/malformed `catalog.json` — report the message verbatim, distinct from the generic unexpected-failure state below |
-   | `error: an unexpected error occurred`                           | An unrecognised failure — report it as an unexpected error, distinct from the source-unreachable state above; never guess at its cause                                                      |
-   | Successful structured response                                  | Report every instrument's `instrument_id`, `title`, `source_type`, and `jurisdiction` plainly                                                                                               |
+   | Tool result shape                                                                | Named state to report                                                                                                                                                                       |
+   | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | Connection/transport failure, or an auth-rejection-shaped error                  | "PS Service is unreachable or the caller is unauthenticated"                                                                                                                                |
+   | `error[curated_source_unavailable]: <message naming the curated-content source>` | The configured curated-content source is unreachable or returned a missing/malformed `catalog.json` — report the message verbatim, distinct from the generic unexpected-failure state below |
+   | `error[internal_error]: an unexpected error occurred`                            | An unrecognised failure — report it as an unexpected error, distinct from the source-unreachable state above; never guess at its cause                                                      |
+   | Successful structured response                                                   | Report every instrument's `instrument_id`, `title`, `source_type`, and `jurisdiction` plainly                                                                                               |
 
 3. **Output**, in this shape on success:
 

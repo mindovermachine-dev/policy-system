@@ -61,15 +61,20 @@ _TOOLS = ("ingest-regulation", "start-ingestion")
 _WRONG_SHORT_NAME = "not-the-real-short-name"
 # Identity is decided by the live graph and Cellar, never the curated catalog,
 # so a CELEX already in the graph is rejected under any short_name.
-_ALREADY_INGESTED_MESSAGE = f"error: CELEX {_CELEX} is already ingested as short_name 'CRA'"
-_NOT_FOUND_MESSAGE = f"error: CELEX {_NONCURATED_CELEX!r} does not exist on Cellar/ELI."
+_ALREADY_INGESTED_MESSAGE = (
+    f"error[celex_already_ingested]: CELEX {_CELEX} is already ingested as short_name 'CRA'"
+)
+_NOT_FOUND_MESSAGE = (
+    "error[catalog_identifier_not_found]: "
+    f"CELEX {_NONCURATED_CELEX!r} does not exist on Cellar/ELI."
+)
 _CONFIG_INCOMPLETE_MESSAGE = (
-    "error: ingestion configuration incomplete: llm_interface_model, "
+    "error[ingestion_config_incomplete]: ingestion configuration incomplete: llm_interface_model, "
     "llm_interface_embed_model, company_merge_capability_merge_threshold, "
     "company_merge_capability_review_threshold, company_merge_role_review_threshold not set"
 )
-_LLM_UNAVAILABLE_MESSAGE = "error: LLM Interface is unavailable."
-_GRAPH_UNREACHABLE_MESSAGE = "error: the policy graph database is not reachable"
+_LLM_UNAVAILABLE_MESSAGE = "error[llm_interface_unavailable]: LLM Interface is unavailable."
+_GRAPH_UNREACHABLE_MESSAGE = "error[graph_unavailable]: the policy graph database is not reachable"
 
 
 def _call(tool: str, celex: str, short_name: str) -> str:
@@ -182,7 +187,7 @@ def test_unset_review_threshold_alone_returns_config_error_naming_it(
     _use_fake_graph_openers_only(monkeypatch, fake.dependencies.graphs)
 
     assert _call(tool, _CELEX, _SHORT_NAME) == (
-        "error: ingestion configuration incomplete: "
+        "error[ingestion_config_incomplete]: ingestion configuration incomplete: "
         "company_merge_capability_review_threshold not set"
     )
     assert fake.recorder.calls == []
@@ -198,7 +203,8 @@ def test_unset_role_review_threshold_alone_returns_config_error_naming_it(
     _use_fake_graph_openers_only(monkeypatch, fake.dependencies.graphs)
 
     assert _call(tool, _CELEX, _SHORT_NAME) == (
-        "error: ingestion configuration incomplete: company_merge_role_review_threshold not set"
+        "error[ingestion_config_incomplete]: "
+        "ingestion configuration incomplete: company_merge_role_review_threshold not set"
     )
     assert fake.recorder.calls == []
 
@@ -226,7 +232,8 @@ def test_short_name_collision_with_already_ingested_celex_returns_collision_erro
     _use_fake_graph_openers_only(monkeypatch, fake.dependencies.graphs)
 
     assert _call(tool, _NONCURATED_CELEX, given_short_name) == (
-        f"error: short_name '{given_short_name.upper()}' is already claimed by CELEX 32024R0001"
+        "error[short_name_collision]: "
+        f"short_name '{given_short_name.upper()}' is already claimed by CELEX 32024R0001"
     )
     assert fake.recorder.calls == []
 

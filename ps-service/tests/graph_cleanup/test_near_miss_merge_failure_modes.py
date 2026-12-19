@@ -183,7 +183,10 @@ def test_an_unreachable_graph_at_execution_gives_a_fixed_outcome_and_a_failed_ro
     outcome = execute_capability_merge(row, _CONFIG, dependencies)
 
     assert outcome == {
-        "error": "the policy graph database could not be reached; nothing was changed"
+        "error": {
+            "code": "graph_unavailable",
+            "message": "the policy graph database could not be reached; nothing was changed",
+        }
     }
     _assert_no_leak(str(outcome))
     assert _graph_state(rig) == before
@@ -211,7 +214,10 @@ def test_an_unreachable_graph_during_the_review_read_gives_the_same_fixed_outcom
     outcome = execute_capability_merge(row, _CONFIG, _deps(rig))
 
     assert outcome == {
-        "error": "the policy graph database could not be reached; nothing was changed"
+        "error": {
+            "code": "graph_unavailable",
+            "message": "the policy graph database could not be reached; nothing was changed",
+        }
     }
     _assert_no_leak(str(outcome))
     assert _graph_state(rig) == before

@@ -261,7 +261,7 @@ def test_write_clause_error_propagated_verbatim(monkeypatch: pytest.MonkeyPatch)
     result = _call_cypher("CREATE (n) RETURN n")
 
     assert result.is_error is False
-    assert _text(result) == f"error: {_WRITE_CLAUSE_REJECTION_MESSAGE}"
+    assert _text(result) == f"error[write_clause_rejected]: {_WRITE_CLAUSE_REJECTION_MESSAGE}"
     assert handle.calls == []
 
 
@@ -276,7 +276,7 @@ def test_falkordb_rejection_via_call_tool_returns_error_text(
     result = _call_cypher("MATCH (n RETURN n")
 
     assert result.is_error is False
-    assert _text(result) == "error: syntax error at offset 4"
+    assert _text(result) == "error[query_failed]: syntax error at offset 4"
     assert "Traceback" not in _text(result)
 
 
@@ -294,7 +294,7 @@ def test_connection_failure_returns_sanitised_error(monkeypatch: pytest.MonkeyPa
 
     assert result.is_error is False
     text = _text(result)
-    assert text == "error: the policy graph database is not reachable"
+    assert text == "error[graph_unavailable]: the policy graph database is not reachable"
     for leak in ("db-host", "6379", "Connection refused", "Traceback"):
         assert leak not in text
 
@@ -312,7 +312,7 @@ def test_service_configuration_error_does_not_leak(monkeypatch: pytest.MonkeyPat
 
     assert result.is_error is False
     text = _text(result)
-    assert text == "error: the policy graph database is not reachable"
+    assert text == "error[graph_unavailable]: the policy graph database is not reachable"
     assert "PS_FALKORDB_PORT" not in text
     assert "abc" not in text
 

@@ -156,7 +156,7 @@ def test_an_unreachable_graph_never_leaks_internals_from_any_tool(
 
     text = _call(name, args, sub=_OFFICER)
 
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert not any(leak in text for leak in _LEAKS)
 
 

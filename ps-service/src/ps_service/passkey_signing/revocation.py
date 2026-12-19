@@ -43,6 +43,7 @@ from ps_service.passkey_signing.audit_actions import (
     PRINCIPAL_RESOURCE_TYPE,
 )
 from ps_service.passkey_signing.errors import SigningRevocationPersistenceError
+from ps_service.passkey_signing.outcome_errors import OutcomeError
 from ps_service.passkey_signing.store import connect_from_config
 
 if TYPE_CHECKING:
@@ -70,9 +71,10 @@ PASSKEY_RESET_ACTOR: Final = ("system:owner-passkey-reset", "system")
 
 _COMPONENT = "passkey_signing"
 
-_PASSKEY_RESET_VOID_MESSAGE: Final = (
+_PASSKEY_RESET_VOID: Final = OutcomeError(
+    "approval_voided",
     "this approval was cancelled because the approver's signing passkeys were reset; "
-    "ask for a new approval"
+    "ask for a new approval",
 )
 
 _VOID_PENDING_FOR_ACTOR: Final = """
@@ -367,7 +369,7 @@ def revoke_actor_signing(
         return revocation_store.revoke_for_actor(
             actor_subject=actor_subject,
             actor_issuer=actor_issuer,
-            void_outcome={"error": _PASSKEY_RESET_VOID_MESSAGE},
+            void_outcome=_PASSKEY_RESET_VOID.as_outcome(),
             before_commit=record_before_commit,
         )
     except SigningRevocationPersistenceError:

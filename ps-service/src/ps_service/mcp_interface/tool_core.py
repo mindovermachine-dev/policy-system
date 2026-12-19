@@ -10,8 +10,9 @@ Business Rules:
     - This module binds no transport and no authentication. The Streamable HTTP transport in the
       sibling `http_transport` module is the only transport and arms authentication on the server
       from outside this file, so importing this module performs no I/O and no fail-closed check.
-    - A tool failure crosses the MCP boundary as an `error: <message>` string. Infrastructure
-      failures use fixed, detail-free wording: no host, port, driver or credential text.
+    - A tool failure crosses the MCP boundary as an `error[<code>]: <message>` string.
+      Infrastructure failures use fixed, detail-free wording: no host, port, driver or credential
+      text.
 """
 
 from __future__ import annotations
@@ -43,6 +44,13 @@ from ps_service.logging import (
 )
 from ps_service.mcp_interface.errors import (
     McpGraphUnavailableError,
+)
+from ps_service.mcp_interface.tool_errors import (
+    GRAPH_UNAVAILABLE_CODE,
+    UNAUTHENTICATED_CODE,
+    UNEXPECTED_ERROR_MESSAGE,
+    is_tool_error,
+    tool_error,
 )
 from ps_service.mcp_interface.tool_gates import (
     BypassPolicy,
@@ -100,8 +108,7 @@ COMPONENT = "mcp_interface"
 # The `caller`/`actor` value MCP passes to ingestion and restore logging; not a user identifier.
 MCP_CALLER_LABEL: Final = "mcp"
 _GRAPH_UNAVAILABLE_DETAIL = "the policy graph database is not reachable"
-GRAPH_UNAVAILABLE_MESSAGE = f"error: {_GRAPH_UNAVAILABLE_DETAIL}"
-UNEXPECTED_ERROR_MESSAGE = "error: an unexpected error occurred"
+GRAPH_UNAVAILABLE_MESSAGE = tool_error(GRAPH_UNAVAILABLE_CODE, _GRAPH_UNAVAILABLE_DETAIL)
 # Same CELEX pattern `api/models.py`'s `CatalogIngestionRequest.celex` already enforces.
 CELEX_PATTERN = r"^3\d{4}[A-Z]\d{4}$"
 
@@ -114,7 +121,8 @@ def create_server() -> MCPServer:
             "Read-only Cypher access to the policy_system compliance graph. "
             "Call the get-domain-concepts tool first and ground every query in its actual node "
             "labels, properties, and edge directions -- never invent one. "
-            "Write clauses are rejected before execution and returned as an 'error:' line."
+            "Write clauses are rejected before execution and returned as an "
+            "'error[write_clause_rejected]: ...' line."
         ),
     )
 
@@ -181,13 +189,14 @@ def resolve_graph(config: ServiceConfig, *, environment: GateEnvironment) -> Gra
         raise McpGraphUnavailableError(_GRAPH_UNAVAILABLE_DETAIL) from exc
 
 
-ACCESS_ROLE_MANAGEMENT_REQUIRES_AUTHENTICATED_CALLER_MESSAGE = (
-    "error: access-role management requires a real authenticated caller"
+ACCESS_ROLE_MANAGEMENT_REQUIRES_AUTHENTICATED_CALLER_MESSAGE = tool_error(
+    UNAUTHENTICATED_CODE, "access-role management requires a real authenticated caller"
 )
 
 
-POLICY_LIFECYCLE_REQUIRES_AUTHENTICATED_CALLER_MESSAGE = (
-    "error: this action requires a real authenticated caller (the local-test bypass counts as one)"
+POLICY_LIFECYCLE_REQUIRES_AUTHENTICATED_CALLER_MESSAGE = tool_error(
+    UNAUTHENTICATED_CODE,
+    "this action requires a real authenticated caller (the local-test bypass counts as one)",
 )
 
 
@@ -195,8 +204,8 @@ POLICY_LIFECYCLE_REQUIRES_AUTHENTICATED_CALLER_MESSAGE = (
 # unreachable in practice (`ps_service.main.create_app` fails closed at startup whenever no real
 # authentication is configured and the bypass is off), but it keeps the gate fail-closed rather
 # than passing `None` through to the role gate should that startup invariant ever be violated.
-_CATALOG_SOURCE_REQUIRES_AUTHENTICATED_CALLER_MESSAGE = (
-    "error: this action requires a real authenticated caller"
+_CATALOG_SOURCE_REQUIRES_AUTHENTICATED_CALLER_MESSAGE = tool_error(
+    UNAUTHENTICATED_CODE, "this action requires a real authenticated caller"
 )
 
 
@@ -335,8 +344,8 @@ def resolve_base_url(ctx: Context) -> str:
     return f"{scheme}://{signable_link_host(host)}" if host else f"{scheme}://unknown"
 
 
-_CLEANUP_REQUIRES_AUTHENTICATED_CALLER_MESSAGE = (
-    "error: graph cleanup requires a real authenticated caller"
+_CLEANUP_REQUIRES_AUTHENTICATED_CALLER_MESSAGE = tool_error(
+    UNAUTHENTICATED_CODE, "graph cleanup requires a real authenticated caller"
 )
 
 
@@ -436,12 +445,12 @@ def run_mcp_action(
     safety net live in exactly one place. It binds a fresh run id, emits a
     `component="mcp_interface"` `outcome="started"` entry, then runs `body`; the started and
     terminal entries are correlated by that one `run_id` and record no caller identity (the
-    caller is attributed in the audit trail, not the log). A `body` that returns a string
-    beginning `"error:"` is a handled failure: it is logged `outcome="failed"` with the
-    (truncated) text as `reason` and returned unchanged. A `body` that raises `Exception` is the
-    residual, not-yet-sanitised case: it is converted to the fixed generic error string, with the
-    full `repr` logged server-side only. Any other return value is a success, logged
-    `outcome="succeeded"` and returned unchanged.
+    caller is attributed in the audit trail, not the log). A `body` that returns a tool error
+    (`error[<code>]: ...`, see `is_tool_error`) is a handled failure: it is logged
+    `outcome="failed"` with the (truncated) text as `reason` and returned unchanged. A `body`
+    that raises `Exception` is the residual, not-yet-sanitised case: it is converted to the fixed
+    generic error string, with the full `repr` logged server-side only. Any other return value is
+    a success, logged `outcome="succeeded"` and returned unchanged.
 
     Args:
         action: The tool's own name (for example `"ingest-regulation"`), used as the log entries'
@@ -454,7 +463,7 @@ def run_mcp_action(
             entries share the id of the submitting call. `None` generates a uuid4.
 
     Returns:
-        `body`'s return value unchanged on success or a handled `error:` string, or the fixed
+        `body`'s return value unchanged on success or a handled tool error, or the fixed
         generic error string if `body` raised.
 
     Raises:
@@ -489,7 +498,7 @@ def run_mcp_action(
                 },
             )
             return UNEXPECTED_ERROR_MESSAGE
-        if isinstance(result, str) and result.startswith("error:"):
+        if isinstance(result, str) and is_tool_error(result):
             emit_log_entry(
                 component=COMPONENT,
                 action=action,
@@ -564,6 +573,7 @@ def sanitize_cleanup_graph_open(
     )
 
 
-CLEANUP_APPROVAL_UNSETTLED_MESSAGE = (
-    "error: the approval status could not be settled right now; try again shortly"
+CLEANUP_APPROVAL_UNSETTLED_MESSAGE = tool_error(
+    "approval_status_unavailable",
+    "the approval status could not be settled right now; try again shortly",
 )

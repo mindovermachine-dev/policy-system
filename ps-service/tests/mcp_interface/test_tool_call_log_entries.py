@@ -49,7 +49,7 @@ if TYPE_CHECKING:
     type ReadLines = Callable[[Path], list[dict[str, object]]]
 
 _EMAIL = "target@example.com"
-_GENERIC_ERROR = "error: an unexpected error occurred"
+_GENERIC_ERROR = "error[internal_error]: an unexpected error occurred"
 
 
 @pytest.fixture(autouse=True)
@@ -148,7 +148,7 @@ def test_tool_call_returning_an_error_string_logs_no_principal(
     with _verified_actor(sub=_NEW_SYSTEM_ADMIN_SUBJECT):
         text = _call_invite_user()
 
-    assert text.startswith("error:")
+    assert text.startswith("error[")
     emitter.flush()
     raw, lines = _invite_user_lines(read_lines)
     assert [line["outcome"] for line in lines] == ["started", "failed"]

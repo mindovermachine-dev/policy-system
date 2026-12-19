@@ -43,8 +43,14 @@ if TYPE_CHECKING:
     from ps_service.graph_cleanup.dependencies import GraphCleanupDependencies
     from ps_service.passkey_signing.models import PendingApprovalRow
 
-_GENERIC_ITEM_ERROR = "this merge could not be carried out because of an unexpected error"
-_NOT_AUDITED = "the merge was not performed because it could not be audited; nothing was changed"
+_GENERIC_ITEM_ERROR = {
+    "code": "approval_action_failed",
+    "message": "this merge could not be carried out because of an unexpected error",
+}
+_NOT_AUDITED = {
+    "code": "action_not_audited",
+    "message": "the merge was not performed because it could not be audited; nothing was changed",
+}
 
 
 @pytest.fixture(autouse=True)
@@ -178,8 +184,11 @@ def test_the_outcome_has_one_entry_per_review_id_with_winner_loser_or_the_execut
     assert entries[2]["winner_id"] == role.survivor_id
     assert entries[2]["loser_id"] == role.absorbed_id
     assert entries[1]["state"] == "failed"
-    assert isinstance(entries[1]["error"], str)
-    assert "changed" in entries[1]["error"]
+    assert entries[1]["error"] == {
+        "code": "approval_stale",
+        "message": "the graph changed since the preview; nothing was changed, "
+        "ask for a new approval",
+    }
 
 
 def test_a_guard_miss_in_the_middle_of_the_batch_does_not_stop_the_later_items(

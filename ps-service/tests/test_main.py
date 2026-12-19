@@ -39,6 +39,7 @@ from persistence.provisioned_postgres import Provisioned, provision_graph_log
 
 import ps_service.main as main_module
 from ps_service import dependency_health
+from ps_service.api.error_handlers import error_body
 from ps_service.auth.verifier import PsTokenVerifier
 from ps_service.config import ServiceConfig, load_config
 from ps_service.dependency_health import registry
@@ -543,9 +544,8 @@ def test_405_response_body_does_not_leak_path_config_env_or_traceback(
 ) -> None:
     """The 405 body's key set must not contain any leak-shaped key.
 
-    It need not equal `{"status"}` — Starlette's default 405 body
-    `{"detail": "Method Not Allowed"}` is fine — it just must not leak
-    anything unexpected.
+    It need not equal `{"status"}` — the API's 405 error body is fine — it just must not
+    leak anything unexpected.
     """
     response = getattr(TestClient(app), method)(path)
 
@@ -3661,7 +3661,11 @@ def test_ready_gated_graphs_is_empty_without_a_graph_gateway() -> None:
 # The read gate: while `graph_replay` is unhealthy no request that could read a
 # half-rebuilt graph is served. Only liveness, readiness and the OAuth metadata are exempt.
 
-_REPLAY_GATE_BODY = {"status": "not_ready"}
+_REPLAY_GATE_BODY = error_body(
+    code="service_not_ready",
+    message="PS Service is starting and not ready yet; retry after the Retry-After interval.",
+    run_id=None,
+)
 
 
 def _hold_replay() -> None:

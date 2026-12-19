@@ -533,8 +533,11 @@ def test_another_actors_verified_assertion_voids_the_approval_and_is_recorded() 
     assert stored.status == "signed"
     assert stored.outcome == {
         "error": (
-            "this approval was signed by someone other than the person it was issued to and can "
-            "no longer be used; ask for a new approval"
+            {
+                "code": "approval_signer_refused",
+                "message": "this approval was signed by someone other than the person it was "
+                "issued to and can no longer be used; ask for a new approval",
+            }
         )
     }
     other_credential = credential_store.get_by_credential_id(other_authenticator.credential_id)

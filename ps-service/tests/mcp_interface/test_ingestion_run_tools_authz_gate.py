@@ -58,8 +58,12 @@ _SYSTEM_ADMIN_SUBJECT = "system-admin-without-grant"
 _COMPLIANCE_OFFICER_SUBJECT = "granted-compliance-officer"
 _CALLER_ISSUER = "https://issuer.example.com/"
 _NEW_TOOLS = ("start-ingestion", "get-ingestion-status")
-_ACCESS_DENIED_MESSAGE = "error: You do not have the required access role for this action."
-_AUTHENTICATED_CALLER_MESSAGE = "error: this action requires a real authenticated caller"
+_ACCESS_DENIED_MESSAGE = (
+    "error[access_denied]: You do not have the required access role for this action."
+)
+_AUTHENTICATED_CALLER_MESSAGE = (
+    "error[unauthenticated]: this action requires a real authenticated caller"
+)
 _SEEDED_RUN_ID = str(uuid.uuid4())
 
 
@@ -166,7 +170,10 @@ def test_an_access_store_outage_fails_closed_for_every_tool(
     _override(monkeypatch, role_store_factory=_fake_store_factory(RaisingAccessRoleStore()))
 
     with _verified_actor(sub=_NON_ADMIN_SUBJECT):
-        assert _call(tool) == "error: The authorization store is temporarily unavailable."
+        assert _call(tool) == (
+            "error[authorization_store_unavailable]: "
+            "The authorization store is temporarily unavailable."
+        )
 
     _assert_no_run_was_started(runs)
     assert runs.get_run_calls == 0

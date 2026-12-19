@@ -178,7 +178,7 @@ def test_a_conflict_with_the_live_graph_is_explained_and_creates_no_approval(env
 
     text = env.call("unmerge-entities", _ARGS)
 
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "no MergedRole marker" in text
     assert approval_row_count(env.pending) == 0
 
@@ -188,7 +188,9 @@ def test_an_unknown_id_names_merge_roles_among_the_tools_whose_merges_can_be_unm
 ) -> None:
     text = env.call("unmerge-entities", {"merged_id": "role_never_merged"})
 
-    assert text.startswith("error: no merge of 'role_never_merged' was found")
+    assert text.startswith(
+        "error[graph_cleanup_rejected]: no merge of 'role_never_merged' was found"
+    )
     assert "merge-roles" in text
     assert approval_row_count(env.pending) == 0
 
@@ -204,15 +206,15 @@ def test_an_unaudited_merge_of_a_moved_obligation_is_refused_by_the_live_checks(
 
     text = env.call("unmerge-entities", _ARGS)
 
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert OBL_MOVED_1 in text
     assert approval_row_count(env.pending) == 0
 
 
 # -- only an explicit ComplianceOfficer may unmerge a Role merge ----------------------
 
-_ACCESS_DENIED = "error: You do not have the required access role for this action."
-_UNAUTHENTICATED = "error: graph cleanup requires a real authenticated caller"
+_ACCESS_DENIED = "error[access_denied]: You do not have the required access role for this action."
+_UNAUTHENTICATED = "error[unauthenticated]: graph cleanup requires a real authenticated caller"
 
 
 @pytest.mark.parametrize(
@@ -284,7 +286,7 @@ def test_a_later_merge_of_a_moved_obligation_blocks_the_unmerge_and_names_its_au
 
     text = env.call("unmerge-entities", _ARGS)
 
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert event_id in text
     assert "approval-obl-5" in text
     assert approval_row_count(env.pending) == 0
@@ -293,9 +295,11 @@ def test_a_later_merge_of_a_moved_obligation_blocks_the_unmerge_and_names_its_au
 # -- failures return a fixed message that leaks nothing ---------------------------------
 
 _LEAKS = ("10.0.0.1", "6379", "refused", "relation", "Traceback", "hunter2", "/etc/")
-_GRAPH_UNAVAILABLE = "error: the policy graph database is not reachable"
-_AUDIT_UNREADABLE = "error: the audit trail could not be read right now; try again shortly"
-_UNEXPECTED = "error: an unexpected error occurred"
+_GRAPH_UNAVAILABLE = "error[graph_unavailable]: the policy graph database is not reachable"
+_AUDIT_UNREADABLE = (
+    "error[audit_trail_unreadable]: the audit trail could not be read right now; try again shortly"
+)
+_UNEXPECTED = "error[internal_error]: an unexpected error occurred"
 
 
 class _Unreachable:

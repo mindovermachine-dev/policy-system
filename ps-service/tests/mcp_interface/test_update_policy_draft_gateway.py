@@ -215,7 +215,7 @@ def test_without_a_gateway_the_tool_fails_closed_and_writes_nothing(
         result = _call({"description": "new"})
 
     assert result.is_error is False
-    assert _text(result).startswith("error: graph writes are unavailable")
+    assert _text(result).startswith("error[graph_write_unavailable]: graph writes are unavailable")
     assert rig.store.groups == []
     assert graph.nodes[("Policy", _POLICY)]["description"] == "old"
     assert audit.calls == []
@@ -231,7 +231,7 @@ def test_a_gateway_failure_is_the_prefixed_persistence_error_in_the_tool_answer(
         result = _call({"description": "new"})
 
     assert result.is_error is False
-    assert _text(result).startswith("error: FalkorDB write failed: ")
+    assert _text(result).startswith("error[graph_unavailable]: FalkorDB write failed: ")
     assert graph.nodes[("Policy", _POLICY)]["description"] == "old"
 
 
@@ -243,5 +243,7 @@ def test_a_non_owner_is_refused_before_anything_is_written(
     with _verified_actor(sub="someone-else"):
         result = _call({"description": "hijacked"})
 
-    assert _text(result) == "error: you do not have access to this Policy"
+    assert _text(result) == (
+        "error[policy_draft_access_denied]: you do not have access to this Policy"
+    )
     assert rig.store.groups == []

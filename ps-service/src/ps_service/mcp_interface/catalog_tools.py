@@ -64,6 +64,7 @@ from ps_service.mcp_interface.tool_core import (
 )
 from ps_service.mcp_interface.tool_core import run_mcp_action as _run_mcp_action
 from ps_service.mcp_interface.tool_core import sanitize_graph_open as _sanitize_graph_open
+from ps_service.mcp_interface.tool_errors import tool_error, tool_error_from
 from ps_service.mcp_interface.tool_gates import GateEnvironment, register_declared_tools
 from ps_service.runtime_config import (
     RuntimeConfigError,
@@ -130,8 +131,9 @@ def _sanitize_restore_graph_opens(
 
 # Fixed, detail-free string for the catalog-source tools' read failures: never host, port,
 # driver text or the (possibly credential-bearing) override URL.
-_RUNTIME_CONFIG_UNAVAILABLE_MESSAGE = (
-    "error: The runtime configuration store is temporarily unavailable."
+_RUNTIME_CONFIG_UNAVAILABLE_MESSAGE = tool_error(
+    "runtime_config_unavailable",
+    "The runtime configuration store is temporarily unavailable.",
 )
 
 
@@ -154,7 +156,7 @@ def set_catalog_source(  # noqa: D417  # `environment` is injected by the server
     Returns:
         `{"url": <the validated url>, "source": "override"}`.
 
-    Errors (returned as a string beginning `error: `, never raised):
+    Errors (returned as a string beginning `error[<code>]: `, never raised):
         - The caller is not authenticated or lacks the required access role.
         - `url` fails validation (the message says why).
         - The runtime configuration store cannot be reached or the write could not be applied;
@@ -164,7 +166,7 @@ def set_catalog_source(  # noqa: D417  # `environment` is injected by the server
     Side Effects:
         Persists `url` as the override in the PS state database and writes one audit event for the
         change in the same transaction.
-        A caller refused by the role gate gets the unchanged `error: ` string and one
+        A caller refused by the role gate gets the unchanged `error[<code>]: ` string and one
         best-effort `access.gate` audit row for this operation; no row is written for a caller
         with no verified identity.
     """
@@ -187,7 +189,7 @@ def set_catalog_source(  # noqa: D417  # `environment` is injected by the server
             RuntimeConfigPersistenceError,
         ) as exc:
             # Either the validator's own message or a fixed store message.
-            return f"error: {exc}"
+            return tool_error_from(exc)
         return {"url": url, "source": "override"}
 
     return _run_mcp_action("set_catalog_source", _body)
@@ -205,7 +207,7 @@ def reset_catalog_source(environment: GateEnvironment) -> dict[str, object] | st
         `{"url": <the configured default url>, "source": "default"}`. Resetting when no override is
         set changes nothing and is not an error.
 
-    Errors (returned as a string beginning `error: `, never raised):
+    Errors (returned as a string beginning `error[<code>]: `, never raised):
         - The caller is not authenticated or lacks the required access role.
         - The runtime configuration store cannot be reached or the write could not be applied;
           nothing is changed.
@@ -214,7 +216,7 @@ def reset_catalog_source(environment: GateEnvironment) -> dict[str, object] | st
     Side Effects:
         Deletes the persisted override from the PS state database, if any, and writes one audit
         event in the same transaction.
-        A caller refused by the role gate gets the unchanged `error: ` string and one
+        A caller refused by the role gate gets the unchanged `error[<code>]: ` string and one
         best-effort `access.gate` audit row for this operation; no row is written for a caller
         with no verified identity.
     """
@@ -231,7 +233,7 @@ def reset_catalog_source(environment: GateEnvironment) -> dict[str, object] | st
                 actor=audit.actor,
             )
         except (RuntimeConfigUnavailableError, RuntimeConfigPersistenceError) as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         return {"url": config.curated_source_base_url, "source": "default"}
 
     return _run_mcp_action("reset_catalog_source", _body)
@@ -251,14 +253,14 @@ def get_catalog_source(environment: GateEnvironment) -> dict[str, object] | str:
         `{"url": <the effective url>, "source": "override"}` when a persisted override is in effect,
         otherwise `{"url": <the default url>, "source": "default"}`.
 
-    Errors (returned as a string beginning `error: `, never raised):
+    Errors (returned as a string beginning `error[<code>]: `, never raised):
         - The caller is not authenticated or lacks the required access role.
         - The override cannot be read (the runtime configuration store is unavailable).
         - Any other unexpected failure (a fixed generic message).
 
     Side Effects:
         None; the call is read-only and logged.
-        A caller refused by the role gate gets the unchanged `error: ` string and one
+        A caller refused by the role gate gets the unchanged `error[<code>]: ` string and one
         best-effort `access.gate` audit row for this operation; no row is written for a caller
         with no verified identity.
     """
@@ -296,7 +298,7 @@ def invite_user(  # noqa: D417  # `environment` is injected by the server and hi
     Returns:
         `{"itoken": <invitation key>, "invite_url": <redemption URL>}`.
 
-    Errors (returned as a string beginning `error: `, never raised):
+    Errors (returned as a string beginning `error[<code>]: `, never raised):
         - The caller is not authenticated or lacks the required access role.
         - Authentik is unreachable or returns a non-2xx response.
         - The audit trail is unavailable: a `user.invite` row is written before Authentik is called,
@@ -306,7 +308,7 @@ def invite_user(  # noqa: D417  # `environment` is injected by the server and hi
     Side Effects:
         Creates an invitation in Authentik. Writes a `user.invite` audit row before the call, and a
         follow-up row if the call fails.
-        A caller refused by the role gate gets the unchanged `error: ` string and one
+        A caller refused by the role gate gets the unchanged `error[<code>]: ` string and one
         best-effort `access.gate` audit row for this operation; no row is written for a caller
         with no verified identity.
     """
@@ -322,7 +324,7 @@ def invite_user(  # noqa: D417  # `environment` is injected by the server and hi
                 config, email, audit=audit, send_invitation=create_invitation
             )
         except (AuthentikInvitationError, AuditTrailUnavailableError) as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         return {"itoken": result.itoken, "invite_url": result.invite_url}
 
     return _run_mcp_action("invite_user", _body)
@@ -342,7 +344,7 @@ def get_catalog_listing() -> dict[str, object] | str:
         `instrument_id`, `title`, `source_type` and `jurisdiction` (`None` for an internal-source
         entry). Use an `instrument_id` with `restore-instrument`.
 
-    Errors (returned as a string beginning `error: `, never raised):
+    Errors (returned as a string beginning `error[<code>]: `, never raised):
         - The override cannot be read (the runtime configuration store is unavailable).
         - The curated-content source is unreachable or returns a missing or malformed
           `catalog.json`.
@@ -362,7 +364,7 @@ def get_catalog_listing() -> dict[str, object] | str:
         try:
             entries = dependencies.fetch_catalog(effective_source.url)
         except CuratedSourceFetchError as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         return CuratedCatalogResponse(
             instruments=[
                 CatalogInstrumentEntry(
@@ -411,7 +413,7 @@ def restore_instrument(  # noqa: D417  # `environment` is injected by the server
         number of Capability near-miss reviews the restore recorded (resolve them with
         `list-near-misses` and `resolve-near-miss`).
 
-    Errors (returned as a string beginning `error: `, never raised):
+    Errors (returned as a string beginning `error[<code>]: `, never raised):
         - The caller is not authenticated or lacks the required access role.
         - The audit trail cannot record the opening row; nothing is restored.
         - The persisted source override cannot be read, or the curated-content source is unreachable
@@ -431,7 +433,7 @@ def restore_instrument(  # noqa: D417  # `environment` is injected by the server
         event before the restore starts and a terminal one afterwards. Writes the restored
         instrument,
         and any imported draft Policy owned by the caller, to the policy graph.
-        A caller refused by the role gate gets the unchanged `error: ` string and one
+        A caller refused by the role gate gets the unchanged `error[<code>]: ` string and one
         best-effort `access.gate` audit row for this operation; no row is written for a caller
         with no verified identity.
     """
@@ -468,7 +470,7 @@ def restore_instrument(  # noqa: D417  # `environment` is injected by the server
             RestoreArtifactRejectedError,
             RestoreStageFailedError,
         ) as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         except McpGraphUnavailableError:
             return _GRAPH_UNAVAILABLE_MESSAGE
         return outcome.model_dump()
