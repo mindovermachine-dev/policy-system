@@ -1,0 +1,10 @@
+# CodeQL configuration for .github/workflows/codeql.yml.
+#
+# Only product and CI code is analysed. Test code does not ship, Ruff already relaxes its
+# security rules under tests, and it is most of the Python files, so it would add noise and
+# analysis time without adding evidence about the product.
+name: policy-system CodeQL config
+
+paths-ignore:
+  - "**/tests/**"
+  - "ps-test-support/**"

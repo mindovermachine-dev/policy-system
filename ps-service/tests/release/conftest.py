@@ -727,3 +727,9 @@ def backup_restore_e2e_workflow() -> WorkflowFile:
 def authentik_blueprint_weekly_workflow() -> WorkflowFile:
     """`.github/workflows/authentik-blueprint-weekly.yml`, parsed."""
     return load_workflow("authentik-blueprint-weekly.yml")
+
+
+@pytest.fixture
+def codeql_workflow() -> WorkflowFile:
+    """`.github/workflows/codeql.yml`, parsed."""
+    return load_workflow("codeql.yml")

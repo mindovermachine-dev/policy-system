@@ -12,6 +12,7 @@ Every check is defined once, in `.insitu.yml`. Checks are grouped in waves.
 | Every commit | `trunk-worthy`, in the Git hook `.githooks/pre-commit` |
 | Every push to an issue branch (`on_dev.yml`) | `trunk-worthy` and `test-changed`, side by side. A new push cancels the older run. |
 | `gh tt deliver` (`on_ready.yml`) | All checks, on several machines. The change merges only if all pass. |
+| Every push to a `ready/**` branch or `main`, weekly, and on request (`codeql.yml`) | [Code scanning](#code-scanning) with CodeQL. It only reports and never stops a merge. |
 
 | Wave | Contents |
 | --- | --- |
@@ -153,6 +154,21 @@ chart is missing. Each exemption is given with its reason at the top of the test
   site to another page, or to a document on GitHub.
 - **Run:** `uv run pytest ps-service/tests/guardrails/test_site_links.py`
 - **Fix in:** `docs/content/`
+
+## Code scanning
+
+CodeQL analyses the Python code and the GitHub Actions workflows for security problems, such as untrusted input that reaches a query,
+a command or a file across several modules. The workflow `codeql.yml` runs on every push to a `ready/**` branch and to `main`, once a
+week, and on request. The weekly run applies new CodeQL queries to code that has not changed. Test code (`**/tests/**` and
+`ps-test-support/`) is excluded in `.github/codeql/codeql-config.yml`.
+
+- **Where the alerts appear:** in the repository under **Security → Code scanning**. Filter by branch to see the alerts of a
+  `ready/**` branch.
+- **It only reports:** a finding never fails the workflow and never stops `merge-to-trunk`. Whether findings should block a merge has
+  not been decided.
+- **Handle an alert:** fix it, or dismiss it with a reason (*False positive*, *Used in tests* or *Won't fix*) and a comment that says
+  why. If the fix is not trivial, create an issue and link it in the comment. Leave no alert open without one of these. A dismissal
+  applies to every branch.
 
 ## Fix a failure
 
