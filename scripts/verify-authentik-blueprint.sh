@@ -475,7 +475,7 @@ if DenyStage.objects.filter(name__in=retired).exists():
     fail(f"a retired deny confirmation stage still exists: {retired}")
 for slug, orders, login_order in (
     ("ps-passkey-recovery", [10, 100, 110], 100),
-    ("ps-invite-enrollment", [5, 10, 20, 30, 100, 110], 100),
+    ("ps-invite-enrollment", [5, 8, 10, 20, 30, 100, 110], 100),
 ):
     target = Flow.objects.filter(slug=slug).first()
     if target is None:
@@ -490,6 +490,21 @@ for slug, orders, login_order in (
     if done is None or done.mode != "static" or done.target_static != DONE_PATH:
         fail(f"{slug} does not end on a static redirect to {DONE_PATH}")
     print(f"PASS {slug} ends on the done-page redirect")
+enrollment = Flow.objects.get(slug="ps-invite-enrollment")
+invalid_invite = FlowStageBinding.objects.get(target=enrollment, order=8)
+if not DenyStage.objects.filter(pk=invalid_invite.stage_id, name="ps-enrollment-invalid-invite").exists():
+    fail("the ps-invite-enrollment order-8 binding is not the ps-enrollment-invalid-invite deny stage")
+if invalid_invite.evaluate_on_plan or not invalid_invite.re_evaluate_policies:
+    fail("the invalid-invite deny binding is not evaluated when the stage is reached")
+gate = PolicyBinding.objects.filter(target=invalid_invite)
+if (
+    gate.count() != 1
+    or not gate.first().negate
+    or not gate.first().failure_result
+    or gate.first().policy.name != "ps-enrollment-invitation-in-effect"
+):
+    fail("the invalid-invite deny binding does not hold the negated, fail-closed invitation policy binding")
+print("PASS ps-invite-enrollment denies an invalid invite before the prompt")
 PY
 }
 

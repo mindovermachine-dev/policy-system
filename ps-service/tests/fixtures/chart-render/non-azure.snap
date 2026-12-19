@@ -352,17 +352,37 @@ data:
           designation: enrollment
           authentication: require_unauthenticated
     
-      # continue_flow_without_invitation: false is the exact field/value AC-BI-003
-      # depends on -- no invite code (missing, garbage, or expired) means this
-      # stage never lets the flow continue, so no open self-registration path
-      # exists. Model confirmed against
-      # blueprints/example/flows-invitation-enrollment-minimal.yaml.
+      # Issue #497: the stage lets the flow continue without a valid invite so that the Deny stage
+      # bound right after it (order 8) can show an actionable message in place of Authentik's
+      # "Invalid invite/invite not found". With a valid invite the stage sets
+      # `invitation_in_effect` in the plan context (authentik/stages/invitation/stage.py,
+      # 2026.8.5); without one it sets nothing, and the Deny stage ends the flow before the prompt,
+      # so nobody can sign up without a valid invite (#129).
       - model: authentik_stages_invitation.invitationstage
         id: ps-enrollment-invitation-stage
         identifiers:
           name: ps-enrollment-invitation
         attrs:
-          continue_flow_without_invitation: false
+          continue_flow_without_invitation: true
+    
+      # Shown for a missing, unknown, expired or already-used invite. Authentik deletes expired
+      # invites, so they cannot be told apart from unknown ones; the message says only what to do.
+      - model: authentik_stages_deny.denystage
+        id: ps-enrollment-invalid-invite-deny-stage
+        identifiers:
+          name: ps-enrollment-invalid-invite
+        attrs:
+          deny_message: "This invitation link is no longer valid. Ask your administrator for a new invitation."
+    
+      # Passes only when the invitation stage accepted an invite. Its binding to the Deny stage is
+      # negated, so the Deny stage is skipped only on a definite pass.
+      - model: authentik_policies_expression.expressionpolicy
+        id: ps-enrollment-invitation-in-effect
+        identifiers:
+          name: ps-enrollment-invitation-in-effect
+        attrs:
+          expression: |
+            return context.get("invitation_in_effect") is True
     
       - model: authentik_stages_prompt.prompt
         id: ps-enrollment-field-username
@@ -471,6 +491,30 @@ data:
         attrs:
           evaluate_on_plan: true
           re_evaluate_policies: true
+    
+      # Evaluated when the stage is reached, after the invitation stage has run, not when the plan
+      # is built. On re-evaluation authentik merges the plan context into the policy context.
+      - model: authentik_flows.flowstagebinding
+        id: ps-enrollment-invalid-invite-deny-binding
+        identifiers:
+          target: !KeyOf ps-enrollment-flow
+          stage: !KeyOf ps-enrollment-invalid-invite-deny-stage
+          order: 8
+        attrs:
+          evaluate_on_plan: false
+          re_evaluate_policies: true
+    
+      # Fails closed. `negate: true` turns a False result, including an expression error authentik
+      # catches as False or a None return, into "show the Deny stage". `failure_result: true` does
+      # the same for an exception the policy process reports as a failure (it is not negated).
+      - model: authentik_policies.policybinding
+        identifiers:
+          target: !KeyOf ps-enrollment-invalid-invite-deny-binding
+          order: 0
+        attrs:
+          policy: !KeyOf ps-enrollment-invitation-in-effect
+          negate: true
+          failure_result: true
     
       - model: authentik_flows.flowstagebinding
         identifiers:

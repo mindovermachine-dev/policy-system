@@ -168,6 +168,7 @@ Other settings of the blueprint:
 | Result | `itoken`, the code, and `invite_url`, the link. Nobody gets an email. |
 | Validity | The link works once and expires after 30 minutes |
 | First use | Any request that opens the link uses it, including a link preview in a chat or mail program |
+| Invalid link | An expired, used, unknown or missing code shows "This invitation link is no longer valid. Ask your administrator for a new invitation." No account is made. |
 | Address of the API | `PS_AUTHENTIK_BASE_URL`. The public Ingress does not route it. |
 | Address in the link | `PS_AUTHENTIK_PUBLIC_URL`, or `PS_AUTHENTIK_BASE_URL` if it is not set |
 | Credentials | `PS_AUTHENTIK_API_TOKEN`. PS Service never uses a token of the caller. |
