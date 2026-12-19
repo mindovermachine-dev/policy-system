@@ -8,7 +8,7 @@ metadata:
   author: platform
   version: "4.3.0"
   tags: [gh-issue, backlog-item, interactive]
-  copyright: "© 2026 Cartman ApS. All rights reserved."
+  copyright: "© 2026 Cartman ApS. SPDX-License-Identifier: EUPL-1.2"
 ---
 
 # Create GitHub Issue

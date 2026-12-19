@@ -57,6 +57,11 @@ RUN groupadd --system --gid 10001 ps \
 
 COPY --from=builder --chown=ps:ps /app/.venv /app/.venv
 
+# The image is published publicly, so it carries the project licence text and declares it in
+# the standard OCI annotation (#275).
+LABEL org.opencontainers.image.licenses="EUPL-1.2"
+COPY LICENSE /app/LICENSE
+
 # `PS_SERVICE_HOST=0.0.0.0` lives here and nowhere else (AC-BI-008): the source default stays
 # loopback-only and `config._parse_host` still refuses to widen on a bad value (D-6). The
 # container is the one context where binding every interface is correct and deliberate.

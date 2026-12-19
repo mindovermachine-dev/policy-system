@@ -10,6 +10,7 @@
 !ps-service/pyproject.toml
 !ps-service/src
 !ps-cli/pyproject.toml
+!LICENSE
 
 # Belt and braces: never let a re-included tree drag these back in.
 **/__pycache__

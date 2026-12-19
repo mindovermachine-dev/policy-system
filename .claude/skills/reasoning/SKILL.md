@@ -6,7 +6,7 @@ metadata:
   author: Tete Mensa-Annan
   version: "1.0.0"
   tags: [thinking, reason, help]
-  copyright: "© 2026 Cartman ApS. All rights reserved."
+  copyright: "© 2026 Cartman ApS. SPDX-License-Identifier: EUPL-1.2"
 ---
 
 Read `.agents/skills/reasoning/reasoning.md` in full before doing anything else — it is

@@ -1,4 +1,4 @@
-# © 2026 Cartman ApS. All rights reserved.
+# © 2026 Cartman ApS. SPDX-License-Identifier: EUPL-1.2
 """`ReadOnlyGraph`: the handle every reader outside the gateway uses.
 
 A `ReadOnlyGraph` sends each query as `GRAPH.RO_QUERY`, which the FalkorDB server refuses to run if

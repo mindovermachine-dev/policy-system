@@ -1,6 +1,6 @@
 # Policy System
 
-Policy System is a Open Source Software that can ingest EU regulations and internal business policies into a unified regulatory and compliance knowledge graph, and answer questions against it in natural language.
+Policy System is open source software, licensed under the [EUPL-1.2](LICENSE), that can ingest EU regulations and internal business policies into a unified regulatory and compliance knowledge graph, and answer questions against it in natural language.
 
 New here? Read [What is Policy System and why?](https://docs.mindovermachine.dev/policy-system/get-started/)
 
@@ -86,6 +86,7 @@ Every top-level entry in the repository and its purpose. Entries marked untracke
 | `.gitignore`               | Ignore rules for caches, virtual environments, build output, logs and local state    |
 | `.insitu.yml`              | `gh insitu` task definitions for local checks and fixes                              |
 | `internal-sources/`        | Source documents and seed data for the internal Engineering Practices instrument     |
+| `LICENSE`                  | Project licence text (EUPL-1.2)                                                      |
 | `logs/`                    | Local service logs (untracked, ignored; only `.gitkeep` is tracked)                  |
 | `.markdownlint-cli2.jsonc` | Markdown lint configuration (`trunk-worthy`)                                         |
 | `node_modules/`            | Pinned tool packages for `trunk-worthy` installed by `npm ci` (untracked, ignored)   |
@@ -124,3 +125,12 @@ Policy System has been designed with the following roles in mind:
 | **Security Engineers**   | Find coverage gaps below the Policy level; reason about blast radius if a control fails                             |
 | **Engineering Managers** | Whole-team posture summaries and prioritised punch lists — open-ended synthesis, not single-entity lookups          |
 | **System Admins**        | Check service health and readiness; provision ps-cli's named targets/contexts; manage Policy-System global settings |
+
+---
+
+## Licence
+
+Copyright © 2026 Cartman ApS. Policy System is licensed under the
+[European Union Public Licence v. 1.2](LICENSE) (SPDX: `EUPL-1.2`). Curated
+regulation content under `curated-content/` carries its own reuse terms; see
+[curated-content/LICENSING.md](curated-content/LICENSING.md).

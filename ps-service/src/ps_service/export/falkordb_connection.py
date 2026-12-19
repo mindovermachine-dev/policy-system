@@ -1,4 +1,4 @@
-# © 2026 Cartman ApS. All rights reserved.
+# © 2026 Cartman ApS. SPDX-License-Identifier: EUPL-1.2
 """The read-only graph handle Export uses to serialize a graph.
 
 Export only reads: `graph_query_handle` selects a graph on the gateway's `ReadOnlyDatabase`, so

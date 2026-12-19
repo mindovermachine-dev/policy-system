@@ -1,4 +1,4 @@
-<!-- © 2026 Cartman ApS. All rights reserved. -->
+<!-- © 2026 Cartman ApS. SPDX-License-Identifier: EUPL-1.2 -->
 # Policy System — Native Client Exploration (ps-client)
 
 **Status:** Superseded as entry point by the [ps-client design](https://docs.mindovermachine.dev/policy-system/development/architecture/ps-client/), which distills the

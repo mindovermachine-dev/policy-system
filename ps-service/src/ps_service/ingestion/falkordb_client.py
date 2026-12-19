@@ -1,4 +1,4 @@
-# © 2026 Cartman ApS. All rights reserved.
+# © 2026 Cartman ApS. SPDX-License-Identifier: EUPL-1.2
 """FalkorDB connection helper for `ps_service.ingestion`.
 
 Ingestion reads the graph (existence reads, reachability and pre-flight counts) and writes only
