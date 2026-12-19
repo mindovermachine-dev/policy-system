@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from ps_service.mcp_interface.tool_errors import tool_error_from
 from ps_service.policy_lifecycle.errors import (
     PolicyCapabilityAlreadyGovernedError,
     PolicyCapabilityNotFoundError,
@@ -54,13 +55,13 @@ def test_no_longer_calls_the_supersede_fork_unbuilt() -> None:
 def test_new_error_messages_match_errors_py_text() -> None:
     text = _skill_text()
     samples = (
-        str(PolicyCapabilityNotFoundError(("<capability_id>",))),
-        str(PolicyCapabilityAlreadyGovernedError(("<capability_id>",))),
-        str(PolicyGovernanceConflictError("<policy_id>")),
+        tool_error_from(PolicyCapabilityNotFoundError(("<capability_id>",))),
+        tool_error_from(PolicyCapabilityAlreadyGovernedError(("<capability_id>",))),
+        tool_error_from(PolicyGovernanceConflictError("<policy_id>")),
     )
 
     for message in samples:
-        assert f"error: {message}" in text, message
+        assert message in text, message
 
 
 def test_issue_200_on_demand_references_exist_and_are_named_with_their_condition() -> None:

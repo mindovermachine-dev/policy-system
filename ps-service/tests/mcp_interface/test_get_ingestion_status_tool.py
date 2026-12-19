@@ -46,7 +46,8 @@ pytestmark = pytest.mark.usefixtures("ingest_audit_store")
 
 _RECONCILER = ("system:ingestion-run-reconciler", "system:ingestion-run-reconciler")
 _INTERRUPTED_RUN_MESSAGE = (
-    "error: the ingestion run was interrupted before it finished; its outcome is unknown"
+    "error[ingestion_run_interrupted]: "
+    "the ingestion run was interrupted before it finished; its outcome is unknown"
 )
 
 if TYPE_CHECKING:
@@ -103,9 +104,9 @@ def test_a_store_outage_returns_the_fixed_unavailable_error(
 ) -> None:
     store.unavailable = True
 
-    assert (
-        text(call_get_ingestion_status(str(uuid.uuid4())))
-        == "error: The ingestion run store is temporarily unavailable."
+    assert text(call_get_ingestion_status(str(uuid.uuid4()))) == (
+        "error[ingestion_run_store_unavailable]: "
+        "The ingestion run store is temporarily unavailable."
     )
 
 
@@ -179,7 +180,7 @@ def test_a_mid_run_pipeline_failure_polls_as_the_same_error_ingest_regulation_re
         "status": "failed",
         "stage": None,
         "result": None,
-        "error": "error: extraction stage failed: extraction failed",
+        "error": "error[pipeline_stage_failed]: extraction stage failed: extraction failed",
     }
     _use_real_pipeline_stages(
         monkeypatch, extract_error=RuntimeError("boom -- must never reach the caller")
@@ -210,7 +211,7 @@ def test_a_graph_unreachable_mid_run_polls_as_the_fixed_unavailable_error(
 
     assert polled["status"] == "failed"
     assert polled["result"] is None
-    assert polled["error"] == "error: the policy graph database is not reachable"
+    assert polled["error"] == "error[graph_unavailable]: the policy graph database is not reachable"
     assert "10.0.0.1" not in json.dumps(polled)
 
 
@@ -238,7 +239,7 @@ def test_an_unexpected_background_exception_is_sanitized_but_logged_server_side(
     polled = _status(run_id)
 
     assert polled["status"] == "failed"
-    assert polled["error"] == "error: an unexpected error occurred"
+    assert polled["error"] == "error[internal_error]: an unexpected error occurred"
     dumped = json.dumps(polled)
     for secret in ("boom", "10.0.0.1", "/etc/x", "Traceback"):
         assert secret not in dumped

@@ -20,6 +20,7 @@ from ps_service.graph_cleanup.near_miss_batch_execution import (
 from ps_service.graph_cleanup.near_miss_batch_models import (
     TOOL_MERGE_NEAR_MISSES,
     NearMissBatchStatus,
+    NearMissMergeError,
     NearMissMergeResult,
 )
 from ps_service.graph_cleanup.service import (
@@ -44,8 +45,12 @@ __all__ = ["check_near_miss_merge_batch"]
 
 _COMPONENT: Final = "graph_cleanup"
 _PAGE_SIZE: Final = 100
-_NOT_CARRIED_OUT: Final = (
-    "the approved merge did not take effect; if you still intend to proceed, ask for a new approval"
+_NOT_CARRIED_OUT: Final = NearMissMergeError(
+    code="approval_interrupted",
+    message=(
+        "the approved merge did not take effect; "
+        "if you still intend to proceed, ask for a new approval"
+    ),
 )
 
 

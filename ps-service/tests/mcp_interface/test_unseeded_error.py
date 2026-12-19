@@ -73,7 +73,7 @@ def test_unseeded_graph_returns_sanitized_error_string(emitter: LogEmitter) -> N
         "MATCH (n) RETURN n", graph=fake, emitter=emitter, timeout_ms=5000, row_cap=1000
     )
 
-    assert result == f"error: {_GRAPH_UNSEEDED_DETAIL}"
+    assert result == f"error[graph_unseeded]: {_GRAPH_UNSEEDED_DETAIL}"
     assert fake.calls == [_SEED_CHECK_QUERY]
 
 

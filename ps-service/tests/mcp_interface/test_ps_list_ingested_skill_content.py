@@ -161,7 +161,7 @@ def test_empty_result_says_no_instruments_ingested_yet() -> None:
 def test_unseeded_graph_is_named_with_the_exact_detail_and_never_conflated_with_empty() -> None:
     text = _text()
 
-    assert f"`error: {_GRAPH_UNSEEDED_DETAIL}`" in text
+    assert f"`error[graph_unseeded]: {_GRAPH_UNSEEDED_DETAIL}`" in text
     assert "the graph is unseeded" in text
     assert "never report an unseeded graph as empty" in text.lower()
 

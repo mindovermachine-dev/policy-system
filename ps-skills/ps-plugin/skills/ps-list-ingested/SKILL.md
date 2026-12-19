@@ -66,20 +66,20 @@ connector" means the `ps-mcp` connector.
 3. **Empty versus unseeded.** These are two different results:
    - A successful result with zero rows means the graph is seeded but holds
      no RegulatoryInstrument: say "no instruments ingested yet".
-   - `error: the policy graph has no seeded content yet` means the graph is
+   - `error[graph_unseeded]: the policy graph has no seeded content yet` means the graph is
      unseeded: say "the graph is unseeded". Never report an unseeded graph as
      empty, and never report an empty one as unseeded.
 
 4. **Errors.** Report each state distinctly and stop; never present an error
    as "no data" and never construct a listing.
 
-   | Result                                                                               | Say                                                                     | Notes                                                                                                                                                        |
-   | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-   | (a) Connection/transport failure or auth rejection                                   | "PS Service is unreachable or the caller is unauthenticated"            | Report and stop.                                                                                                                                             |
-   | (b) `error: the policy graph has no seeded content yet`                              | "the graph is unseeded"                                                 | See step 3.                                                                                                                                                  |
-   | (d) `error: the policy graph database is not reachable`                              | "the graph database is unavailable"                                     | PS Service answered, the database behind it did not. Do not call this a query rejection and do not retry with a different query.                             |
-   | (e) `error: an unexpected error occurred`                                            | "PS Service hit an unexpected error"                                    | Print no further detail.                                                                                                                                     |
-   | (c) Any other `error:` line (for example a write-clause rejection or a Cypher error) | "the query was rejected by the Query Engine" followed by the error text | Replace any host:port, URL/URI, file path, connection string, password, token or other credential-looking text with `[redacted]`. Never print a stack trace. |
+   | Result                                                                                       | Say                                                                     | Notes                                                                                                                                                        |
+   | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+   | (a) Connection/transport failure or auth rejection                                           | "PS Service is unreachable or the caller is unauthenticated"            | Report and stop.                                                                                                                                             |
+   | (b) `error[graph_unseeded]: the policy graph has no seeded content yet`                      | "the graph is unseeded"                                                 | See step 3.                                                                                                                                                  |
+   | (d) `error[graph_unavailable]: the policy graph database is not reachable`                   | "the graph database is unavailable"                                     | PS Service answered, the database behind it did not. Do not call this a query rejection and do not retry with a different query.                             |
+   | (e) `error[internal_error]: an unexpected error occurred`                                    | "PS Service hit an unexpected error"                                    | Print no further detail.                                                                                                                                     |
+   | (c) Any other `error[<code>]:` line (for example a write-clause rejection or a Cypher error) | "the query was rejected by the Query Engine" followed by the error text | Replace any host:port, URL/URI, file path, connection string, password, token or other credential-looking text with `[redacted]`. Never print a stack trace. |
 
    Match (b), (d) and (e) first, so (c) only catches what is left.
 

@@ -29,6 +29,7 @@ from ps_service.passkey_signing.errors import (
     PendingApprovalPersistenceError,
 )
 from ps_service.passkey_signing.models import PendingApprovalRow
+from ps_service.passkey_signing.outcome_errors import normalize_outcome
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -375,7 +376,7 @@ def _row_from_record(record: Sequence[object]) -> PendingApprovalRow:
         nonce=cast("bytes", nonce),
         display_summary=cast("dict[str, object]", display_summary),
         status=cast('Literal["pending", "signed"]', status),
-        outcome=cast("dict[str, object] | None", outcome),
+        outcome=normalize_outcome(cast("dict[str, object] | None", outcome)),
         created_at=cast("datetime", created_at),
         expires_at=cast("datetime", expires_at),
     )

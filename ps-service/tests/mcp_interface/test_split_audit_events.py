@@ -201,7 +201,9 @@ def test_access_group_grant_succeeds_and_a_denied_audit_read_audits_access_gate(
     assert (_SECOND_CALLER_SUBJECT, "SystemAdmin") in {
         (row.principal_subject, row.access_role.value) for row in roles.list_all_assignments()
     }
-    assert _text(denied).startswith("error: You do not have the required access role")
+    assert _text(denied).startswith(
+        "error[access_denied]: You do not have the required access role"
+    )
     assert trail.standalone_actions == ["access.gate"]
 
 
@@ -224,7 +226,7 @@ def test_graph_cleanup_group_a_denied_release_governance_audits_access_gate(
 
     text = env.call("release-capability-governance", {"capability_id": SURVIVOR}, sub="stranger")
 
-    assert text.startswith("error: You do not have the required access role")
+    assert text.startswith("error[access_denied]: You do not have the required access role")
     assert [row.action for row in audit_store.rows] == ["access.gate"]
 
 

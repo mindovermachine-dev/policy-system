@@ -273,8 +273,11 @@ def test_a_gateway_failure_records_a_failed_row_and_the_marker_stays(
     outcome = run_role_unmerge(rig, row=row)
 
     assert outcome == {
-        "error": "the unmerge could not be completed; "
-        "check its status with check-cleanup-approval before retrying"
+        "error": {
+            "code": "action_write_failed",
+            "message": "the unmerge could not be completed; "
+            "check its status with check-cleanup-approval before retrying",
+        }
     }
     assert not any(leak in str(outcome) for leak in _LEAKS)
     assert [(r.outcome, r.action) for r in rig.audit.rows[1:]] == [
@@ -329,8 +332,11 @@ def test_a_failed_applied_audit_write_means_no_graph_write_and_a_fixed_message(
     outcome = run_role_unmerge(rig, row=row)
 
     assert outcome == {
-        "error": "the unmerge was not performed because it could not be audited; "
-        "nothing was changed"
+        "error": {
+            "code": "action_not_audited",
+            "message": "the unmerge was not performed because it could not be audited; "
+            "nothing was changed",
+        }
     }
     assert not any(leak in str(outcome) for leak in _LEAKS)
     assert _unmerge_rows(rig) == []
@@ -364,7 +370,10 @@ def test_an_unreachable_graph_at_sign_time_is_a_fixed_message_with_a_failed_row(
     outcome = run_role_unmerge(rig, row=row, dependencies=dependencies)
 
     assert outcome == {
-        "error": "the policy graph database could not be reached; nothing was changed"
+        "error": {
+            "code": "graph_unavailable",
+            "message": "the policy graph database could not be reached; nothing was changed",
+        }
     }
     assert not any(leak in str(outcome) for leak in _LEAKS)
     assert _only_failed_row(rig)["reason_code"] == "graph_unavailable"
@@ -388,7 +397,12 @@ def test_an_unreadable_audit_trail_at_sign_time_is_a_fixed_message_and_changes_n
 
     outcome = run_role_unmerge(rig, row=row)
 
-    assert outcome == {"error": "the audit trail could not be read; nothing was changed"}
+    assert outcome == {
+        "error": {
+            "code": "audit_trail_unreadable",
+            "message": "the audit trail could not be read; nothing was changed",
+        }
+    }
     assert _unmerge_rows(rig) == []
     assert _graph_state(rig) == before
     assert len(rig.logged_groups) == groups
@@ -419,5 +433,10 @@ def test_a_malformed_approval_is_refused_without_a_row(
 
     outcome = run_role_unmerge(rig, row=replace(row, normalized_args=args))
 
-    assert outcome == {"error": "this approval could not be executed; ask for a new approval"}
+    assert outcome == {
+        "error": {
+            "code": "approval_unusable",
+            "message": "this approval could not be executed; ask for a new approval",
+        }
+    }
     assert _unmerge_rows(rig) == []

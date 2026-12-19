@@ -192,7 +192,7 @@ def _call(tool: str, args: dict[str, object]) -> dict[str, object]:
     assert isinstance(result, CallToolResult)
     block = result.content[0]
     assert isinstance(block, TextContent)
-    assert not block.text.startswith("error:"), block.text
+    assert not block.text.startswith("error["), block.text
     return cast("dict[str, object]", json.loads(block.text))
 
 

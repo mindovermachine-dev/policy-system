@@ -73,7 +73,9 @@ _SYSTEM_ADMIN_SUBJECT = "system-admin-without-grant"
 _COMPLIANCE_OFFICER_SUBJECT = "granted-compliance-officer"
 _CALLER_ISSUER = "https://issuer.example.com/"
 
-_ACCESS_DENIED_MESSAGE = "error: You do not have the required access role for this action."
+_ACCESS_DENIED_MESSAGE = (
+    "error[access_denied]: You do not have the required access role for this action."
+)
 
 
 @pytest.fixture(autouse=True)
@@ -250,4 +252,7 @@ def test_store_outage_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
         result = _call_restore_instrument()
 
     assert result.is_error is False
-    assert _text(result) == "error: The authorization store is temporarily unavailable."
+    assert _text(result) == (
+        "error[authorization_store_unavailable]: "
+        "The authorization store is temporarily unavailable."
+    )

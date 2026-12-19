@@ -82,6 +82,7 @@ export default {
         "reference/intake-format",
         "reference/domain-model",
         "reference/status-and-metrics",
+        "reference/error-responses",
         "reference/service-limits",
         "reference/production-security",
         "reference/evaluator-security",

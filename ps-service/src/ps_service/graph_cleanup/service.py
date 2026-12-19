@@ -106,6 +106,7 @@ from ps_service.graph_cleanup.split_reader import (
 from ps_service.graph_cleanup.unmerge import UnmergePlan, plan_unmerge
 from ps_service.logging import emit_log_entry
 from ps_service.passkey_signing.executors import resolve_effect_verifier
+from ps_service.passkey_signing.outcome_errors import OutcomeError
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -1070,9 +1071,10 @@ def create_unmerge_approval(
 # Public: exported so callers and tests can reason about when reconciliation starts.
 RECONCILE_GRACE = timedelta(seconds=300)
 
-_INTERRUPTED_MESSAGE = (
+_INTERRUPTED = OutcomeError(
+    "approval_interrupted",
     "the approved action did not take effect; "
-    "if you still intend to proceed, ask for a new approval"
+    "if you still intend to proceed, ask for a new approval",
 )
 
 
@@ -1342,7 +1344,7 @@ def _reconcile_orphan(
             outcome="failed",
             details=details,
         )
-        outcome = {"error": _INTERRUPTED_MESSAGE}
+        outcome = _INTERRUPTED.as_outcome()
     store.set_outcome(row.id, outcome)
     emit_log_entry(
         component=_COMPONENT,

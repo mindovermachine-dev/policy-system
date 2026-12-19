@@ -135,7 +135,7 @@ def test_the_construction_counter_sees_a_planted_second_server() -> None:
 
 
 _NON_GROUP_PACKAGE_MODULES = frozenset(
-    {"tool_core", "tool_gates", "errors", "audit_actions", "draft_input_models"}
+    {"tool_core", "tool_gates", "tool_errors", "errors", "audit_actions", "draft_input_models"}
 )
 _PACKAGE = "ps_service.mcp_interface"
 _NONE: set[str] = set()

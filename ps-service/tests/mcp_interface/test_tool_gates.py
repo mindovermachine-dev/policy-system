@@ -464,7 +464,7 @@ def test_a_cypher_call_on_a_fail_closed_server_never_opens_a_connection(
     assert isinstance(result, CallToolResult)
     block = result.content[0]
     assert isinstance(block, TextContent)
-    assert block.text == "error: the policy graph database is not reachable"
+    assert block.text == "error[graph_unavailable]: the policy graph database is not reachable"
     assert opened == []
     assert touched == ["graph_factory"]
 
@@ -702,7 +702,7 @@ def test_a_policy_lifecycle_call_on_a_fail_closed_server_opens_its_graph_through
     assert isinstance(result, CallToolResult)
     block = result.content[0]
     assert isinstance(block, TextContent)
-    assert block.text == "error: the policy graph database is not reachable"
+    assert block.text == "error[graph_unavailable]: the policy graph database is not reachable"
     assert touched[-1] == "graph_factory"
 
 
@@ -818,7 +818,7 @@ def test_a_graph_cleanup_call_on_a_fail_closed_server_opens_its_graph_through_th
     assert isinstance(result, CallToolResult)
     block = result.content[0]
     assert isinstance(block, TextContent)
-    assert block.text == "error: the policy graph database is not reachable"
+    assert block.text == "error[graph_unavailable]: the policy graph database is not reachable"
     assert touched == ["graph_factory"]
 
 
@@ -895,5 +895,5 @@ def test_the_other_near_miss_tools_on_a_fail_closed_server_use_only_the_environm
 
     text = _call_as_officer(server, tool, arguments)
 
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert touched == expected_touched

@@ -132,7 +132,7 @@ def test_a_taken_title_is_a_named_error_and_writes_no_second_group(
         _create()
         again = _create()
 
-    assert _text(again).startswith("error: ")
+    assert _text(again).startswith("error[")
     assert len(rig.store.groups) == 1
     assert [row.outcome for row in audit.rows] == ["applied", "rejected"]
 
@@ -147,7 +147,7 @@ def test_without_a_gateway_the_tool_fails_closed_with_no_audit_row_and_no_write(
     with _verified_actor(sub=_ACTOR):
         result = _create({"title": _TITLE, "standards": _STANDARDS})
 
-    assert _text(result).startswith("error: graph writes are unavailable")
+    assert _text(result).startswith("error[graph_write_unavailable]: graph writes are unavailable")
     assert audit.rows == []
     assert rig.store.groups == []
 
@@ -162,6 +162,6 @@ def test_a_gateway_failure_is_the_prefixed_persistence_error_and_a_failed_row(
     with _verified_actor(sub=_ACTOR):
         result = _create({"title": _TITLE, "standards": _STANDARDS})
 
-    assert _text(result).startswith("error: FalkorDB write failed: ")
+    assert _text(result).startswith("error[graph_unavailable]: FalkorDB write failed: ")
     assert [row.outcome for row in audit.rows] == ["applied", "failed"]
     assert rig.graphs.open(_GRAPH).nodes == {}

@@ -20,10 +20,7 @@ from fastapi import status
 from fastapi.responses import JSONResponse
 from starlette.datastructures import Headers
 
-from ps_service.api.error_handlers import (
-    # the one error-body shape this API returns; reused so a 401 body matches every other error.
-    _error_body,  # pyright: ignore[reportPrivateUsage]
-)
+from ps_service.api.error_handlers import error_body
 from ps_service.auth.models import Principal
 from ps_service.auth.public_origin import resolve_public_origin
 
@@ -195,7 +192,7 @@ class RestAuthMiddleware:
         metadata_url = _resource_metadata_url(scope, self._public_url)
         response = JSONResponse(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            content=_error_body(
+            content=error_body(
                 code=_UNAUTHENTICATED_CODE, message=_UNAUTHENTICATED_MESSAGE, run_id=None
             ),
             headers={"WWW-Authenticate": f'Bearer resource_metadata="{metadata_url}"'},

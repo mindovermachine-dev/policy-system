@@ -146,7 +146,7 @@ def test_self_and_nonexistent_are_rejected_with_no_approval(
 ) -> None:
     text = env.call("merge-obligations", args)
 
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert fragment in text
     assert approval_row_count(env.pending) == 0
     assert env.graph.write_calls == []
@@ -157,7 +157,9 @@ def test_obligations_under_different_roles_are_rejected_with_no_approval(env: _E
 
     text = env.call("merge-obligations", _MERGE_ARGS)
 
-    assert text.startswith("error: obligations under different roles cannot be merged")
+    assert text.startswith(
+        "error[graph_cleanup_rejected]: obligations under different roles cannot be merged"
+    )
     assert "Importer" in text
     assert approval_row_count(env.pending) == 0
     assert env.graph.write_calls == []
@@ -175,7 +177,7 @@ def test_an_unreachable_graph_returns_the_sanitised_error(monkeypatch: pytest.Mo
 
     text = environment.call("merge-obligations", _MERGE_ARGS)
 
-    assert text == "error: the policy graph database is not reachable"
+    assert text == "error[graph_unavailable]: the policy graph database is not reachable"
 
 
 def test_check_approval_reports_an_obligation_approval_to_its_creator_only(env: _Env) -> None:
@@ -191,4 +193,6 @@ def test_check_approval_reports_an_obligation_approval_to_its_creator_only(env: 
         "tool_name": "merge-obligations",
         "outcome": None,
     }
-    assert theirs == f"error: no pending approval with id {approval_id!r}"
+    assert theirs == (
+        f"error[pending_approval_not_found]: no pending approval with id {approval_id!r}"
+    )

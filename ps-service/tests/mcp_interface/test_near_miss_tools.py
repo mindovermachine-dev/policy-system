@@ -578,7 +578,7 @@ def test_check_merges_unknown_id_gets_generic_not_found(
     assert isinstance(result, CallToolResult)
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "no pending approval" in text
 
 
@@ -621,7 +621,7 @@ def test_check_merges_unauthenticated_caller_gets_generic_not_found(
     assert isinstance(result, CallToolResult)
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "no pending approval" in text
 
 
@@ -663,7 +663,7 @@ def test_check_merges_wrong_actor_gets_generic_not_found(
     assert isinstance(result, CallToolResult)
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "no pending approval" in text
 
 
@@ -681,7 +681,7 @@ def test_list_with_a_review_of_an_unregistered_kind_returns_an_error_naming_the_
     result = _call_list_near_misses()
 
     assert result.is_error is False
-    assert _text(result).startswith("error: ")
+    assert _text(result).startswith("error[")
     assert UNREGISTERED_KIND in _text(result)
 
 
@@ -700,7 +700,7 @@ def test_list_graph_unreachable_while_reading_the_context_returns_named_error(
     result = _call_list_near_misses()
 
     assert result.is_error is False
-    assert _text(result) == "error: the policy graph database is not reachable"
+    assert _text(result) == "error[graph_unavailable]: the policy graph database is not reachable"
     assert len(graph.calls) == 2
 
 
@@ -769,7 +769,7 @@ def test_list_graph_unavailable_returns_named_error(
     result = _call_list_near_misses()
 
     assert result.is_error is False
-    assert _text(result) == "error: the policy graph database is not reachable"
+    assert _text(result) == "error[graph_unavailable]: the policy graph database is not reachable"
 
 
 def test_list_residual_unexpected_exception_returns_generic_error_and_logs_detail(
@@ -791,7 +791,7 @@ def test_list_residual_unexpected_exception_returns_generic_error_and_logs_detai
     result = _call_list_near_misses()
 
     assert result.is_error is False
-    assert _text(result) == "error: an unexpected error occurred"
+    assert _text(result) == "error[internal_error]: an unexpected error occurred"
     emitter.flush()
     all_lines = read_lines(resolve_default_log_path())
     lines = [
@@ -827,7 +827,9 @@ def test_resolve_not_found_or_already_resolved_returns_named_error(
     result = _call_resolve_near_miss("review_missing", "keep-separate")
 
     assert result.is_error is False
-    assert _text(result) == "error: no unresolved PendingReview with id 'review_missing'"
+    assert _text(result) == (
+        "error[pending_review_not_found]: no unresolved PendingReview with id 'review_missing'"
+    )
     emitter.flush()
     all_lines = read_lines(resolve_default_log_path())
     lines = [
@@ -857,7 +859,7 @@ def test_resolve_graph_unavailable_returns_named_error(
     result = _call_resolve_near_miss("review_aaa", "keep-separate")
 
     assert result.is_error is False
-    assert _text(result) == "error: the policy graph database is not reachable"
+    assert _text(result) == "error[graph_unavailable]: the policy graph database is not reachable"
 
 
 def test_resolve_residual_unexpected_exception_returns_generic_error_and_logs_detail(
@@ -887,7 +889,7 @@ def test_resolve_residual_unexpected_exception_returns_generic_error_and_logs_de
     result = _call_resolve_near_miss("review_aaa", "keep-separate")
 
     assert result.is_error is False
-    assert _text(result) == "error: an unexpected error occurred"
+    assert _text(result) == "error[internal_error]: an unexpected error occurred"
     emitter.flush()
     all_lines = read_lines(resolve_default_log_path())
     lines = [
@@ -912,7 +914,7 @@ def test_resolve_keep_separate_of_a_review_of_an_unregistered_kind_returns_an_er
     result = _call_resolve_near_miss("review_aaa", "keep-separate")
 
     assert result.is_error is False
-    assert _text(result).startswith("error: ")
+    assert _text(result).startswith("error[")
     assert UNREGISTERED_KIND in _text(result)
     assert audit_store.rows == []
 
@@ -969,6 +971,6 @@ def test_resolve_near_miss_returns_error_prefix_when_audit_is_unavailable(
     with _verified_actor():
         result = _call_resolve_near_miss("review_aaa", "keep-separate")
 
-    assert _text(result).startswith("error: ")
+    assert _text(result).startswith("error[")
     assert "audit trail" in _text(result)
     assert len(graph.calls) == 1  # only the lookup; no delete was issued

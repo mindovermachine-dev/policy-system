@@ -191,8 +191,8 @@ def test_source_unreachable_returns_named_error_naming_the_source(
 
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: ")
-    assert text != "error: an unexpected error occurred"
+    assert text.startswith("error[")
+    assert text != "error[internal_error]: an unexpected error occurred"
     assert "catalog.json" in text
 
 
@@ -220,7 +220,10 @@ def test_get_catalog_listing_returns_error_string_when_override_read_fails(
     result = _call_get_catalog_listing()
 
     assert result.is_error is False
-    assert _text(result) == "error: The runtime configuration store is temporarily unavailable."
+    assert _text(result) == (
+        "error[runtime_config_unavailable]: "
+        "The runtime configuration store is temporarily unavailable."
+    )
     assert transport.requests == []
 
 
@@ -253,7 +256,7 @@ def test_residual_unexpected_exception_returns_generic_error_and_logs_detail(
     result = _call_get_catalog_listing()
 
     assert result.is_error is False
-    assert _text(result) == "error: an unexpected error occurred"
+    assert _text(result) == "error[internal_error]: an unexpected error occurred"
     emitter.flush()
     all_lines = read_lines(resolve_default_log_path())
     lines = [
@@ -472,7 +475,7 @@ def test_failed_call_under_a_real_verified_token_logs_no_principal(
     with _authenticated_test_client(auth_context=auth_context) as client:
         result_text = _call_get_catalog_listing_over_http(client, token=token)
 
-    assert result_text.startswith("error: ")
+    assert result_text.startswith("error[")
     assert "catalog.json" in result_text
 
     emitter.flush()

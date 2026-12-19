@@ -87,7 +87,7 @@ def test_tool_returns_slim_schema_not_the_document(
 
     assert outcome.is_error is False
     text = _text_of(outcome)
-    assert not text.startswith("error:")
+    assert not text.startswith("error[")
     assert "Role" in text
     assert "name: string !" in text
     assert "does-not-exist.md" not in text

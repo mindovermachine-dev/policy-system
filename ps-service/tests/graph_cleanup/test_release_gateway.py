@@ -353,8 +353,11 @@ def test_a_gateway_failure_is_a_failed_row_and_the_generic_write_failed_error(
     outcome = _run(cleanup_rig)
 
     assert outcome == {
-        "error": "the release could not be completed; "
-        "check its status with check-cleanup-approval before retrying"
+        "error": {
+            "code": "action_write_failed",
+            "message": "the release could not be completed; "
+            "check its status with check-cleanup-approval before retrying",
+        }
     }
     assert _rows(cleanup_rig) == [
         ("capability.release_governance", "applied"),
@@ -413,7 +416,10 @@ def test_the_next_approval_while_the_graph_is_behind_its_log_writes_nothing(
     second = _run(cleanup_rig)
 
     assert second == {
-        "error": "the release could not be completed; "
-        "check its status with check-cleanup-approval before retrying"
+        "error": {
+            "code": "action_write_failed",
+            "message": "the release could not be completed; "
+            "check its status with check-cleanup-approval before retrying",
+        }
     }
     assert len(cleanup_rig.logged_groups) == groups_before

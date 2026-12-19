@@ -651,7 +651,7 @@ def test_local_test_bypass_active_on_loopback_starts_and_answers_query_without_c
     with TestClient(app):
         result = cypher_tools.cypher(build_production_environment(), "MATCH (n) RETURN n.id")
 
-    assert not (isinstance(result, str) and result.startswith("error:"))
+    assert not (isinstance(result, str) and result.startswith("error["))
 
     reset_for_tests()  # drain the emitter's queue and join its writer thread before reading
     lines = read_lines(resolve_default_log_path())

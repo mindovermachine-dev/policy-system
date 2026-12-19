@@ -46,7 +46,7 @@ _ACTOR = "policy-author"
 _ISSUER = "https://issuer.example.com/"
 _POLICY = "pol_data_protection_policy_aaaaaa"
 _GRAPH = "policy_system"
-_NO_GATEWAY = "error: graph writes are unavailable"
+_NO_GATEWAY = "error[graph_write_unavailable]: graph writes are unavailable"
 
 
 @contextlib.contextmanager
@@ -192,7 +192,7 @@ def test_get_policy_backfill_failure_is_the_prefixed_persistence_error_in_the_an
     with _verified_actor(sub=_ACTOR):
         result = _call("get-policy", {"policy_id": _POLICY})
 
-    assert _text(result).startswith("error: FalkorDB write failed: ")
+    assert _text(result).startswith("error[graph_unavailable]: FalkorDB write failed: ")
 
 
 @pytest.mark.parametrize("legacy", [True, False], ids=["needs-backfill", "backfilled"])

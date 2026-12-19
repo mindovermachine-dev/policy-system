@@ -79,7 +79,7 @@ def test_declared_arguments_still_run_the_tool() -> None:
     result = asyncio.run(_call(_built(), "list-near-misses", {}))
 
     assert "unknown argument" not in _text(result)
-    assert _text(result).startswith("error: ")
+    assert _text(result).startswith("error[")
 
 
 def test_the_published_input_schemas_are_unchanged_by_strict_arguments() -> None:

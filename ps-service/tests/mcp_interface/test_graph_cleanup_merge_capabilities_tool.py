@@ -139,7 +139,7 @@ def test_self_and_nonexistent_are_rejected_with_no_approval(
 ) -> None:
     text = env.call("merge-capabilities", args)
 
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert fragment in text
     assert approval_row_count(env.pending) == 0
     assert env.graph.write_calls == []
@@ -150,7 +150,7 @@ def test_a_tombstone_is_rejected_with_no_approval(env: _Env) -> None:
 
     text = env.call("merge-capabilities", _MERGE_ARGS)
 
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "merged" in text
     assert approval_row_count(env.pending) == 0
 
@@ -165,7 +165,7 @@ def test_two_differently_governed_capabilities_are_rejected_naming_both_policies
 
     text = env.call("merge-capabilities", _MERGE_ARGS)
 
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     for fragment in ("pol_1", "Absorbed Policy", "pol_2", "Survivor Policy"):
         assert fragment in text
     assert "release-capability-governance" in text
@@ -256,7 +256,7 @@ def test_an_unreachable_graph_returns_the_sanitised_error(monkeypatch: pytest.Mo
 
     text = environment.call("merge-capabilities", _MERGE_ARGS)
 
-    assert text == "error: the policy graph database is not reachable"
+    assert text == "error[graph_unavailable]: the policy graph database is not reachable"
 
 
 def test_check_approval_reports_status_to_the_creator_only(env: _Env) -> None:
@@ -273,8 +273,10 @@ def test_check_approval_reports_status_to_the_creator_only(env: _Env) -> None:
         "tool_name": "merge-capabilities",
         "outcome": None,
     }
-    assert theirs == f"error: no pending approval with id {approval_id!r}"
-    assert unknown == "error: no pending approval with id 'nope'"
+    assert theirs == (
+        f"error[pending_approval_not_found]: no pending approval with id {approval_id!r}"
+    )
+    assert unknown == "error[pending_approval_not_found]: no pending approval with id 'nope'"
 
 
 def test_the_acknowledgment_flag_is_part_of_the_signed_arguments(env: _Env) -> None:

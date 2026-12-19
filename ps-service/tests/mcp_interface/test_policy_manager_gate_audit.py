@@ -40,7 +40,7 @@ if TYPE_CHECKING:
 
     from mcp.types import CallToolResult
 
-_DENIED = "error: You do not have the required access role for this action."
+_DENIED = "error[access_denied]: You do not have the required access role for this action."
 _TOOLS = ("approve-policy", "reject-policy")
 _CALLS: dict[str, Callable[..., CallToolResult]] = {
     "approve-policy": _call_approve_policy,
@@ -112,7 +112,7 @@ def test_permitted_policy_transition_writes_no_access_gate_row(
     with _verified_actor(sub=_MANAGER_SUBJECT):
         result = _CALLS[tool]()
 
-    assert not _text(result).startswith("error: ")
+    assert not _text(result).startswith("error[")
     assert [c.action for c in audit.calls if c.action == "access.gate"] == []
 
 
@@ -126,7 +126,9 @@ def test_policy_transition_without_a_real_session_writes_no_access_gate_row(
 
     result = _CALLS[tool]()
 
-    assert _text(result).startswith("error: this action requires a real authenticated caller")
+    assert _text(result).startswith(
+        "error[unauthenticated]: this action requires a real authenticated caller"
+    )
     assert audit.calls == []
 
 

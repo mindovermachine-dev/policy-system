@@ -186,7 +186,7 @@ def test_self_missing_and_non_role_ids_are_rejected_with_no_approval(
 
     text = env.call("merge-roles", args)
 
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert fragment in text
     assert approval_row_count(env.pending) == 0
     assert env.graph_state() == before
@@ -197,7 +197,7 @@ def test_a_merged_role_marker_id_is_rejected_as_a_marker_with_no_approval(env: _
 
     text = env.call("merge-roles", {"survivor_id": ROLE_SURVIVOR, "absorbed_id": "role_gone"})
 
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "MergedRole marker" in text
     assert approval_row_count(env.pending) == 0
 
@@ -209,7 +209,7 @@ def test_roles_of_different_instruments_are_rejected_with_no_approval(env: _Env)
         "merge-roles", {"survivor_id": ROLE_SURVIVOR, "absorbed_id": "role_gdpr_controller"}
     )
 
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "different instruments" in text
     assert approval_row_count(env.pending) == 0
 
@@ -219,7 +219,7 @@ def test_a_role_without_a_defines_edge_is_rejected_with_no_approval(env: _Env) -
 
     text = env.call("merge-roles", {"survivor_id": ROLE_SURVIVOR, "absorbed_id": "role_orphan"})
 
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "exactly one instrument" in text
     assert approval_row_count(env.pending) == 0
 
@@ -230,7 +230,7 @@ def test_a_role_with_a_second_defines_edge_is_rejected_with_no_approval(env: _En
 
     text = env.call("merge-roles", _MERGE_ARGS)
 
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "exactly one instrument" in text
     assert approval_row_count(env.pending) == 0
 
@@ -241,7 +241,7 @@ def test_an_absorbed_role_with_an_unexpected_edge_is_rejected_with_no_approval(e
 
     text = env.call("merge-roles", _MERGE_ARGS)
 
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "other than DEFINES and HAS" in text
     assert approval_row_count(env.pending) == 0
 
@@ -255,7 +255,7 @@ def test_a_moved_obligation_also_borne_by_a_third_role_is_rejected_with_no_appro
 
     text = env.call("merge-roles", _MERGE_ARGS)
 
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "borne by the absorbed role alone" in text
     assert approval_row_count(env.pending) == 0
 
@@ -267,7 +267,7 @@ def test_a_moved_obligation_the_survivor_also_bears_is_rejected_with_no_approval
 
     text = env.call("merge-roles", _MERGE_ARGS)
 
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "borne by the absorbed role alone" in text
     assert approval_row_count(env.pending) == 0
 
@@ -280,7 +280,7 @@ def test_a_caller_without_the_compliance_officer_grant_gets_no_preview_and_no_ap
 
     text = env.call("merge-roles", _MERGE_ARGS, sub=sub)
 
-    assert text == "error: You do not have the required access role for this action."
+    assert text == "error[access_denied]: You do not have the required access role for this action."
     assert approval_row_count(env.pending) == 0
     assert env.graph_state() == before
 
@@ -347,7 +347,7 @@ def test_a_review_that_does_not_fit_the_pair_is_rejected_with_the_reason_and_no_
 
     text = env.call("merge-roles", {**_MERGE_ARGS, "review_id": _REVIEW})
 
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert fragment in text
     assert approval_row_count(env.pending) == 0
     assert env.graph_state() == before
@@ -387,8 +387,8 @@ def test_the_preview_lists_the_obligation_pairs_the_merge_would_put_under_one_ro
 # -- failures return a fixed message that leaks nothing ---------------------------------
 
 _LEAKS = ("10.0.0.1", "6379", "refused", "relation", "Traceback", "hunter2", "/etc/")
-_GRAPH_UNAVAILABLE = "error: the policy graph database is not reachable"
-_UNEXPECTED = "error: an unexpected error occurred"
+_GRAPH_UNAVAILABLE = "error[graph_unavailable]: the policy graph database is not reachable"
+_UNEXPECTED = "error[internal_error]: an unexpected error occurred"
 
 
 class _Unreachable:

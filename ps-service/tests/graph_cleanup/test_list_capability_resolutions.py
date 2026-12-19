@@ -213,7 +213,7 @@ def test_a_marker_cycle_is_an_error_not_a_dropped_entry(monkeypatch: pytest.Monk
 
     text = call_tool(_TOOL, {}, _OFFICER)
 
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "cycle" in text
 
 
@@ -253,7 +253,7 @@ def test_an_unreachable_baseline_store_is_the_generic_graph_error(
 
     text = call_tool(_TOOL, {}, _OFFICER)
 
-    assert text == "error: the policy graph database is not reachable"
+    assert text == "error[graph_unavailable]: the policy graph database is not reachable"
 
 
 def _seed_relying_obligations(rig: CleanupRig) -> None:

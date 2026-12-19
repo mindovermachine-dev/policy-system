@@ -142,7 +142,10 @@ def test_an_executor_that_raises_stores_a_generic_error_without_internal_detail(
 
     body, pending, row = _sign(_TOOL)
 
-    assert body == {"status": "signed", "error": _GENERIC}
+    assert body == {
+        "status": "signed",
+        "error": {"code": "approval_action_failed", "message": _GENERIC},
+    }
     stored = pending.get_by_id(row.id)
     assert stored is not None
     assert stored.status == "signed"

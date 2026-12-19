@@ -434,7 +434,7 @@ def test_a_gateway_failure_is_a_failed_row_and_the_generic_write_failed_error(
 
     outcome = run_obligation_merge(cleanup_rig)
 
-    assert outcome == {"error": _WRITE_FAILED}
+    assert outcome == {"error": {"code": "action_write_failed", "message": _WRITE_FAILED}}
     assert _rows(cleanup_rig) == [("obligation.merge", "applied"), ("obligation.merge", "failed")]
     assert cleanup_rig.audit.rows[1].details["reason_code"] == "graph_write_failed"
     assert "10.1.2.3" not in str(cleanup_rig.audit.rows[1].details)
@@ -458,7 +458,7 @@ def test_no_installed_gateway_is_a_failed_row_and_the_generic_write_failed_error
 
     outcome = run_obligation_merge(cleanup_rig, dependencies=dependencies)
 
-    assert outcome == {"error": _WRITE_FAILED}
+    assert outcome == {"error": {"code": "action_write_failed", "message": _WRITE_FAILED}}
     assert cleanup_rig.audit.rows[1].details["reason_code"] == "graph_write_failed"
 
 
@@ -488,5 +488,5 @@ def test_the_next_approval_while_the_graph_is_behind_its_log_writes_nothing(
 
     second = run_obligation_merge(cleanup_rig)
 
-    assert second == {"error": _WRITE_FAILED}
+    assert second == {"error": {"code": "action_write_failed", "message": _WRITE_FAILED}}
     assert len(cleanup_rig.logged_groups) == groups_before

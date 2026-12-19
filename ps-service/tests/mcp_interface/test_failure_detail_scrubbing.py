@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
     from pathlib import Path
 
-_UNEXPECTED = "error: an unexpected error occurred"
+_UNEXPECTED = "error[internal_error]: an unexpected error occurred"
 _ACTION = "some_mcp_action"
 _BG = "background_ingestion_run"
 _NOISY = (

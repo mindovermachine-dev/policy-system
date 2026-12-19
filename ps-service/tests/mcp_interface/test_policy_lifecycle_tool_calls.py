@@ -332,7 +332,7 @@ def test_duplicate_title_surfaces_as_its_own_distinct_error(
 
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "already exists" in text
     assert _EXISTING_POLICY_ID in text
 
@@ -353,7 +353,7 @@ def test_graph_unavailable_surfaces_as_its_own_distinct_error(
 
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: FalkorDB write failed: ")
+    assert text.startswith("error[graph_unavailable]: FalkorDB write failed: ")
     assert "boom" not in text
     # Distinct from the duplicate-title error string above.
     assert "already exists" not in text
@@ -367,7 +367,7 @@ def test_without_a_real_authenticated_caller_and_no_bypass_is_refused() -> None:
 
     assert result.is_error is False
     assert _text(result) == (
-        "error: this action requires a real authenticated caller "
+        "error[unauthenticated]: this action requires a real authenticated caller "
         "(the local-test bypass counts as one)"
     )
 
@@ -447,7 +447,7 @@ def test_unknown_capability_id_surfaces_as_error_string_with_no_writes(
         result = _call_create_policy_draft(capability_ids=["cap_missing"])
 
     text = _text(result)
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "no Capability exists" in text
     assert "cap_missing" in text
     assert installed_process_gateway().rig.store.groups == []
@@ -465,7 +465,7 @@ def test_already_governed_capability_id_surfaces_as_error_string_with_no_writes(
         result = _call_create_policy_draft(capability_ids=["cap_a"])
 
     text = _text(result)
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "already governed" in text
     assert "pol_other" not in text
     assert installed_process_gateway().rig.store.groups == []
@@ -504,7 +504,7 @@ def test_capability_ids_without_authenticated_caller_is_refused_before_graph_is_
     result = _call_create_policy_draft(capability_ids=["cap_a"])
 
     assert _text(result) == (
-        "error: this action requires a real authenticated caller "
+        "error[unauthenticated]: this action requires a real authenticated caller "
         "(the local-test bypass counts as one)"
     )
     assert graph.total_queries == 0
@@ -850,7 +850,7 @@ def test_create_policy_draft_supersedes_missing_prior_returns_named_error(
 
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "no Policy exists" in text
 
 
@@ -872,7 +872,7 @@ def test_create_policy_draft_supersedes_non_approved_prior_returns_named_error(
 
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "cannot be superseded" in text
     assert "'draft'" in text
 
@@ -921,7 +921,7 @@ def test_create_policy_draft_supersede_log_triad_carries_entity_id(
     assert isinstance(success_result, CallToolResult)
     assert isinstance(failure_result, CallToolResult)
     assert success_result.is_error is False
-    assert _text(failure_result).startswith("error: ")
+    assert _text(failure_result).startswith("error[")
 
     emitter.flush()
     all_lines = read_lines(resolve_default_log_path())
@@ -1114,7 +1114,7 @@ def test_get_policy_nonexistent_policy_returns_not_found_error(
 
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "no Policy exists" in text
 
 
@@ -1125,7 +1125,7 @@ def test_get_policy_without_a_real_authenticated_caller_and_no_bypass_is_refused
 
     assert result.is_error is False
     assert _text(result) == (
-        "error: this action requires a real authenticated caller "
+        "error[unauthenticated]: this action requires a real authenticated caller "
         "(the local-test bypass counts as one)"
     )
 
@@ -1390,7 +1390,7 @@ def test_update_policy_draft_without_a_session_returns_the_unauthenticated_error
 
     assert result.is_error is False
     assert _text(result) == (
-        "error: this action requires a real authenticated caller "
+        "error[unauthenticated]: this action requires a real authenticated caller "
         "(the local-test bypass counts as one)"
     )
 
@@ -1406,7 +1406,9 @@ def test_update_policy_draft_non_owner_returns_named_error(
         result = _call_update_policy_draft(fields={"description": "hijacked"})
 
     assert result.is_error is False
-    assert _text(result) == "error: you do not have access to this Policy"
+    assert _text(result) == (
+        "error[policy_draft_access_denied]: you do not have access to this Policy"
+    )
 
 
 def test_update_policy_draft_non_draft_status_returns_named_error(
@@ -1429,7 +1431,7 @@ def test_update_policy_draft_non_draft_status_returns_named_error(
 
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "cannot edit a Policy in status 'proposed'" in text
 
 
@@ -1445,7 +1447,7 @@ def test_update_policy_draft_missing_policy_returns_named_error(
 
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "no Policy exists" in text
 
 
@@ -1467,7 +1469,7 @@ def test_update_policy_draft_graph_unavailable_returns_named_error(
 
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: FalkorDB write failed: ")
+    assert text.startswith("error[graph_unavailable]: FalkorDB write failed: ")
     assert "boom" not in text
     assert "not a patchable field" not in text
 
@@ -1492,7 +1494,7 @@ def test_update_policy_draft_log_triad_carries_action_node_id_and_timestamp_but_
         )
 
     assert success_result.is_error is False
-    assert _text(failure_result).startswith("error: ")
+    assert _text(failure_result).startswith("error[")
 
     emitter.flush()
     all_lines = read_lines(resolve_default_log_path())
@@ -1682,7 +1684,7 @@ def test_standard_tools_without_a_session_return_the_unauthenticated_error(tool:
 
     assert result.is_error is False
     assert _text(result) == (
-        "error: this action requires a real authenticated caller "
+        "error[unauthenticated]: this action requires a real authenticated caller "
         "(the local-test bypass counts as one)"
     )
 
@@ -1698,7 +1700,9 @@ def test_add_standard_to_draft_non_owner_returns_named_error(
         result = _call_add_standard_to_draft()
 
     assert result.is_error is False
-    assert _text(result) == "error: you do not have access to this Policy"
+    assert _text(result) == (
+        "error[policy_draft_access_denied]: you do not have access to this Policy"
+    )
 
 
 def test_add_standard_to_draft_non_draft_status_returns_named_error(
@@ -1721,7 +1725,7 @@ def test_add_standard_to_draft_non_draft_status_returns_named_error(
 
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "cannot edit a Policy in status 'proposed'" in text
 
 
@@ -1737,7 +1741,7 @@ def test_add_standard_to_draft_missing_policy_returns_named_error(
 
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "no Policy exists" in text
 
 
@@ -1755,7 +1759,7 @@ def test_add_standard_to_draft_graph_unavailable_returns_named_error(
 
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: FalkorDB write failed: ")
+    assert text.startswith("error[graph_unavailable]: FalkorDB write failed: ")
     assert "boom" not in text
     assert "not a patchable field" not in text
 
@@ -1779,7 +1783,7 @@ def test_add_standard_to_draft_log_triad_carries_action_node_id_and_timestamp_bu
         failure_result = _call_add_standard_to_draft(policy_id="pol_missing")
 
     assert success_result.is_error is False
-    assert _text(failure_result).startswith("error: ")
+    assert _text(failure_result).startswith("error[")
 
     emitter.flush()
     all_lines = read_lines(resolve_default_log_path())
@@ -1875,7 +1879,9 @@ def test_update_standard_draft_non_owner_returns_named_error(
         result = _call_update_standard_draft(fields={"description": "hijacked"})
 
     assert result.is_error is False
-    assert _text(result) == "error: you do not have access to this Policy"
+    assert _text(result) == (
+        "error[policy_draft_access_denied]: you do not have access to this Policy"
+    )
 
 
 def test_update_standard_draft_non_draft_status_returns_named_error(
@@ -1890,7 +1896,7 @@ def test_update_standard_draft_non_draft_status_returns_named_error(
 
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "cannot edit a Policy in status 'proposed'" in text
 
 
@@ -1906,7 +1912,7 @@ def test_update_standard_draft_missing_standard_returns_named_error(
 
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "no Standard exists" in text
 
 
@@ -1949,7 +1955,7 @@ def test_update_standard_draft_graph_unavailable_returns_named_error(
 
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: FalkorDB write failed: ")
+    assert text.startswith("error[graph_unavailable]: FalkorDB write failed: ")
     assert "boom" not in text
     assert "not a patchable field" not in text
 
@@ -1970,7 +1976,7 @@ def test_update_standard_draft_log_triad_carries_action_node_id_and_timestamp_bu
         )
 
     assert success_result.is_error is False
-    assert _text(failure_result).startswith("error: ")
+    assert _text(failure_result).startswith("error[")
 
     emitter.flush()
     all_lines = read_lines(resolve_default_log_path())
@@ -2140,7 +2146,9 @@ def test_add_control_to_draft_non_owner_returns_named_error(
         result = _call_add_control_to_draft()
 
     assert result.is_error is False
-    assert _text(result) == "error: you do not have access to this Policy"
+    assert _text(result) == (
+        "error[policy_draft_access_denied]: you do not have access to this Policy"
+    )
 
 
 def test_add_control_to_draft_non_draft_status_returns_named_error(
@@ -2155,7 +2163,7 @@ def test_add_control_to_draft_non_draft_status_returns_named_error(
 
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "cannot edit a Policy in status 'proposed'" in text
 
 
@@ -2171,7 +2179,7 @@ def test_add_control_to_draft_missing_standard_returns_named_error(
 
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "no Standard exists" in text
 
 
@@ -2189,7 +2197,7 @@ def test_add_control_to_draft_graph_unavailable_returns_named_error(
 
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: FalkorDB write failed: ")
+    assert text.startswith("error[graph_unavailable]: FalkorDB write failed: ")
     assert "boom" not in text
     assert "not a patchable field" not in text
 
@@ -2212,7 +2220,7 @@ def test_add_control_to_draft_log_triad_carries_action_node_id_and_timestamp_but
         failure_result = _call_add_control_to_draft(standard_id="std_missing")
 
     assert success_result.is_error is False
-    assert _text(failure_result).startswith("error: ")
+    assert _text(failure_result).startswith("error[")
 
     emitter.flush()
     all_lines = read_lines(resolve_default_log_path())
@@ -2352,7 +2360,9 @@ def test_update_control_draft_ownership_traverses_two_hops_end_to_end_rejects_no
         )
 
     assert update_result.is_error is False
-    assert _text(update_result) == "error: you do not have access to this Policy"
+    assert _text(update_result) == (
+        "error[policy_draft_access_denied]: you do not have access to this Policy"
+    )
     assert len(rig.store.groups) == logged
 
 
@@ -2498,7 +2508,7 @@ def test_control_tools_without_a_session_return_the_unauthenticated_error(tool: 
 
     assert result.is_error is False
     assert _text(result) == (
-        "error: this action requires a real authenticated caller "
+        "error[unauthenticated]: this action requires a real authenticated caller "
         "(the local-test bypass counts as one)"
     )
 
@@ -2529,7 +2539,9 @@ def test_update_control_draft_non_owner_returns_named_error(
         result = _call_update_control_draft(fields={"description": "hijacked"})
 
     assert result.is_error is False
-    assert _text(result) == "error: you do not have access to this Policy"
+    assert _text(result) == (
+        "error[policy_draft_access_denied]: you do not have access to this Policy"
+    )
 
 
 def test_update_control_draft_non_draft_status_returns_named_error(
@@ -2544,7 +2556,7 @@ def test_update_control_draft_non_draft_status_returns_named_error(
 
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "cannot edit a Policy in status 'proposed'" in text
 
 
@@ -2560,7 +2572,7 @@ def test_update_control_draft_missing_control_returns_named_error(
 
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "no Control exists" in text
 
 
@@ -2609,7 +2621,7 @@ def test_update_control_draft_graph_unavailable_returns_named_error(
 
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: FalkorDB write failed: ")
+    assert text.startswith("error[graph_unavailable]: FalkorDB write failed: ")
     assert "boom" not in text
     assert "not a patchable field" not in text
 
@@ -2630,7 +2642,7 @@ def test_update_control_draft_log_triad_carries_action_node_id_and_timestamp_but
         )
 
     assert success_result.is_error is False
-    assert _text(failure_result).startswith("error: ")
+    assert _text(failure_result).startswith("error[")
 
     emitter.flush()
     all_lines = read_lines(resolve_default_log_path())
@@ -2797,7 +2809,9 @@ def test_propose_policy_non_owner_surfaces_as_its_own_distinct_error(
         result = _call_propose_policy()
 
     assert result.is_error is False
-    assert _text(result) == "error: you do not have access to this Policy"
+    assert _text(result) == (
+        "error[policy_draft_access_denied]: you do not have access to this Policy"
+    )
     assert len(audit_store.calls) == 1
     assert audit_store.calls[0].outcome == "rejected"
 
@@ -2814,7 +2828,7 @@ def test_propose_policy_zero_standards_surfaces_as_its_own_distinct_error(
 
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "at least one Standard" in text
 
 
@@ -2830,7 +2844,7 @@ def test_propose_policy_wrong_status_surfaces_as_its_own_distinct_error(
 
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "cannot propose" in text
 
 
@@ -2846,7 +2860,7 @@ def test_propose_policy_nonexistent_policy_surfaces_as_its_own_distinct_error(
 
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "no Policy exists" in text
 
 
@@ -2862,7 +2876,7 @@ def test_propose_policy_graph_unavailable_surfaces_as_its_own_distinct_error(
         result = _call_propose_policy()
 
     assert result.is_error is False
-    assert _text(result).startswith("error: FalkorDB write failed: ")
+    assert _text(result).startswith("error[graph_unavailable]: FalkorDB write failed: ")
 
 
 def test_propose_policy_without_a_real_authenticated_caller_and_no_bypass_is_refused() -> None:
@@ -2872,7 +2886,7 @@ def test_propose_policy_without_a_real_authenticated_caller_and_no_bypass_is_ref
 
     assert result.is_error is False
     assert _text(result) == (
-        "error: this action requires a real authenticated caller "
+        "error[unauthenticated]: this action requires a real authenticated caller "
         "(the local-test bypass counts as one)"
     )
 
@@ -3015,7 +3029,7 @@ def test_approve_policy_governance_conflict_surfaces_as_its_own_distinct_error(
         result = _call_approve_policy()
 
     text = _text(result)
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "nothing was changed" in text
     assert [call.outcome for call in audit_store.calls] == ["applied", "failed"]
     assert rig.store.groups == []
@@ -3034,7 +3048,9 @@ def test_approve_policy_owner_self_approval_surfaces_as_its_own_distinct_error(
         result = _call_approve_policy()
 
     assert result.is_error is False
-    assert _text(result) == "error: you cannot approve or reject a Policy you own"
+    assert _text(result) == (
+        "error[policy_self_approval_blocked]: you cannot approve or reject a Policy you own"
+    )
     assert len(audit_store.calls) == 1
     assert audit_store.calls[0].outcome == "rejected"
 
@@ -3051,7 +3067,9 @@ def test_approve_policy_non_policy_manager_surfaces_as_its_own_distinct_error(
         result = _call_approve_policy()
 
     assert result.is_error is False
-    assert _text(result) == "error: You do not have the required access role for this action."
+    assert _text(result) == (
+        "error[access_denied]: You do not have the required access role for this action."
+    )
 
 
 def test_approve_policy_wrong_status_surfaces_as_its_own_distinct_error(
@@ -3067,7 +3085,7 @@ def test_approve_policy_wrong_status_surfaces_as_its_own_distinct_error(
 
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "cannot approve" in text
 
 
@@ -3084,7 +3102,7 @@ def test_approve_policy_nonexistent_policy_surfaces_as_its_own_distinct_error(
 
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "no Policy exists" in text
 
 
@@ -3101,7 +3119,7 @@ def test_approve_policy_graph_unavailable_surfaces_as_its_own_distinct_error(
         result = _call_approve_policy()
 
     assert result.is_error is False
-    assert _text(result).startswith("error: FalkorDB write failed: ")
+    assert _text(result).startswith("error[graph_unavailable]: FalkorDB write failed: ")
 
 
 def test_approve_policy_without_a_real_authenticated_caller_and_no_bypass_is_refused() -> None:
@@ -3111,7 +3129,7 @@ def test_approve_policy_without_a_real_authenticated_caller_and_no_bypass_is_ref
 
     assert result.is_error is False
     assert _text(result) == (
-        "error: this action requires a real authenticated caller "
+        "error[unauthenticated]: this action requires a real authenticated caller "
         "(the local-test bypass counts as one)"
     )
 
@@ -3179,7 +3197,9 @@ def test_reject_policy_owner_self_rejection_surfaces_as_its_own_distinct_error(
         result = _call_reject_policy()
 
     assert result.is_error is False
-    assert _text(result) == "error: you cannot approve or reject a Policy you own"
+    assert _text(result) == (
+        "error[policy_self_approval_blocked]: you cannot approve or reject a Policy you own"
+    )
     assert len(audit_store.calls) == 1
     assert audit_store.calls[0].outcome == "rejected"
 
@@ -3196,7 +3216,9 @@ def test_reject_policy_non_policy_manager_surfaces_as_its_own_distinct_error(
         result = _call_reject_policy()
 
     assert result.is_error is False
-    assert _text(result) == "error: You do not have the required access role for this action."
+    assert _text(result) == (
+        "error[access_denied]: You do not have the required access role for this action."
+    )
 
 
 def test_reject_policy_wrong_status_surfaces_as_its_own_distinct_error(
@@ -3212,7 +3234,7 @@ def test_reject_policy_wrong_status_surfaces_as_its_own_distinct_error(
 
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "cannot reject" in text
 
 
@@ -3229,7 +3251,7 @@ def test_reject_policy_nonexistent_policy_surfaces_as_its_own_distinct_error(
 
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "no Policy exists" in text
 
 
@@ -3246,7 +3268,7 @@ def test_reject_policy_graph_unavailable_surfaces_as_its_own_distinct_error(
         result = _call_reject_policy()
 
     assert result.is_error is False
-    assert _text(result).startswith("error: FalkorDB write failed: ")
+    assert _text(result).startswith("error[graph_unavailable]: FalkorDB write failed: ")
 
 
 def test_reject_policy_without_a_real_authenticated_caller_and_no_bypass_is_refused() -> None:
@@ -3256,7 +3278,7 @@ def test_reject_policy_without_a_real_authenticated_caller_and_no_bypass_is_refu
 
     assert result.is_error is False
     assert _text(result) == (
-        "error: this action requires a real authenticated caller "
+        "error[unauthenticated]: this action requires a real authenticated caller "
         "(the local-test bypass counts as one)"
     )
 
@@ -3345,7 +3367,9 @@ def test_revert_policy_to_draft_non_owner_policy_manager_surfaces_as_its_own_dis
         result = _call_revert_policy_to_draft()
 
     assert result.is_error is False
-    assert _text(result) == "error: you do not have access to this Policy"
+    assert _text(result) == (
+        "error[policy_draft_access_denied]: you do not have access to this Policy"
+    )
     assert len(audit_store.calls) == 1
     assert audit_store.calls[0].outcome == "rejected"
 
@@ -3362,7 +3386,7 @@ def test_revert_policy_to_draft_wrong_status_surfaces_as_its_own_distinct_error(
 
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "cannot revert" in text
 
 
@@ -3378,7 +3402,7 @@ def test_revert_policy_to_draft_nonexistent_policy_surfaces_as_its_own_distinct_
 
     assert result.is_error is False
     text = _text(result)
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "no Policy exists" in text
 
 
@@ -3394,7 +3418,7 @@ def test_revert_policy_to_draft_graph_unavailable_surfaces_as_its_own_distinct_e
         result = _call_revert_policy_to_draft()
 
     assert result.is_error is False
-    assert _text(result).startswith("error: FalkorDB write failed: ")
+    assert _text(result).startswith("error[graph_unavailable]: FalkorDB write failed: ")
 
 
 def test_revert_policy_to_draft_no_auth_caller_and_no_bypass_is_refused() -> None:
@@ -3404,7 +3428,7 @@ def test_revert_policy_to_draft_no_auth_caller_and_no_bypass_is_refused() -> Non
 
     assert result.is_error is False
     assert _text(result) == (
-        "error: this action requires a real authenticated caller "
+        "error[unauthenticated]: this action requires a real authenticated caller "
         "(the local-test bypass counts as one)"
     )
 
@@ -3505,7 +3529,9 @@ def test_bypass_approve_policy_is_always_rejected_by_self_approval_block(
     result = _call_approve_policy()
 
     assert result.is_error is False
-    assert _text(result) == "error: you cannot approve or reject a Policy you own"
+    assert _text(result) == (
+        "error[policy_self_approval_blocked]: you cannot approve or reject a Policy you own"
+    )
 
 
 def test_bypass_reject_policy_is_always_rejected_by_self_approval_block(
@@ -3524,7 +3550,9 @@ def test_bypass_reject_policy_is_always_rejected_by_self_approval_block(
     result = _call_reject_policy()
 
     assert result.is_error is False
-    assert _text(result) == "error: you cannot approve or reject a Policy you own"
+    assert _text(result) == (
+        "error[policy_self_approval_blocked]: you cannot approve or reject a Policy you own"
+    )
 
 
 # --- Bypass proofs ---
@@ -3739,7 +3767,7 @@ def test_create_policy_draft_unexpected_error_is_sanitized(
 
     assert result.is_error is False
     text = _text(result)
-    assert text == "error: an unexpected error occurred"
+    assert text == "error[internal_error]: an unexpected error occurred"
     assert "db-internal-7.prod" not in text
     assert "6379" not in text
 
@@ -3760,7 +3788,7 @@ def test_update_policy_draft_unexpected_error_is_sanitized(
 
     assert result.is_error is False
     text = _text(result)
-    assert text == "error: an unexpected error occurred"
+    assert text == "error[internal_error]: an unexpected error occurred"
     assert "db-internal-7.prod" not in text
     assert "6379" not in text
 
@@ -3779,7 +3807,7 @@ def test_add_standard_to_draft_unexpected_error_is_sanitized(
 
     assert result.is_error is False
     text = _text(result)
-    assert text == "error: an unexpected error occurred"
+    assert text == "error[internal_error]: an unexpected error occurred"
     assert "db-internal-7.prod" not in text
     assert "6379" not in text
 
@@ -3798,7 +3826,7 @@ def test_update_standard_draft_unexpected_error_is_sanitized(
 
     assert result.is_error is False
     text = _text(result)
-    assert text == "error: an unexpected error occurred"
+    assert text == "error[internal_error]: an unexpected error occurred"
     assert "db-internal-7.prod" not in text
     assert "6379" not in text
 
@@ -3817,7 +3845,7 @@ def test_add_control_to_draft_unexpected_error_is_sanitized(
 
     assert result.is_error is False
     text = _text(result)
-    assert text == "error: an unexpected error occurred"
+    assert text == "error[internal_error]: an unexpected error occurred"
     assert "db-internal-7.prod" not in text
     assert "6379" not in text
 
@@ -3836,6 +3864,6 @@ def test_update_control_draft_unexpected_error_is_sanitized(
 
     assert result.is_error is False
     text = _text(result)
-    assert text == "error: an unexpected error occurred"
+    assert text == "error[internal_error]: an unexpected error occurred"
     assert "db-internal-7.prod" not in text
     assert "6379" not in text

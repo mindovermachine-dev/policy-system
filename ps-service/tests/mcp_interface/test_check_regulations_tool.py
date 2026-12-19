@@ -272,7 +272,7 @@ def test_llm_interface_unhealthy_returns_named_error_without_opening_any_graph(
     result = _call_check_regulations()
 
     assert result.is_error is False
-    assert _text(result) == "error: LLM Interface is unavailable."
+    assert _text(result) == "error[llm_interface_unavailable]: LLM Interface is unavailable."
     assert fake.read_tracked_instruments_graphs == []
     assert fake.poll_for_amendments_graphs == []
     emitter.flush()
@@ -317,7 +317,7 @@ def test_graph_unavailable_returns_named_error_when_single_tenant_graph_open_fai
     result = _call_check_regulations()
 
     assert result.is_error is False
-    assert _text(result) == "error: the policy graph database is not reachable"
+    assert _text(result) == "error[graph_unavailable]: the policy graph database is not reachable"
     assert fake.read_tracked_instruments_graphs == []
     assert fake.poll_for_amendments_graphs == []
 
@@ -353,7 +353,7 @@ def test_residual_unexpected_exception_returns_generic_error_and_logs_detail(
     result = _call_check_regulations()
 
     assert result.is_error is False
-    assert _text(result) == "error: an unexpected error occurred"
+    assert _text(result) == "error[internal_error]: an unexpected error occurred"
     emitter.flush()
     all_lines = read_lines(resolve_default_log_path())
     lines = [

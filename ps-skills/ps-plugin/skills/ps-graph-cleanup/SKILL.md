@@ -68,15 +68,15 @@ it is named — report it as unreachable rather than proceeding against it.
 2. **Report the result**, distinguishing every non-success outcome into one of
    the following named states — never collapsed into a generic "discovery failed":
 
-   | Tool result shape                                                  | Named state to report                                                                                    |
-   | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-   | Connection/transport failure                                       | "PS Service is unreachable"                                                                              |
-   | `error: graph cleanup requires a real authenticated caller`        | "Not signed in with a real session" — graph cleanup is never available under the local-test bypass       |
-   | `error: You do not have the required access role for this action.` | "ComplianceOfficer grant missing" — ask a SystemOwner or SystemAdmin to grant it; no override exists     |
-   | `error: The authorization store is temporarily unavailable.`       | "Authorization store unavailable" — the call was denied, fail-closed; try again later                    |
-   | `error: the policy graph database is not reachable`                | The compliance graph database cannot be reached — distinct from a PS Service transport failure           |
-   | `error: an unexpected error occurred`                              | An unrecognised failure — report it as unexpected; never guess at its cause                              |
-   | Successful structured response                                     | Report every group plainly, including an explicit "no candidate groups" statement when `groups` is empty |
+   | Tool result shape                                                                             | Named state to report                                                                                    |
+   | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+   | Connection/transport failure                                                                  | "PS Service is unreachable"                                                                              |
+   | `error[unauthenticated]: graph cleanup requires a real authenticated caller`                  | "Not signed in with a real session" — graph cleanup is never available under the local-test bypass       |
+   | `error[access_denied]: You do not have the required access role for this action.`             | "ComplianceOfficer grant missing" — ask a SystemOwner or SystemAdmin to grant it; no override exists     |
+   | `error[authorization_store_unavailable]: The authorization store is temporarily unavailable.` | "Authorization store unavailable" — the call was denied, fail-closed; try again later                    |
+   | `error[graph_unavailable]: the policy graph database is not reachable`                        | The compliance graph database cannot be reached — distinct from a PS Service transport failure           |
+   | `error[internal_error]: an unexpected error occurred`                                         | An unrecognised failure — report it as unexpected; never guess at its cause                              |
+   | Successful structured response                                                                | Report every group plainly, including an explicit "no candidate groups" statement when `groups` is empty |
 
 3. **Output**, in this shape on success:
 
@@ -172,7 +172,7 @@ is candidate -> preview -> confirm -> passkey -> result; never skip a step.
      already governed by one policy, so no acknowledgment is needed and the first call
      returns the approval. Say plainly that the absorbed capability leaves that policy's
      governed set and the survivor stays in it.
-   - **Case 3, different policies**: the call returns an `error:` that names both policies
+   - **Case 3, different policies**: the call returns an `error[graph_cleanup_rejected]:` that names both policies
      and creates **no approval**. Pass the error text on verbatim. It points at
      `release-capability-governance` (release the absorbed capability from its policy
      first, which works only while that policy is a draft). If neither policy is a draft
@@ -195,17 +195,17 @@ is candidate -> preview -> confirm -> passkey -> result; never skip a step.
 
 Named states for `merge-capabilities`, never collapsed into each other:
 
-| Tool result                                                                                      | Named state to report                                                                                                                                        |
-| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| the gate and graph errors listed in the discovery table above                                    | the same named states as discovery                                                                                                                           |
-| `error: a capability cannot be merged into itself`                                               | "Same node" — pick two different Capabilities                                                                                                                |
-| `error: the survivor capability does not exist` (or `absorbed`)                                  | "Capability not found" — check the id                                                                                                                        |
-| `error: ... is not active`                                                                       | "Not active" — only active Capabilities can be merged                                                                                                        |
-| `error: cannot merge: capability ... is governed by policy ... and capability ... by policy ...` | "Different policies" — nothing was created; relay both policies and the release-governance step, or the no-completion-path statement when neither is a draft |
-| `acknowledgment_required: true` (no approval created)                                            | "Acknowledgment needed" — present the governance change and ask; do not repeat the call until the officer agrees                                             |
-| `error: the governance change was not acknowledged in this approval...` (an `outcome.error`)     | "Not acknowledged" — nothing changed; start again from the preview and ask the officer to acknowledge                                                        |
-| `error: no pending approval with id ...`                                                         | "Approval not found" — wrong id, or it belongs to another officer                                                                                            |
-| `outcome.error` of a signed approval                                                             | Report the message; the approval is spent, so a retry needs a new preview and a new passkey approval                                                         |
+| Tool result                                                                                                              | Named state to report                                                                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| the gate and graph errors listed in the discovery table above                                                            | the same named states as discovery                                                                                                                           |
+| `error[graph_cleanup_rejected]: a capability cannot be merged into itself`                                               | "Same node" — pick two different Capabilities                                                                                                                |
+| `error[graph_cleanup_rejected]: the survivor capability does not exist` (or `absorbed`)                                  | "Capability not found" — check the id                                                                                                                        |
+| `error[graph_cleanup_rejected]: ... is not active`                                                                       | "Not active" — only active Capabilities can be merged                                                                                                        |
+| `error[graph_cleanup_rejected]: cannot merge: capability ... is governed by policy ... and capability ... by policy ...` | "Different policies" — nothing was created; relay both policies and the release-governance step, or the no-completion-path statement when neither is a draft |
+| `acknowledgment_required: true` (no approval created)                                                                    | "Acknowledgment needed" — present the governance change and ask; do not repeat the call until the officer agrees                                             |
+| `outcome.error` with code `acknowledgment_missing`                                                                       | "Not acknowledged" — nothing changed; start again from the preview and ask the officer to acknowledge                                                        |
+| `error[pending_approval_not_found]: no pending approval with id ...`                                                     | "Approval not found" — wrong id, or it belongs to another officer                                                                                            |
+| `outcome.error` (`{"code", "message"}`) of a signed approval                                                             | Report the message; the approval is spent, so a retry needs a new preview and a new passkey approval                                                         |
 
 An `applied` audit row followed by a `failed` row for one approval id means no edit
 occurred. Do not describe an approval as merged unless `check-cleanup-approval`
@@ -247,14 +247,14 @@ Obligation and is never counted as one.
 
 Named states for `merge-obligations`, never collapsed into each other:
 
-| Tool result                                                      | Named state to report                                                                  |
-| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| the gate and graph errors listed in the discovery table above    | the same named states as discovery                                                     |
-| `error: an obligation cannot be merged into itself`              | "Same node" — pick two different Obligations                                           |
-| `error: the survivor obligation does not exist` (or `absorbed`)  | "Obligation not found" — check the id; a previously merged id no longer exists         |
-| `error: obligations under different roles cannot be merged: ...` | "Different roles" — an Obligation belongs to one Role; this pair can never be merged   |
-| `error: the ... obligation ... is not borne by exactly one role` | "Role integrity" — report it as a data fault; never guess a Role                       |
-| `outcome.error` of a signed approval                             | Report the message; the approval is spent, so a retry needs a new preview and approval |
+| Tool result                                                                              | Named state to report                                                                  |
+| ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| the gate and graph errors listed in the discovery table above                            | the same named states as discovery                                                     |
+| `error[graph_cleanup_rejected]: an obligation cannot be merged into itself`              | "Same node" — pick two different Obligations                                           |
+| `error[graph_cleanup_rejected]: the survivor obligation does not exist` (or `absorbed`)  | "Obligation not found" — check the id; a previously merged id no longer exists         |
+| `error[graph_cleanup_rejected]: obligations under different roles cannot be merged: ...` | "Different roles" — an Obligation belongs to one Role; this pair can never be merged   |
+| `error[graph_cleanup_rejected]: the ... obligation ... is not borne by exactly one role` | "Role integrity" — report it as a data fault; never guess a Role                       |
+| `outcome.error` (`{"code", "message"}`) of a signed approval                             | Report the message; the approval is spent, so a retry needs a new preview and approval |
 
 ### Merging two roles (same instrument)
 
@@ -298,19 +298,19 @@ review is deleted in the same write.
 
 Named states for `merge-roles`, never collapsed into each other:
 
-| Tool result                                                             | Named state to report                                                                  |
-| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| the gate and graph errors listed in the discovery table above           | the same named states as discovery                                                     |
-| `error: a role cannot be merged into itself`                            | "Same node" — pick two different Roles                                                 |
-| `error: the survivor role does not exist` (or `absorbed`)               | "Role not found" — check the id; the id may not be a Role                              |
-| `error: the survivor id ... is a MergedRole marker ...` (or `absorbed`) | "Already merged" — that Role was merged away; use the survivor it points at            |
-| `error: roles defined by different instruments cannot be merged: ...`   | "Different instruments" — a Role belongs to one instrument; this pair is never merged  |
-| `error: the ... role ... is not defined by exactly one instrument ...`  | "Role integrity" — report it as a data fault; never guess an instrument                |
-| `error: the obligation ... is also borne by the role ...`               | "Role integrity" — report it as a data fault; nothing is forced                        |
-| `error: the review does not exist or was already resolved`              | "Review not found" — check the `review_id`                                             |
-| `error: the review is not a Role review`                                | "Not a Role review" — the review belongs to another kind                               |
-| `error: the review names a different pair of roles than ...`            | "Review mismatch" — the review is for another pair; nothing was created                |
-| `outcome.error` of a signed approval                                    | Report the message; the approval is spent, so a retry needs a new preview and approval |
+| Tool result                                                                                     | Named state to report                                                                  |
+| ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| the gate and graph errors listed in the discovery table above                                   | the same named states as discovery                                                     |
+| `error[graph_cleanup_rejected]: a role cannot be merged into itself`                            | "Same node" — pick two different Roles                                                 |
+| `error[graph_cleanup_rejected]: the survivor role does not exist` (or `absorbed`)               | "Role not found" — check the id; the id may not be a Role                              |
+| `error[graph_cleanup_rejected]: the survivor id ... is a MergedRole marker ...` (or `absorbed`) | "Already merged" — that Role was merged away; use the survivor it points at            |
+| `error[graph_cleanup_rejected]: roles defined by different instruments cannot be merged: ...`   | "Different instruments" — a Role belongs to one instrument; this pair is never merged  |
+| `error[graph_cleanup_rejected]: the ... role ... is not defined by exactly one instrument ...`  | "Role integrity" — report it as a data fault; never guess an instrument                |
+| `error[graph_cleanup_rejected]: the obligation ... is also borne by the role ...`               | "Role integrity" — report it as a data fault; nothing is forced                        |
+| `error[graph_cleanup_rejected]: the review does not exist or was already resolved`              | "Review not found" — check the `review_id`                                             |
+| `error[graph_cleanup_rejected]: the review is not a Role review`                                | "Not a Role review" — the review belongs to another kind                               |
+| `error[graph_cleanup_rejected]: the review names a different pair of roles than ...`            | "Review mismatch" — the review is for another pair; nothing was created                |
+| `outcome.error` (`{"code", "message"}`) of a signed approval                                    | Report the message; the approval is spent, so a retry needs a new preview and approval |
 
 ### Releasing a capability from a policy
 

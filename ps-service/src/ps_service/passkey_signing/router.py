@@ -92,6 +92,7 @@ from ps_service.passkey_signing.executors import (
     resolve_approval_executor,
     resolve_signing_refusal_recorder,
 )
+from ps_service.passkey_signing.outcome_errors import OutcomeError
 from ps_service.passkey_signing.service import (
     _compute_sign_challenge,  # pyright: ignore[reportPrivateUsage]
     _require_pending_and_unexpired,  # pyright: ignore[reportPrivateUsage]
@@ -752,9 +753,10 @@ def _resolve_enrolled_credential(
     return credential
 
 
-_SIGNER_REFUSED_MESSAGE = (
+_SIGNER_REFUSED = OutcomeError(
+    "approval_signer_refused",
     "this approval was signed by someone other than the person it was issued to and can no "
-    "longer be used; ask for a new approval"
+    "longer be used; ask for a new approval",
 )
 
 
@@ -807,7 +809,7 @@ def _refuse_other_actor(
                 credential_current_sign_count=credential.sign_count,
             )
         if store.mark_signed(row.id):
-            store.set_outcome(row.id, {"error": _SIGNER_REFUSED_MESSAGE})
+            store.set_outcome(row.id, _SIGNER_REFUSED.as_outcome())
             signer = SignerIdentity(credential.actor_subject, credential.actor_issuer)
             try:
                 recorder(row, config, signer)
@@ -825,8 +827,9 @@ def _refuse_other_actor(
     )
 
 
-_EXECUTOR_FAILED_MESSAGE = (
-    "this action could not be completed; if you still intend to proceed, ask for a new approval"
+_EXECUTOR_FAILED = OutcomeError(
+    "approval_action_failed",
+    "this action could not be completed; if you still intend to proceed, ask for a new approval",
 )
 
 
@@ -845,7 +848,7 @@ def _run_registered_executor_and_record_outcome(
         config: The resolved service configuration, passed to the executor.
 
     Returns:
-        The executor's outcome dict, or `{"error": <fixed message>}` when no executor is
+        The executor's outcome dict, or `{"error": {"code", "message"}}` when no executor is
         registered or the executor raised.
 
     Raises:
@@ -856,7 +859,7 @@ def _run_registered_executor_and_record_outcome(
         failed-outcome log entry when no executor exists or it raised.
     """
     executor = resolve_approval_executor(row.tool_name)
-    outcome: dict[str, object] = {"error": _EXECUTOR_FAILED_MESSAGE}
+    outcome: dict[str, object] = _EXECUTOR_FAILED.as_outcome()
     if executor is None:
         emit_log_entry(
             component="passkey_signing",

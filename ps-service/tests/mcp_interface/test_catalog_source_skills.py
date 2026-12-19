@@ -40,8 +40,13 @@ _DEFAULT_URL = (
 )
 _OVERRIDE_URL = "https://example.com/operator-override"
 _LOCAL_TEST_BYPASS_ACTOR = ("system:local-test-bypass", "system:local-test-bypass")
-_STORE_UNAVAILABLE_ERROR = "error: The runtime configuration store is temporarily unavailable."
-_WRITE_FAILED_ERROR = "error: The runtime configuration write failed and was not applied."
+_STORE_UNAVAILABLE_ERROR = (
+    "error[runtime_config_unavailable]: The runtime configuration store is temporarily unavailable."
+)
+_WRITE_FAILED_ERROR = (
+    "error[runtime_config_write_failed]: "
+    "The runtime configuration write failed and was not applied."
+)
 
 _CANNED_ENTRIES = [
     {
@@ -136,7 +141,9 @@ def test_set_catalog_source_rejects_file_scheme_and_plain_http_via_shared_valida
         result = _call("set-catalog-source", {"url": url})
 
         assert result.is_error is False
-        assert _text(result) == f"error: {_shared_validator_message(url)}"
+        assert _text(result) == (
+            f"error[runtime_config_invalid_value]: {_shared_validator_message(url)}"
+        )
     assert store.rows == {}
     assert store.writes == []
 

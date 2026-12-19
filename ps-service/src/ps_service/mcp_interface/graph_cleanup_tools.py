@@ -61,6 +61,7 @@ from ps_service.mcp_interface.tool_core import (
     sanitize_cleanup_graph_open as _sanitize_cleanup_graph_open,
 )
 from ps_service.mcp_interface.tool_core import sanitize_graph_open as _sanitize_graph_open
+from ps_service.mcp_interface.tool_errors import tool_error, tool_error_from
 from ps_service.mcp_interface.tool_gates import GateEnvironment, register_declared_tools
 
 if TYPE_CHECKING:
@@ -102,14 +103,14 @@ def find_capability_merge_candidates_tool(  # noqa: D417  # `environment` is inj
         more governed); `policies_distinct` is true when the governed members name different
         Policies.
 
-    Errors (returned as a string beginning `error: `, never raised):
+    Errors (returned as a string beginning `error[<code>]: `, never raised):
         - The caller has no real authenticated session or lacks the `ComplianceOfficer` role.
         - The authorization store or the policy graph cannot be reached.
         - Any other unexpected failure (a fixed generic message).
 
     Side Effects:
         Reads the policy graph and the authorization store; nothing is written. The call is logged.
-        A caller refused by the role gate gets the unchanged `error: ` string and one
+        A caller refused by the role gate gets the unchanged `error[<code>]: ` string and one
         best-effort `access.gate` audit row for this operation; no row is written for a caller
         with no verified identity.
     """
@@ -158,14 +159,14 @@ def find_duplicate_obligations_tool(  # noqa: D417  # `environment` is injected 
         Obligation
         satisfies.
 
-    Errors (returned as a string beginning `error: `, never raised):
+    Errors (returned as a string beginning `error[<code>]: `, never raised):
         - The caller has no real authenticated session or lacks the `ComplianceOfficer` role.
         - The authorization store or the policy graph cannot be reached.
         - Any other unexpected failure (a fixed generic message).
 
     Side Effects:
         Reads the policy graph and the authorization store; nothing is written. The call is logged.
-        A caller refused by the role gate gets the unchanged `error: ` string and one
+        A caller refused by the role gate gets the unchanged `error[<code>]: ` string and one
         best-effort `access.gate` audit row for this operation; no row is written for a caller
         with no verified identity.
     """
@@ -206,7 +207,7 @@ def list_capability_resolutions_tool(environment: GateEnvironment) -> dict[str, 
         similarity of X's and A's cached embeddings (`null` when either is missing);
         `obligation_count` is the number of Obligations a baseline links to X.
 
-    Errors (returned as a string beginning `error: `, never raised):
+    Errors (returned as a string beginning `error[<code>]: `, never raised):
         - The caller has no real authenticated session or lacks the `ComplianceOfficer` role.
         - A resolution chain in the graph is corrupt (a cycle, an id held by two markers, or a
           chain that ends on no Capability); the whole list is refused.
@@ -216,7 +217,7 @@ def list_capability_resolutions_tool(environment: GateEnvironment) -> dict[str, 
     Side Effects:
         Reads the policy graph, the regulation baseline graphs and the authorization store;
         nothing is written. The call is logged.
-        A caller refused by the role gate gets the unchanged `error: ` string and one
+        A caller refused by the role gate gets the unchanged `error[<code>]: ` string and one
         best-effort `access.gate` audit row for this operation; no row is written for a caller
         with no verified identity.
     """
@@ -229,7 +230,7 @@ def list_capability_resolutions_tool(environment: GateEnvironment) -> dict[str, 
             baselines = _sanitize_graph_open(dependencies.open_baseline_graphs)(config)
             result = list_capability_resolutions(graph, baselines)
         except GraphCleanupValidationError as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         except McpGraphUnavailableError, GraphCleanupPersistenceError:
             return _GRAPH_UNAVAILABLE_MESSAGE
         return result.model_dump(mode="json")
@@ -298,8 +299,8 @@ def merge_capabilities_tool(  # noqa: D417  # `environment` is injected by the s
         "expires_at"}` (`governance` is `null` in case 1). For case 2 without the acknowledgment it
         returns `{"preview", "acknowledgment_required": true, "message"}` instead.
 
-    Errors (returned as a string beginning `error: `, never raised; no approval is created on any
-    error):
+    Errors (returned as a string beginning `error[<code>]: `, never raised; no approval is created
+    on any error):
         - The caller is not an authenticated Compliance Officer.
         - A side is the same node as the other, does not exist, or is not active.
         - The two Capabilities are governed by different Policies.
@@ -309,7 +310,7 @@ def merge_capabilities_tool(  # noqa: D417  # `environment` is injected by the s
     Side Effects:
         Reads the policy graph and creates one pending approval row with an expiry and writes one
         log entry; the graph is not changed.
-        A caller refused by the role gate gets the unchanged `error: ` string and one
+        A caller refused by the role gate gets the unchanged `error[<code>]: ` string and one
         best-effort `access.gate` audit row for this operation; no row is written for a caller
         with no verified identity.
     """
@@ -336,7 +337,7 @@ def merge_capabilities_tool(  # noqa: D417  # `environment` is injected by the s
                 "message": str(exc),
             }
         except GraphCleanupValidationError as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         except McpGraphUnavailableError, GraphCleanupPersistenceError:
             return _GRAPH_UNAVAILABLE_MESSAGE
         return {
@@ -395,8 +396,8 @@ def split_capability_tool(  # noqa: D417  # `environment` is injected by the ser
         "acknowledgment_text"}`. When A is governed and the acknowledgment is missing it returns
         `{"preview", "acknowledgment_required": true, "message"}` instead.
 
-    Errors (returned as a string beginning `error: `, never raised; no approval is created on any
-    error):
+    Errors (returned as a string beginning `error[<code>]: `, never raised; no approval is created
+    on any error):
         - The caller is not an authenticated Compliance Officer.
         - There is no automatic resolution of `x_id`, `x_id` already exists as a Capability, or it
           was merged by a cleanup merge.
@@ -408,7 +409,7 @@ def split_capability_tool(  # noqa: D417  # `environment` is injected by the ser
     Side Effects:
         Reads the policy graph and the regulation baseline graphs, creates one pending approval
         row with an expiry and writes one log entry; the graph is not changed.
-        A caller refused by the role gate gets the unchanged `error: ` string and one
+        A caller refused by the role gate gets the unchanged `error[<code>]: ` string and one
         best-effort `access.gate` audit row for this operation; no row is written for a caller
         with no verified identity.
     """
@@ -436,7 +437,7 @@ def split_capability_tool(  # noqa: D417  # `environment` is injected by the ser
                 "message": str(exc),
             }
         except GraphCleanupValidationError as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         except McpGraphUnavailableError, GraphCleanupPersistenceError:
             return _GRAPH_UNAVAILABLE_MESSAGE
         return {
@@ -488,8 +489,8 @@ def merge_obligations_tool(  # noqa: D417  # `environment` is injected by the se
         "requirement_source_refs": [{"requirement_id", "source_ref"}], "state_digest"},
         "pending_approval_id", "approval_url", "expires_at"}`.
 
-    Errors (returned as a string beginning `error: `, never raised; no approval is created on any
-    error):
+    Errors (returned as a string beginning `error[<code>]: `, never raised; no approval is created
+    on any error):
         - The caller is not an authenticated Compliance Officer.
         - A side is the same node as the other or does not exist.
         - The two Obligations are under different Roles.
@@ -499,7 +500,7 @@ def merge_obligations_tool(  # noqa: D417  # `environment` is injected by the se
     Side Effects:
         Reads the policy graph and creates one pending approval row with an expiry and writes one
         log entry; the graph is not changed.
-        A caller refused by the role gate gets the unchanged `error: ` string and one
+        A caller refused by the role gate gets the unchanged `error[<code>]: ` string and one
         best-effort `access.gate` audit row for this operation; no row is written for a caller
         with no verified identity.
     """
@@ -519,7 +520,7 @@ def merge_obligations_tool(  # noqa: D417  # `environment` is injected by the se
                 store=environment.pending_approval_store_factory(config),
             )
         except GraphCleanupValidationError as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         except McpGraphUnavailableError, GraphCleanupPersistenceError:
             return _GRAPH_UNAVAILABLE_MESSAGE
         return {
@@ -572,8 +573,8 @@ def merge_roles_tool(  # noqa: D417  # `environment` is injected by the server a
         "instrument_id", "moved_obligation_ids", "state_digest"}, "pending_approval_id",
         "approval_url", "expires_at"}`.
 
-    Errors (returned as a string beginning `error: `, never raised; no approval is created on any
-    error):
+    Errors (returned as a string beginning `error[<code>]: `, never raised; no approval is created
+    on any error):
         - The caller is not an authenticated Compliance Officer.
         - The pair cannot be merged: the same id twice, an id that is not a Role or is a merged
           Role's marker, or two Roles defined by different instruments.
@@ -584,7 +585,7 @@ def merge_roles_tool(  # noqa: D417  # `environment` is injected by the server a
     Side Effects:
         Reads the policy graph and creates one pending approval row with an expiry and writes one
         log entry; the graph is not changed.
-        A caller refused by the role gate gets the unchanged `error: ` string and one
+        A caller refused by the role gate gets the unchanged `error[<code>]: ` string and one
         best-effort `access.gate` audit row for this operation; no row is written for a caller
         with no verified identity.
     """
@@ -605,7 +606,7 @@ def merge_roles_tool(  # noqa: D417  # `environment` is injected by the server a
                 review_id=review_id,
             )
         except GraphCleanupValidationError as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         except McpGraphUnavailableError, GraphCleanupPersistenceError:
             return _GRAPH_UNAVAILABLE_MESSAGE
         return {
@@ -658,8 +659,8 @@ def release_capability_governance_tool(  # noqa: D417  # `environment` is inject
         "governed_set_before", "governed_set_after", "state_digest"}, "pending_approval_id",
         "approval_url", "expires_at"}`.
 
-    Errors (returned as a string beginning `error: `, never raised; no approval is created on any
-    error):
+    Errors (returned as a string beginning `error[<code>]: `, never raised; no approval is created
+    on any error):
         - The caller is not an authenticated Compliance Officer.
         - The Capability does not exist, is not active, or is not governed.
         - Its governing Policy is not a draft.
@@ -669,7 +670,7 @@ def release_capability_governance_tool(  # noqa: D417  # `environment` is inject
     Side Effects:
         Reads the policy graph and creates one pending approval row with an expiry and writes one
         log entry; the graph is not changed.
-        A caller refused by the role gate gets the unchanged `error: ` string and one
+        A caller refused by the role gate gets the unchanged `error[<code>]: ` string and one
         best-effort `access.gate` audit row for this operation; no row is written for a caller
         with no verified identity.
     """
@@ -688,7 +689,7 @@ def release_capability_governance_tool(  # noqa: D417  # `environment` is inject
                 store=environment.pending_approval_store_factory(config),
             )
         except GraphCleanupValidationError as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         except McpGraphUnavailableError, GraphCleanupPersistenceError:
             return _GRAPH_UNAVAILABLE_MESSAGE
         return {
@@ -701,7 +702,9 @@ def release_capability_governance_tool(  # noqa: D417  # `environment` is inject
     return _run_mcp_action("release_capability_governance", _body)
 
 
-_AUDIT_UNREADABLE_MESSAGE = "error: the audit trail could not be read right now; try again shortly"
+_AUDIT_UNREADABLE_MESSAGE = tool_error(
+    "audit_trail_unreadable", "the audit trail could not be read right now; try again shortly"
+)
 
 
 @_gated_tool("unmerge-entities", _CLEANUP_GATE)
@@ -771,8 +774,8 @@ def unmerge_tool(  # noqa: D417  # `environment` is injected by the server and h
         preview carries `merged_name`, `survivor_name`, `instrument_id`, `obligations_to_restore`,
         `defines_source_ref`, `survivor_obligations_added_since_merge` and `note`.
 
-    Errors (returned as a string beginning `error: `, never raised; no approval is created on any
-    error):
+    Errors (returned as a string beginning `error[<code>]: `, never raised; no approval is created
+    on any error):
         - The caller is not an authenticated Compliance Officer.
         - No merge of the id is in the audit trail.
         - The merge cannot be reversed because of a conflict (the survivor was merged away or
@@ -788,7 +791,7 @@ def unmerge_tool(  # noqa: D417  # `environment` is injected by the server and h
         Reads the audit trail and the policy graph and creates one pending approval row with an
         expiry;
         the graph is not changed.
-        A caller refused by the role gate gets the unchanged `error: ` string and one
+        A caller refused by the role gate gets the unchanged `error[<code>]: ` string and one
         best-effort `access.gate` audit row for this operation; no row is written for a caller
         with no verified identity.
     """
@@ -808,7 +811,7 @@ def unmerge_tool(  # noqa: D417  # `environment` is injected by the server and h
                 store=environment.pending_approval_store_factory(config),
             )
         except GraphCleanupValidationError as exc:
-            return f"error: {exc}"
+            return tool_error_from(exc)
         except McpGraphUnavailableError, GraphCleanupPersistenceError:
             return _GRAPH_UNAVAILABLE_MESSAGE
         except AuditPostgresUnavailableError, AuditPersistenceError:
@@ -857,7 +860,7 @@ def check_cleanup_approval_tool(  # noqa: D417  # `environment` is injected by t
         `applied` audit row followed by
         a `failed` row for the same approval id means no edit occurred.
 
-    Errors (returned as a string beginning `error: `, never raised):
+    Errors (returned as a string beginning `error[<code>]: `, never raised):
         - The caller is not an authenticated Compliance Officer.
         - No such approval is visible to the caller.
         - The approval status could not be settled right now (the graph or audit trail is
@@ -870,7 +873,7 @@ def check_cleanup_approval_tool(  # noqa: D417  # `environment` is injected by t
         than five minutes past its expiry, and settled: if the edit is present the outcome becomes
         `reconciled`; if not, a `failed` audit row is written and the outcome becomes an error.
         Otherwise nothing is written.
-        A caller refused by the role gate gets the unchanged `error: ` string and one
+        A caller refused by the role gate gets the unchanged `error[<code>]: ` string and one
         best-effort `access.gate` audit row for this operation; no row is written for a caller
         with no verified identity.
     """
@@ -894,7 +897,9 @@ def check_cleanup_approval_tool(  # noqa: D417  # `environment` is injected by t
         ):
             return _CLEANUP_APPROVAL_UNSETTLED_MESSAGE
         if status is None:
-            return f"error: no pending approval with id {pending_approval_id!r}"
+            return tool_error(
+                "pending_approval_not_found", f"no pending approval with id {pending_approval_id!r}"
+            )
         return {
             "pending_approval_id": status.pending_approval_id,
             "status": status.status,

@@ -92,7 +92,7 @@ a PS Service connector. From here on, "the PS Service connector" means the
    with `celex` and `short_name` exactly as confirmed in step 1. It checks
    the request straight away and returns either
    `{"run_id": "<id>", "status": "running"}` — tell the user the run was
-   submitted, and keep the `run_id` — or a string beginning `error:`, in
+   submitted, and keep the `run_id` — or a string beginning `error[<code>]:`, in
    which case nothing was started: classify it with the table in step 4 and
    stop.
 
@@ -115,7 +115,7 @@ a PS Service connector. From here on, "the PS Service connector" means the
      with the table in step 4.
    - `status: "unknown"` — no run with this `run_id` exists. Report that
      the run could not be found; do not resubmit on your own.
-   - A string beginning `error:` instead of an object — the status check
+   - A string beginning `error[<code>]:` instead of an object — the status check
      itself failed; classify it with the table in step 4. Only for the
      temporarily-unavailable store error may you poll once more after a
      pause; otherwise stop.

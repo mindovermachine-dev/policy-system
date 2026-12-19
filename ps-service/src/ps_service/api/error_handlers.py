@@ -15,13 +15,16 @@ from __future__ import annotations
 
 import logging
 import re
+from http import HTTPStatus
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from fastapi import status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from ps_service.api.error_codes import API_ERROR_CODES, INTERNAL_ERROR_CODE, ApiErrorCode
 from ps_service.api.errors import (
     AccessDeniedError,
     AuthorizationStoreUnavailableError,
@@ -31,22 +34,18 @@ from ps_service.api.errors import (
     CuratedSourceUnavailableError,
     ExportConfigIncompleteError,
     ExportInstrumentNotFoundError,
-    ExportStageFailedError,
     ExportUnresolvedNearMissesError,
     GraphWriteUnavailableError,
     IngestionConfigIncompleteError,
     InternalIngestOwnerRequiredError,
     InternalSeedValidationError,
     InvalidAccessRoleError,
-    InvalidAuditQueryFilterError,
     PendingApprovalInvalidOrExpiredError,
     PendingReviewNotFoundError,
-    PipelineStageError,
     RequestBodyTooLargeError,
     RestoreArtifactRejectedError,
     RestoreInstrumentIdAmbiguousError,
     RestoreInstrumentIdNotFoundError,
-    RestoreStageFailedError,
     ReviewKindUnsupportedError,
     SelfGrantOrRevokeBlockedError,
     ShortNameCollisionError,
@@ -184,13 +183,12 @@ def is_safe_verbatim(exc: BaseException) -> bool:
 
 # --- body minting ------------------------------------------------------------
 
-_GENERIC_500_CODE = "internal_error"
 _GENERIC_500_MESSAGE = "An internal error occurred."
 _VALIDATION_CODE = "validation_error"
 _VALIDATION_MESSAGE = "Request validation failed."
 
 
-def _error_body(
+def error_body(
     *,
     code: str,
     message: str,
@@ -198,6 +196,10 @@ def _error_body(
     failing_stage: str | None = None,
 ) -> dict[str, object]:
     """Mint the single error-body shape this API returns.
+
+    Every JSON error body PS Service sends is built here: the exception handlers in this
+    module, the authentication middleware's 401 and the replay gate's 503. Only the ops probes
+    `/livez` and `/readyz` answer in another shape.
 
     Args:
         code: A stable machine-readable error code.
@@ -228,128 +230,6 @@ def _json(status_code: int, body: dict[str, object]) -> JSONResponse:
 
 # --- handlers ---------------------------------------------------------------
 
-_API_ERROR_SPECS: tuple[tuple[type[Exception], str, int], ...] = (
-    (
-        AuditTrailUnavailableError,
-        "audit_trail_unavailable",
-        status.HTTP_503_SERVICE_UNAVAILABLE,
-    ),
-    (AccessDeniedError, "access_denied", status.HTTP_403_FORBIDDEN),
-    (
-        AuthorizationStoreUnavailableError,
-        "authorization_store_unavailable",
-        status.HTTP_503_SERVICE_UNAVAILABLE,
-    ),
-    (CatalogIdentifierNotFoundError, "catalog_identifier_not_found", status.HTTP_404_NOT_FOUND),
-    (
-        CatalogSourceOverrideUnavailableError,
-        "catalog_source_override_unavailable",
-        status.HTTP_503_SERVICE_UNAVAILABLE,
-    ),
-    (InternalSeedValidationError, "internal_seed_invalid", status.HTTP_422_UNPROCESSABLE_CONTENT),
-    (
-        IngestionConfigIncompleteError,
-        "ingestion_config_incomplete",
-        status.HTTP_503_SERVICE_UNAVAILABLE,
-    ),
-    (
-        GraphWriteUnavailableError,
-        "graph_write_unavailable",
-        status.HTTP_503_SERVICE_UNAVAILABLE,
-    ),
-    (
-        RestoreArtifactRejectedError,
-        "restore_artifact_rejected",
-        status.HTTP_422_UNPROCESSABLE_CONTENT,
-    ),
-    (
-        RequestBodyTooLargeError,
-        "request_body_too_large",
-        status.HTTP_413_CONTENT_TOO_LARGE,
-    ),
-    (
-        PendingReviewNotFoundError,
-        "pending_review_not_found",
-        status.HTTP_404_NOT_FOUND,
-    ),
-    (ReviewKindUnsupportedError, "review_kind_unsupported", status.HTTP_409_CONFLICT),
-    (
-        ExportInstrumentNotFoundError,
-        "export_instrument_not_found",
-        status.HTTP_404_NOT_FOUND,
-    ),
-    (
-        ExportConfigIncompleteError,
-        "export_config_incomplete",
-        status.HTTP_503_SERVICE_UNAVAILABLE,
-    ),
-    (
-        CuratedSourceUnavailableError,
-        "curated_source_unavailable",
-        status.HTTP_502_BAD_GATEWAY,
-    ),
-    (
-        InternalIngestOwnerRequiredError,
-        "owner_required",
-        status.HTTP_401_UNAUTHORIZED,
-    ),
-    (
-        PendingApprovalInvalidOrExpiredError,
-        "pending_approval_invalid_or_expired",
-        status.HTTP_404_NOT_FOUND,
-    ),
-    (
-        SigningHostNotAllowedError,
-        "signing_host_not_allowed",
-        status.HTTP_421_MISDIRECTED_REQUEST,
-    ),
-    (
-        InvalidAccessRoleError,
-        "invalid_access_role",
-        status.HTTP_400_BAD_REQUEST,
-    ),
-    (
-        SelfGrantOrRevokeBlockedError,
-        "self_grant_revoke_blocked",
-        status.HTTP_403_FORBIDDEN,
-    ),
-    (
-        SystemOwnerFloorViolationError,
-        "system_owner_floor_violation",
-        status.HTTP_403_FORBIDDEN,
-    ),
-    (
-        InvalidAuditQueryFilterError,
-        "invalid_audit_query_filter",
-        status.HTTP_400_BAD_REQUEST,
-    ),
-    (
-        ShortNameCollisionError,
-        "short_name_collision",
-        status.HTTP_409_CONFLICT,
-    ),
-    (
-        CelexAlreadyIngestedError,
-        "celex_already_ingested",
-        status.HTTP_409_CONFLICT,
-    ),
-    (
-        RestoreInstrumentIdAmbiguousError,
-        "restore_instrument_id_ambiguous",
-        status.HTTP_409_CONFLICT,
-    ),
-    (
-        ExportUnresolvedNearMissesError,
-        "export_unresolved_near_misses",
-        status.HTTP_409_CONFLICT,
-    ),
-    (
-        RestoreInstrumentIdNotFoundError,
-        "restore_instrument_id_not_found",
-        status.HTTP_404_NOT_FOUND,
-    ),
-)
-
 
 def _make_verbatim_handler(
     code: str, status_code: int
@@ -364,82 +244,53 @@ def _make_verbatim_handler(
         message = _scrub_text(str(exc)) if is_safe_verbatim(exc) else _GENERIC_500_MESSAGE
         return _json(
             status_code,
-            _error_body(code=code, message=message, run_id=_bound_run_id(request)),
+            error_body(code=code, message=message, run_id=_bound_run_id(request)),
         )
 
     return _handler
 
 
-async def _handle_pipeline_stage_error(request: Request, exc: Exception) -> JSONResponse:
-    """Shape a ``PipelineStageError`` body: HTTP 502, naming the failing stage.
+def _make_stage_failure_handler(
+    entry: ApiErrorCode,
+) -> Callable[[Request, Exception], Awaitable[JSONResponse]]:
+    """Build the handler for one stage-failure error type: its status, naming the failing stage.
 
-    The message is the scrubbed stage reason cut to 300 characters. If ``exc`` is not a
-    ``PipelineStageError`` (not expected: registered for that type only) a generic 500 is
-    returned.
+    The body's message is the scrubbed stage reason cut to 300 characters and `failing_stage`
+    is the stage's name. If the raised error is not `entry.error_type` (not expected: the
+    handler is registered for that type only) a generic 500 is returned.
+
+    Args:
+        entry: The table entry of a stage-failure error type, whose instances carry `stage` and
+            `reason` strings.
+
+    Returns:
+        An async exception handler for `app.add_exception_handler`.
     """
-    run_id = _bound_run_id(request)
-    if not isinstance(exc, PipelineStageError):  # defensive — registered for this type only
+
+    async def _handler(request: Request, exc: Exception) -> JSONResponse:
+        run_id = _bound_run_id(request)
+        stage: object = getattr(exc, "stage", None)
+        reason: object = getattr(exc, "reason", None)
+        if (
+            not isinstance(exc, entry.error_type)
+            or not isinstance(stage, str)
+            or not isinstance(reason, str)
+        ):
+            return _json(
+                status.HTTP_500_INTERNAL_SERVER_ERROR,
+                error_body(code=INTERNAL_ERROR_CODE, message=_GENERIC_500_MESSAGE, run_id=run_id),
+            )
         return _json(
-            status.HTTP_500_INTERNAL_SERVER_ERROR,
-            _error_body(code=_GENERIC_500_CODE, message=_GENERIC_500_MESSAGE, run_id=run_id),
+            entry.http_status,
+            error_body(
+                code=entry.code,
+                message=_scrub_text(reason)[:_REASON_MAX_LEN],
+                run_id=run_id,
+                failing_stage=stage,
+            ),
         )
-    return _json(
-        status.HTTP_502_BAD_GATEWAY,
-        _error_body(
-            code="pipeline_stage_failed",
-            message=_scrub_text(exc.reason)[:_REASON_MAX_LEN],
-            run_id=run_id,
-            failing_stage=exc.stage,
-        ),
-    )
 
-
-async def _handle_restore_stage_failed_error(request: Request, exc: Exception) -> JSONResponse:
-    """Shape a ``RestoreStageFailedError`` body: HTTP 502, naming the failing stage.
-
-    The message is the scrubbed stage reason cut to 300 characters. If ``exc`` is not a
-    ``RestoreStageFailedError`` (not expected: registered for that type only) a generic 500 is
-    returned.
-    """
-    run_id = _bound_run_id(request)
-    if not isinstance(exc, RestoreStageFailedError):  # defensive — registered for this type only
-        return _json(
-            status.HTTP_500_INTERNAL_SERVER_ERROR,
-            _error_body(code=_GENERIC_500_CODE, message=_GENERIC_500_MESSAGE, run_id=run_id),
-        )
-    return _json(
-        status.HTTP_502_BAD_GATEWAY,
-        _error_body(
-            code="restore_stage_failed",
-            message=_scrub_text(exc.reason)[:_REASON_MAX_LEN],
-            run_id=run_id,
-            failing_stage=exc.stage,
-        ),
-    )
-
-
-async def _handle_export_stage_failed_error(request: Request, exc: Exception) -> JSONResponse:
-    """Shape an ``ExportStageFailedError`` body: HTTP 502, naming the failing stage.
-
-    The message is the scrubbed stage reason cut to 300 characters. If ``exc`` is not an
-    ``ExportStageFailedError`` (not expected: registered for that type only) a generic 500 is
-    returned.
-    """
-    run_id = _bound_run_id(request)
-    if not isinstance(exc, ExportStageFailedError):  # defensive — registered for this type only
-        return _json(
-            status.HTTP_500_INTERNAL_SERVER_ERROR,
-            _error_body(code=_GENERIC_500_CODE, message=_GENERIC_500_MESSAGE, run_id=run_id),
-        )
-    return _json(
-        status.HTTP_502_BAD_GATEWAY,
-        _error_body(
-            code="export_stage_failed",
-            message=_scrub_text(exc.reason)[:_REASON_MAX_LEN],
-            run_id=run_id,
-            failing_stage=exc.stage,
-        ),
-    )
+    return _handler
 
 
 async def _handle_request_validation_error(request: Request, exc: Exception) -> JSONResponse:
@@ -447,9 +298,36 @@ async def _handle_request_validation_error(request: Request, exc: Exception) -> 
     del exc  # the raw errors can echo submitted values / paths — never surfaced
     return _json(
         status.HTTP_422_UNPROCESSABLE_CONTENT,
-        _error_body(
+        error_body(
             code=_VALIDATION_CODE, message=_VALIDATION_MESSAGE, run_id=_bound_run_id(request)
         ),
+    )
+
+
+async def _handle_http_exception(request: Request, exc: Exception) -> JSONResponse:
+    """Shape an ``HTTPException`` body: its status, a fixed message, and its headers kept.
+
+    Starlette raises it for an unknown route (404) and a disallowed method (405, with the
+    ``Allow`` header); a route may raise it too. The code and message come from the status
+    alone (404 gives ``not_found`` and ``Not Found.``), so the request path, method, query and
+    the exception's ``detail`` never reach the body. If ``exc`` is not an ``HTTPException``
+    (not expected: registered for that type only) a generic 500 is returned.
+    """
+    run_id = _bound_run_id(request)
+    if not isinstance(exc, StarletteHTTPException):  # defensive — registered for this type only
+        return _json(
+            status.HTTP_500_INTERNAL_SERVER_ERROR,
+            error_body(code=INTERNAL_ERROR_CODE, message=_GENERIC_500_MESSAGE, run_id=run_id),
+        )
+    phrase = HTTPStatus(exc.status_code).phrase
+    return JSONResponse(
+        status_code=exc.status_code,
+        content=error_body(
+            code=phrase.lower().replace(" ", "_").replace("-", "_"),
+            message=f"{phrase}.",
+            run_id=run_id,
+        ),
+        headers=exc.headers,
     )
 
 
@@ -482,7 +360,7 @@ async def _handle_unexpected_exception(request: Request, exc: Exception) -> JSON
         )
     return _json(
         status.HTTP_500_INTERNAL_SERVER_ERROR,
-        _error_body(code=_GENERIC_500_CODE, message=_GENERIC_500_MESSAGE, run_id=run_id),
+        error_body(code=INTERNAL_ERROR_CODE, message=_GENERIC_500_MESSAGE, run_id=run_id),
     )
 
 
@@ -517,6 +395,8 @@ def register_exception_handlers(app: FastAPI) -> None:
       ``AuthorizationStoreUnavailableError``, ``CatalogSourceOverrideUnavailableError``,
       ``IngestionConfigIncompleteError``, ``GraphWriteUnavailableError`` (no graph write
       gateway, so the write fails closed), ``ExportConfigIncompleteError``.
+    * The status of an ``HTTPException`` (an unknown route's 404, a disallowed method's 405),
+      with a code and message derived from that status only.
     * 500: every other exception, with a generic message.
 
     Args:
@@ -529,10 +409,13 @@ def register_exception_handlers(app: FastAPI) -> None:
         Adds the exception handlers to ``app``, replacing any handler already registered for the
         same exception type.
     """
-    for exc_type, code, status_code in _API_ERROR_SPECS:
-        app.add_exception_handler(exc_type, _make_verbatim_handler(code, status_code))
-    app.add_exception_handler(PipelineStageError, _handle_pipeline_stage_error)
-    app.add_exception_handler(RestoreStageFailedError, _handle_restore_stage_failed_error)
-    app.add_exception_handler(ExportStageFailedError, _handle_export_stage_failed_error)
+    for entry in API_ERROR_CODES:
+        handler = (
+            _make_stage_failure_handler(entry)
+            if entry.is_stage_failure
+            else _make_verbatim_handler(entry.code, entry.http_status)
+        )
+        app.add_exception_handler(entry.error_type, handler)
     app.add_exception_handler(RequestValidationError, _handle_request_validation_error)
+    app.add_exception_handler(StarletteHTTPException, _handle_http_exception)
     app.add_exception_handler(Exception, _handle_unexpected_exception)

@@ -50,14 +50,22 @@ def test_skill_has_no_curated_mismatch_state() -> None:
 def test_skill_reports_the_already_ingested_celex_error() -> None:
     text = _flat_skill_with_references()
 
-    assert "error: CELEX <celex> is already ingested as short_name '<existing>'" in text
-    assert "error: short_name '<given>' is already claimed by CELEX <other celex>" in text
+    assert (
+        "error[celex_already_ingested]: "
+        "CELEX <celex> is already ingested as short_name '<existing>'"
+    ) in text
+    assert (
+        "error[short_name_collision]: "
+        "short_name '<given>' is already claimed by CELEX <other celex>"
+    ) in text
 
 
 def test_skill_not_found_message_mentions_only_cellar() -> None:
     text = _flat_skill_with_references()
 
-    assert "error: CELEX '<celex>' does not exist on Cellar/ELI." in text
+    assert (
+        "error[catalog_identifier_not_found]: CELEX '<celex>' does not exist on Cellar/ELI." in text
+    )
     assert "No curated regulation has CELEX" not in text
 
 

@@ -114,7 +114,7 @@ def test_write_clause_query_writes_one_rejected_row_with_write_clause_reason(
 ) -> None:
     _install_graph(monkeypatch, _FakeGraphHandle(result=_ROWS))
     result = _cypher("CREATE (n:Policy)")
-    assert _text(result).startswith("error: ")
+    assert _text(result).startswith("error[")
     row = _only_row(audit)
     assert (row.action, row.outcome) == ("query.cypher", "rejected")
     assert row.details == {"reason_code": "write_clause"}
@@ -125,7 +125,7 @@ def test_failing_query_writes_one_failed_row_with_query_failed_reason(
 ) -> None:
     _install_graph(monkeypatch, _FakeGraphHandle(error=RuntimeError("syntax error near x")))
     result = _cypher(_MATCH)
-    assert _text(result).startswith("error: ")
+    assert _text(result).startswith("error[")
     row = _only_row(audit)
     assert (row.action, row.outcome) == ("query.cypher", "failed")
     assert row.details == {"reason_code": "query_failed"}
@@ -142,7 +142,7 @@ def test_unseeded_graph_writes_one_failed_row_with_graph_unseeded_reason(
         graph_factory=graph_factory_for(ingestion_status_support._FakeFalkorDB(unseeded)),  # pyright: ignore[reportPrivateUsage]  # reuse the sibling test module's fixtures verbatim
     )
     result = _cypher(_MATCH)
-    assert _text(result).startswith("error: ")
+    assert _text(result).startswith("error[")
     row = _only_row(audit)
     assert (row.action, row.outcome) == ("query.cypher", "failed")
     assert row.details == {"reason_code": "graph_unseeded"}
@@ -156,7 +156,7 @@ def test_unreachable_graph_writes_one_failed_row_with_graph_unavailable_reason(
 
     _override(monkeypatch, graph_factory=_boom)
     result = _cypher(_MATCH)
-    assert _text(result) == "error: the policy graph database is not reachable"
+    assert _text(result) == "error[graph_unavailable]: the policy graph database is not reachable"
     row = _only_row(audit)
     assert (row.action, row.outcome) == ("query.cypher", "failed")
     assert row.details == {"reason_code": "graph_unavailable"}
@@ -169,7 +169,7 @@ def test_cypher_with_unloadable_config_writes_no_row_and_keeps_its_result_and_lo
     monkeypatch.setenv("PS_FALKORDB_PORT", "not-a-port")
     result = _cypher(_MATCH)
     emitter.flush()
-    assert _text(result) == "error: the policy graph database is not reachable"
+    assert _text(result) == "error[graph_unavailable]: the policy graph database is not reachable"
     assert audit.rows == []
     unavailable = [
         e for e in read_lines(resolve_default_log_path()) if e.get("outcome") == "unavailable"
@@ -238,7 +238,7 @@ def test_handle_mcp_tool_call_returns_exactly_what_it_returned_before_the_refact
     assert ok == {"columns": ["id"], "rows": [["a"], ["b"]], "row_count": 2, "truncated": True}
     rejected = mcp_server.handle_mcp_tool_call("CREATE (n)", graph=graph, timeout_ms=1, row_cap=2)
     assert isinstance(rejected, str)
-    assert rejected.startswith("error: ")
+    assert rejected.startswith("error[")
 
 
 def test_cypher_row_is_returned_by_list_audit_events_for_actor_and_action(

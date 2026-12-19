@@ -43,6 +43,7 @@ from ps_service.mcp_interface.tool_core import audit_context as _audit_context
 from ps_service.mcp_interface.tool_core import declared_tool as _gated_tool
 from ps_service.mcp_interface.tool_core import resolve_authz_actor as _resolve_authz_actor
 from ps_service.mcp_interface.tool_core import resolve_graph as _resolve_graph
+from ps_service.mcp_interface.tool_errors import tool_error, tool_error_from
 from ps_service.mcp_interface.tool_gates import GateEnvironment, register_declared_tools
 from ps_service.query_engine import (
     GraphUnseededError,
@@ -87,8 +88,8 @@ class CypherCallOutcome:
     """The result of one in-process `run-cypher` run plus the facts its audit row records.
 
     Attributes:
-        response: What the tool returns to the caller: the result dict, or an `error: ...` string.
-        row_count: Rows returned, or `None` when the query did not run to completion.
+        response: What the tool returns to the caller: the result dict, or an `error[<code>]: ...`
+        string. row_count: Rows returned, or `None` when the query did not run to completion.
         truncated: Whether the row cap cut the result, or `None` when it did not complete.
         reason_code: Why the call did not complete (`write_clause`, `graph_unseeded` or
             `query_failed`), or `None` when it succeeded. Never exception or query text.
@@ -124,7 +125,8 @@ def run_cypher_for_tool(
 
     Returns:
         A `CypherCallOutcome`. On success `response` is `{"columns", "rows", "row_count",
-        "truncated"}`; otherwise it is the `error: <message>` string, verbatim from Query Engine.
+        "truncated"}`; otherwise it is the `error[<code>]: <message>` string, verbatim from Query
+        Engine.
 
     Raises:
         LoggingLifecycleError: No log emitter is available (none given and no process default).
@@ -143,11 +145,11 @@ def run_cypher_for_tool(
                 row_cap=row_cap,
             )
         except WriteClauseRejectedError as exc:
-            return CypherCallOutcome(f"error: {exc}", None, None, "write_clause")
+            return CypherCallOutcome(tool_error_from(exc), None, None, "write_clause")
         except GraphUnseededError as exc:
-            return CypherCallOutcome(f"error: {exc}", None, None, "graph_unseeded")
+            return CypherCallOutcome(tool_error_from(exc), None, None, "graph_unseeded")
         except QueryEngineExecutionError as exc:
-            return CypherCallOutcome(f"error: {exc}", None, None, "query_failed")
+            return CypherCallOutcome(tool_error_from(exc), None, None, "query_failed")
     response: dict[str, object] = {
         "columns": result.columns,
         "rows": result.rows,
@@ -181,8 +183,8 @@ def handle_mcp_tool_call(
 
     Returns:
         `{"columns", "rows", "row_count", "truncated"}` on success (`rows` may be empty), or an
-        `error: <message>` string, verbatim from Query Engine, for a rejected write clause, an
-        unseeded graph or a failed query.
+        `error[<code>]: <message>` string, verbatim from Query Engine, for a rejected write clause,
+        an unseeded graph or a failed query.
 
     Raises:
         LoggingLifecycleError: No log emitter is available (none given and no process default).
@@ -275,7 +277,7 @@ def cypher(  # noqa: D417  # `environment` is injected by the server and hidden 
         the row cap returned). A query that legitimately matches nothing returns the normal empty
         shape.
 
-    Errors (returned as a string beginning `error: `, never raised):
+    Errors (returned as a string beginning `error[<code>]: `, never raised):
         - The query contains a write clause.
         - The graph has no seeded content at all yet.
         - The graph database rejects or fails to execute the query.
@@ -365,9 +367,8 @@ def read_domain_concepts() -> str:
     Takes no parameters.
 
     Returns:
-        The file text verbatim. If the file is unavailable, a string beginning `error: ` followed by
-        a
-        fixed detail that carries no path and no cause.
+        The file text verbatim. If the file is unavailable, a string beginning `error[<code>]: `
+        followed by a fixed detail that carries no path and no cause.
 
     Errors:
         None raised; an unreadable file is reported through the returned string.
@@ -378,7 +379,7 @@ def read_domain_concepts() -> str:
     try:
         return _load_domain_concepts()
     except McpResourceUnavailableError:
-        return f"error: {_DOMAIN_CONCEPTS_UNAVAILABLE_DETAIL}"
+        return tool_error("domain_concepts_unavailable", _DOMAIN_CONCEPTS_UNAVAILABLE_DETAIL)
 
 
 def register_cypher_tools(

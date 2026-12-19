@@ -126,7 +126,7 @@ def test_list_audit_events_tool_rejects_unknown_details_key_with_error_prefix(
     result = _call(details={"foo": "x"})
 
     assert result.is_error is False
-    assert _text(result).startswith("error: ")
+    assert _text(result).startswith("error[")
 
 
 def test_list_audit_events_tool_details_filter_by_celex_combines_with_action(

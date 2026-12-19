@@ -261,7 +261,7 @@ def test_empty_graph_returns_the_unseeded_error_the_skill_names(
         _skill_query(), graph=graph.read, emitter=emitter, timeout_ms=5000, row_cap=1000
     )
 
-    assert result == f"error: {_GRAPH_UNSEEDED_DETAIL}"
+    assert result == f"error[graph_unseeded]: {_GRAPH_UNSEEDED_DETAIL}"
     assert _GRAPH_UNSEEDED_DETAIL in _SKILL.read_text(encoding="utf-8")
 
 

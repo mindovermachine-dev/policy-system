@@ -434,7 +434,8 @@ def test_a_signer_who_lost_the_compliance_officer_grant_gets_a_named_refusal_for
     assert [m["state"] for m in body["merges"]] == ["failed", "failed", "failed"]
     assert [m["review_id"] for m in body["merges"]] == [_REVIEW, other.review_id, role.review_id]
     for merge in body["merges"]:
-        assert "no longer holds the required role" in merge["error"]
+        assert merge["error"]["code"] == "approver_role_revoked"
+        assert "no longer holds the required role" in merge["error"]["message"]
     assert (body["merged_count"], body["failed_count"]) == (0, 3)
     assert _graph_state(world) == before
     assert [(r.outcome, r.details["reason_code"]) for r in world.audit.rows] == [

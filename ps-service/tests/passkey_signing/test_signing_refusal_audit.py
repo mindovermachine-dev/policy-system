@@ -68,8 +68,11 @@ _FLOWS = [
 ]
 _SIGNER_REFUSED_OUTCOME = {
     "error": (
-        "this approval was signed by someone other than the person it was issued to and can no "
-        "longer be used; ask for a new approval"
+        {
+            "code": "approval_signer_refused",
+            "message": "this approval was signed by someone other than the person it was issued to "
+            "and can no longer be used; ask for a new approval",
+        }
     )
 }
 

@@ -150,7 +150,7 @@ def test_check_regulations_without_a_gateway_answers_with_an_error_string(
     assert isinstance(result, CallToolResult)
     block = result.content[0]
     assert isinstance(block, TextContent)
-    assert block.text.startswith("error: ")
+    assert block.text.startswith("error[")
     assert "graph writes are unavailable" in block.text
     assert fake.read_tracked_instruments_graphs == []
     emitter.flush()

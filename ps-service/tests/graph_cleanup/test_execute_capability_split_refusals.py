@@ -42,8 +42,11 @@ if TYPE_CHECKING:
 
 _LEAKS = ("10.1.2.3", "6379", "relation", "refused", "Traceback", "/")
 _WRITE_FAILED = {
-    "error": "the split could not be completed; "
-    "check its status with check-cleanup-approval before retrying"
+    "error": {
+        "code": "action_write_failed",
+        "message": "the split could not be completed; "
+        "check its status with check-cleanup-approval before retrying",
+    }
 }
 
 
@@ -119,7 +122,12 @@ def test_an_approval_without_its_signed_arguments_is_unusable_and_changes_nothin
 
     outcome = run_capability_split(rig, row=row)
 
-    assert outcome == {"error": "this approval could not be executed; ask for a new approval"}
+    assert outcome == {
+        "error": {
+            "code": "approval_unusable",
+            "message": "this approval could not be executed; ask for a new approval",
+        }
+    }
     assert split_rows(rig) == []
     assert graph_state(rig) == before
     assert len(rig.store.groups) == groups
@@ -178,7 +186,10 @@ def test_an_unreachable_graph_at_sign_time_is_a_fixed_message_with_a_failed_row(
     outcome = run_capability_split(rig, row=row, dependencies=dependencies)
 
     assert outcome == {
-        "error": "the policy graph database could not be reached; nothing was changed"
+        "error": {
+            "code": "graph_unavailable",
+            "message": "the policy graph database could not be reached; nothing was changed",
+        }
     }
     assert not any(leak in str(outcome) for leak in _LEAKS)
     assert graph_state(rig) == before
@@ -207,7 +218,11 @@ def test_a_failed_applied_audit_write_means_no_graph_write_and_a_fixed_message(
     outcome = run_capability_split(rig, row=row)
 
     assert outcome == {
-        "error": "the split was not performed because it could not be audited; nothing was changed"
+        "error": {
+            "code": "action_not_audited",
+            "message": "the split was not performed because it could not be audited; nothing was "
+            "changed",
+        }
     }
     assert not any(leak in str(outcome) for leak in _LEAKS)
     assert split_rows(rig) == []

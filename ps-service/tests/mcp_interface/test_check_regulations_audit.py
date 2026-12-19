@@ -154,6 +154,6 @@ def test_check_regulations_returns_error_prefix_when_audit_unavailable(
 
     result = _call()
 
-    assert _text(result).startswith("error: ")
+    assert _text(result).startswith("error[")
     assert "db down" not in _text(result)
     assert audit_store.rows == []

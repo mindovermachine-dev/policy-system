@@ -113,7 +113,7 @@ def test_read_returns_clean_error_string_on_missing_file(
 
     text = mcp_server.read_domain_concepts()
 
-    assert text.startswith("error:")
+    assert text.startswith("error[")
     assert "does-not-exist.md" not in text
     assert str(missing) not in text
     assert "Errno" not in text
@@ -155,7 +155,7 @@ def test_read_resource_via_server_missing_file_error_is_clean(
 
     body = content.content
     assert isinstance(body, str)
-    assert body.startswith("error:")
+    assert body.startswith("error[")
     assert "Traceback" not in body
     assert str(missing) not in body
     assert "does-not-exist.md" not in body
@@ -203,10 +203,10 @@ def test_tool_still_returns_schema_when_packaged_document_is_missing_and_resourc
     raw = asyncio.run(build_test_server().read_resource("psdomain://concepts"))
     [content] = [c for c in raw if isinstance(c, ReadResourceContents)]
 
-    assert not tool_text.startswith("error:")
+    assert not tool_text.startswith("error[")
     assert "NODES" in tool_text
     assert isinstance(content.content, str)
-    assert content.content.startswith("error:")
+    assert content.content.startswith("error[")
     assert str(missing) not in content.content
 
 

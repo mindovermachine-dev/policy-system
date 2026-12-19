@@ -23,8 +23,8 @@ if TYPE_CHECKING:
 REVIEW = "review_aaa"
 OLD = "2020-01-01T00:00:00+00:00"
 NEW = "2024-01-01T00:00:00+00:00"
-DENIED = "error: You do not have the required access role for this action."
-UNAUTHENTICATED = "error: graph cleanup requires a real authenticated caller"
+DENIED = "error[access_denied]: You do not have the required access role for this action."
+UNAUTHENTICATED = "error[unauthenticated]: graph cleanup requires a real authenticated caller"
 
 
 class BatchEnv:

@@ -351,3 +351,29 @@ def test_local_test_bypass_active_runs_handler_with_no_principal(
     assert response.status_code == 200
     assert override.call_count == 1
     assert override.received_principal is None
+
+
+def test_unknown_route_without_a_token_answers_401_not_404(
+    mock_oidc_provider: MockOidcProvider,
+) -> None:
+    client = TestClient(create_app(_config(mock_oidc_provider)))
+
+    response = client.get("/no-such-route")
+
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "unauthenticated"
+
+
+def test_unknown_route_with_a_valid_token_answers_404_in_the_error_body_shape(
+    mock_oidc_provider: MockOidcProvider,
+) -> None:
+    token = mock_oidc_provider.mint_token(sub="alice@example.com", aud=_AUDIENCE)
+    client = TestClient(create_app(_config(mock_oidc_provider)))
+
+    response = client.get("/no-such-route", headers={"Authorization": f"Bearer {token}"})
+
+    assert response.status_code == 404
+    assert response.json() == {
+        "error": {"code": "not_found", "message": "Not Found.", "failing_stage": None},
+        "run_id": None,
+    }

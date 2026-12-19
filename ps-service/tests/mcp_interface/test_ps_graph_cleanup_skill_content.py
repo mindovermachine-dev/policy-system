@@ -65,10 +65,13 @@ def test_skill_states_the_authorization_contract() -> None:
 def test_skill_reports_the_gate_error_texts_verbatim() -> None:
     text = _text()
 
-    assert "error: You do not have the required access role for this action." in text
-    assert "error: graph cleanup requires a real authenticated caller" in text
-    assert "error: The authorization store is temporarily unavailable." in text
-    assert "error: the policy graph database is not reachable" in text
+    assert "error[access_denied]: You do not have the required access role for this action." in text
+    assert "error[unauthenticated]: graph cleanup requires a real authenticated caller" in text
+    assert (
+        "error[authorization_store_unavailable]: "
+        "The authorization store is temporarily unavailable."
+    ) in text
+    assert "error[graph_unavailable]: the policy graph database is not reachable" in text
 
 
 def test_skill_says_discovery_is_read_only_and_a_human_decides() -> None:
@@ -147,7 +150,7 @@ def test_skill_states_the_merge_is_signed_by_the_officer_and_never_automatic() -
 def test_skill_documents_the_named_merge_errors() -> None:
     text = _text()
 
-    assert "error: a capability cannot be merged into itself" in text
+    assert "error[graph_cleanup_rejected]: a capability cannot be merged into itself" in text
     assert "tombstone" not in text
     assert "`MergedCapability` marker" in text
     assert "`applied` audit row followed by a `failed` row" in text
@@ -171,7 +174,7 @@ def test_skill_documents_case_three_same_policy_and_different_policies() -> None
     section = text[text.index("### Merging two capabilities") :]
 
     assert "not supported yet" not in section
-    assert "error: governed capabilities are not supported yet" not in text
+    assert "governed capabilities are not supported yet" not in text
     assert "same policy" in section
     assert "no acknowledgment" in section.lower()
     assert "different policies" in section
@@ -221,9 +224,11 @@ def test_skill_explains_what_an_obligation_merge_does_and_that_a_marker_remains(
 def test_skill_names_the_obligation_merge_errors() -> None:
     text = _text()
 
-    assert "error: obligations under different roles cannot be merged" in text
-    assert "error: an obligation cannot be merged into itself" in text
-    assert "error: the survivor obligation does not exist" in text
+    assert (
+        "error[graph_cleanup_rejected]: obligations under different roles cannot be merged" in text
+    )
+    assert "error[graph_cleanup_rejected]: an obligation cannot be merged into itself" in text
+    assert "error[graph_cleanup_rejected]: the survivor obligation does not exist" in text
 
 
 def test_skill_walks_the_release_governance_flow_in_order() -> None:
@@ -269,7 +274,7 @@ def test_skill_names_the_release_governance_errors() -> None:
     text = _ref("release-governance.md")
 
     assert "release-capability-governance" in text
-    assert "error: capability" in text
+    assert "error[graph_cleanup_rejected]: capability" in text
     assert "is not governed by any policy" in text
     assert "works only on a draft policy" in text
     assert "Releasing governance and unmerging" not in _full()
@@ -390,10 +395,16 @@ def test_skill_has_one_consolidated_error_reference_for_every_tool() -> None:
     ):
         assert f"`{tool}`" in section, tool
     for fragment in (
-        "error: an unexpected error occurred",
-        "error: no pending approval with id",
-        "error: the approval status could not be settled right now; try again shortly",
-        "error: the audit trail could not be read right now; try again shortly",
+        "error[internal_error]: an unexpected error occurred",
+        "error[pending_approval_not_found]: no pending approval with id",
+        (
+            "error[approval_status_unavailable]: "
+            "the approval status could not be settled right now; try again shortly"
+        ),
+        (
+            "error[audit_trail_unreadable]: "
+            "the audit trail could not be read right now; try again shortly"
+        ),
         "the graph changed since the preview",
         "could not be audited; nothing was changed",
         "check its status with check-cleanup-approval before retrying",
@@ -502,10 +513,13 @@ def test_skill_sources_a_role_pair_from_the_officer_or_read_only_cypher() -> Non
 def test_skill_names_the_role_merge_errors() -> None:
     text = _text()
 
-    assert "error: a role cannot be merged into itself" in text
-    assert "error: roles defined by different instruments cannot be merged" in text
+    assert "error[graph_cleanup_rejected]: a role cannot be merged into itself" in text
+    assert (
+        "error[graph_cleanup_rejected]: roles defined by different instruments cannot be merged"
+        in text
+    )
     assert "MergedRole marker" in text
-    assert "error: the review is not a Role review" in text
+    assert "error[graph_cleanup_rejected]: the review is not a Role review" in text
 
 
 def test_skill_scope_and_description_mention_roles() -> None:
@@ -540,7 +554,7 @@ def test_unmerge_reference_names_the_role_conflicts_and_states() -> None:
     assert "later `obligation.merge`" in section
     assert "later `role.merge`" in section
     assert "Dependent merge" in section
-    assert "error: role ... cannot be unmerged: a later ..." in section
+    assert "error[graph_cleanup_rejected]: role ... cannot be unmerged: a later ..." in section
 
 
 def test_error_and_case_references_cover_merge_roles() -> None:

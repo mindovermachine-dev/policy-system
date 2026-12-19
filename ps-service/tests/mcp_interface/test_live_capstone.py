@@ -141,7 +141,7 @@ def test_live_malformed_query_returns_verbatim_error(
     )
 
     assert isinstance(result, str)
-    assert result.startswith("error: ")
+    assert result.startswith("error[")
     assert "Invalid input" in result, f"expected FalkorDB's own parser error text, got: {result!r}"
     assert "Traceback" not in result
 
@@ -165,7 +165,7 @@ def test_live_write_clause_rejected(real_graph: GraphHandle, emitter: LogEmitter
         row_cap=1000,
     )
 
-    assert result == f"error: {_WRITE_CLAUSE_REJECTION_MESSAGE}"
+    assert result == f"error[write_clause_rejected]: {_WRITE_CLAUSE_REJECTION_MESSAGE}"
 
     count_after = _count_nodes(real_graph)
     assert count_after == count_before, (

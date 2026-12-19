@@ -10,10 +10,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Final, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
 
 from ps_service.graph_cleanup.errors import GraphCleanupValidationError
 from ps_service.graph_cleanup.models import CapabilityMergePreview, RoleMergePreview
+from ps_service.passkey_signing.outcome_errors import normalize_outcome_error
 
 __all__ = [
     "TOOL_MERGE_NEAR_MISSES",
@@ -109,6 +110,20 @@ class NearMissBatchApproval:
     expires_at: str  # ISO 8601
 
 
+class NearMissMergeError(BaseModel):
+    """Why one merge of a signed batch was not carried out.
+
+    Attributes:
+        code: The stable machine-readable code, lower snake case.
+        message: Text safe to show the approver.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    code: str
+    message: str
+
+
 class NearMissMergeResult(BaseModel):
     """The outcome of one merge of a signed batch.
 
@@ -118,7 +133,8 @@ class NearMissMergeResult(BaseModel):
         state: `merged`, `failed`, or `unsettled` (the outcome is not known yet).
         winner_id: Id of the surviving node once merged, else None.
         loser_id: Id of the absorbed node once merged, else None.
-        error: Safe text saying why the merge was not carried out, else None.
+        error: Why the merge was not carried out, else None. A batch outcome stored with a bare
+            message string is read with that message and the legacy code.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -128,7 +144,12 @@ class NearMissMergeResult(BaseModel):
     state: Literal["merged", "failed", "unsettled"]
     winner_id: str | None = None
     loser_id: str | None = None
-    error: str | None = None
+    error: NearMissMergeError | None = None
+
+    @field_validator("error", mode="before")
+    @classmethod
+    def _read_a_legacy_string_error(cls, value: object) -> object:
+        return normalize_outcome_error(value)
 
 
 @dataclass(frozen=True, slots=True)

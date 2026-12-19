@@ -21,6 +21,7 @@ from ps_service.graph_cleanup.executors import (
 )
 from ps_service.graph_cleanup.near_miss_batch_models import (
     TOOL_MERGE_NEAR_MISSES,
+    NearMissMergeError,
     NearMissMergeResult,
 )
 from ps_service.graph_cleanup.service import interrupted_audit_row
@@ -37,8 +38,13 @@ if TYPE_CHECKING:
 __all__ = ["execute_near_miss_batch", "merge_row_for_item", "results_from_outcome", "signed_items"]
 
 _COMPONENT: Final = "graph_cleanup"
-_BAD_APPROVAL: Final = "this approval could not be executed; ask for a new approval"
-_ITEM_FAILED: Final = "this merge could not be carried out because of an unexpected error"
+_BAD_APPROVAL: Final = NearMissMergeError(
+    code="approval_unusable", message="this approval could not be executed; ask for a new approval"
+)
+_ITEM_FAILED: Final = NearMissMergeError(
+    code="approval_action_failed",
+    message="this merge could not be carried out because of an unexpected error",
+)
 
 type _ItemExecutor = Callable[
     [PendingApprovalRow, ServiceConfig, GraphCleanupDependencies], dict[str, object]
@@ -90,7 +96,7 @@ def _result(item: Mapping[str, object], outcome: Mapping[str, object]) -> NearMi
         review_id=review_id,
         kind=kind,
         state="failed",
-        error=error if isinstance(error, str) else _BAD_APPROVAL,
+        error=NearMissMergeError.model_validate(error) if error is not None else _BAD_APPROVAL,
     )
 
 
@@ -136,7 +142,7 @@ def _run_item(
     """Run one signed item through the executor of its kind."""
     item_row = merge_row_for_item(row, item)
     if item_row is None:
-        return _result(item, {"error": _BAD_APPROVAL})
+        return _result(item, {"error": _BAD_APPROVAL.model_dump()})
     executor = _EXECUTORS[str(item["kind"])][1]
     try:
         return _result(item, executor(item_row, config, dependencies))

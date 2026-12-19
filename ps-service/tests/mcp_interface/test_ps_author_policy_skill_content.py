@@ -210,7 +210,7 @@ def test_skill_describes_schema_level_rejection_and_names_no_malformed_input_row
     assert "malformed_" not in text
     assert "invalid_control_type" not in text
     assert "is not a patchable field" not in text
-    assert "never a tool-result `error:`" in guardrails
+    assert "never a tool-result `error[<code>]:`" in guardrails
     assert "input schema rejects it before the tool runs" in guardrails
 
 

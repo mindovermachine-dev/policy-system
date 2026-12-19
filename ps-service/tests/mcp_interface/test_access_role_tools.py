@@ -180,7 +180,7 @@ def test_second_caller_defaults_to_authenticated_user_and_is_denied_the_roster(
 
     assert second_result.is_error is False
     text = _text(second_result)
-    assert text == "error: You do not have the required access role for this action."
+    assert text == "error[access_denied]: You do not have the required access role for this action."
     # The second caller's own default role never got written as a persisted
     # row -- only the bootstrap winner's two rows exist.
     assert {row.principal_subject for row in store.list_all_assignments()} == {
@@ -196,7 +196,7 @@ def test_a_non_matching_first_caller_never_becomes_owner_and_sees_an_ordinary_ac
     actually calls first against a freshly-migrated, empty store. They must
     never become owner -- `bootstrap_first_owner` grants nothing, the table
     stays empty, and the response is byte-for-byte the same
-    `"error: You do not have the required access role for this action."`
+    `"error[access_denied]: You do not have the required access role for this action."`
     string `test_second_caller_defaults_to_authenticated_user_and_is_denied_the_roster`
     already asserts above for the *non-empty-store* case --
     proving "identical response" concretely for the empty-store rejection
@@ -210,7 +210,9 @@ def test_a_non_matching_first_caller_never_becomes_owner_and_sees_an_ordinary_ac
         result = _call_list_access_roles()
 
     assert result.is_error is False
-    assert _text(result) == "error: You do not have the required access role for this action."
+    assert _text(result) == (
+        "error[access_denied]: You do not have the required access role for this action."
+    )
     # No bootstrap ever happened -- the table stays completely empty, not
     # just missing SystemOwner.
     assert store.list_all_assignments() == ()
@@ -254,7 +256,10 @@ def test_authz_store_outage_fails_closed_instead_of_defaulting_or_bootstrapping(
         result = _call_list_access_roles()
 
     assert result.is_error is False
-    assert _text(result) == "error: The authorization store is temporarily unavailable."
+    assert _text(result) == (
+        "error[authorization_store_unavailable]: "
+        "The authorization store is temporarily unavailable."
+    )
 
 
 def test_list_access_roles_without_a_real_authenticated_caller_is_refused() -> None:
@@ -266,7 +271,9 @@ def test_list_access_roles_without_a_real_authenticated_caller_is_refused() -> N
     result = _call_list_access_roles()
 
     assert result.is_error is False
-    assert _text(result) == "error: access-role management requires a real authenticated caller"
+    assert _text(result) == (
+        "error[unauthenticated]: access-role management requires a real authenticated caller"
+    )
 
 
 # --- grant-access-role / revoke-access-role -----------
@@ -422,7 +429,7 @@ def test_system_owner_grants_a_peer_system_owner_and_both_show_as_owner(
 
     assert rejected_result.is_error is False
     assert _text(rejected_result) == (
-        "error: You do not have the required access role for this action."
+        "error[access_denied]: You do not have the required access role for this action."
     )
     fourth_target = ("a-fourth-caller", _ACTOR_ISSUER)
     assert AccessRole.SYSTEM_OWNER not in store.active_roles_for(fourth_target)
@@ -442,7 +449,7 @@ def test_system_owner_can_grant_system_admin_to_themselves(
         result = _call_grant_access_role(_FIRST_CALLER_SUBJECT, "SystemAdmin")
 
     assert result.is_error is False
-    assert not _text(result).startswith("error:")
+    assert not _text(result).startswith("error[")
     assert AccessRole.SYSTEM_ADMIN in store.active_roles_for((_FIRST_CALLER_SUBJECT, _ACTOR_ISSUER))
 
 
@@ -473,7 +480,9 @@ def test_grant_access_role_without_a_real_authenticated_caller_is_refused() -> N
     result = _call_grant_access_role(_SECOND_CALLER_SUBJECT, "SystemAdmin")
 
     assert result.is_error is False
-    assert _text(result) == "error: access-role management requires a real authenticated caller"
+    assert _text(result) == (
+        "error[unauthenticated]: access-role management requires a real authenticated caller"
+    )
 
 
 def test_grant_access_role_store_outage_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -489,7 +498,10 @@ def test_grant_access_role_store_outage_fails_closed(monkeypatch: pytest.MonkeyP
         result = _call_grant_access_role(_SECOND_CALLER_SUBJECT, "SystemAdmin")
 
     assert result.is_error is False
-    assert _text(result) == "error: The authorization store is temporarily unavailable."
+    assert _text(result) == (
+        "error[authorization_store_unavailable]: "
+        "The authorization store is temporarily unavailable."
+    )
 
 
 def test_revoke_of_system_admin_and_policy_manager_round_trips_with_its_own_audit_event(
@@ -539,11 +551,13 @@ def test_system_owner_can_self_revoke_system_admin_but_not_system_owner(
         revoked = _call_revoke_access_role(_FIRST_CALLER_SUBJECT, "SystemAdmin")
         blocked = _call_revoke_access_role(_FIRST_CALLER_SUBJECT, "SystemOwner")
 
-    assert not _text(revoked).startswith("error:")
+    assert not _text(revoked).startswith("error[")
     assert AccessRole.SYSTEM_ADMIN not in store.active_roles_for(
         (_FIRST_CALLER_SUBJECT, _ACTOR_ISSUER)
     )
-    assert _text(blocked) == "error: You cannot grant or revoke your own access roles."
+    assert _text(blocked) == (
+        "error[self_grant_revoke_blocked]: You cannot grant or revoke your own access roles."
+    )
 
 
 def test_revoke_access_role_naming_a_role_outside_the_closed_set_is_rejected_by_the_mcp_schema(
@@ -573,7 +587,9 @@ def test_revoke_access_role_without_a_real_authenticated_caller_is_refused() -> 
     result = _call_revoke_access_role(_SECOND_CALLER_SUBJECT, "SystemAdmin")
 
     assert result.is_error is False
-    assert _text(result) == "error: access-role management requires a real authenticated caller"
+    assert _text(result) == (
+        "error[unauthenticated]: access-role management requires a real authenticated caller"
+    )
 
 
 def test_revoke_access_role_store_outage_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -589,7 +605,10 @@ def test_revoke_access_role_store_outage_fails_closed(monkeypatch: pytest.Monkey
         result = _call_revoke_access_role(_SECOND_CALLER_SUBJECT, "SystemAdmin")
 
     assert result.is_error is False
-    assert _text(result) == "error: The authorization store is temporarily unavailable."
+    assert _text(result) == (
+        "error[authorization_store_unavailable]: "
+        "The authorization store is temporarily unavailable."
+    )
 
 
 # --- SystemOwner revoke, floor protection, soft warning ------
@@ -668,7 +687,9 @@ def test_appendix_a_five_step_multi_owner_scenario_proves_ac_bi_006_and_007(
     with _verified_actor(sub=_THIRD_CALLER_SUBJECT):
         step5 = _call_revoke_access_role(_SECOND_CALLER_SUBJECT, "SystemOwner")
     assert step5.is_error is False
-    assert _text(step5) == "error: This action would leave zero active SystemOwners."
+    assert _text(step5) == (
+        "error[system_owner_floor_violation]: This action would leave zero active SystemOwners."
+    )
     assert store.count_active_system_owners() == 1
     assert AccessRole.SYSTEM_OWNER in store.active_roles_for(
         (_SECOND_CALLER_SUBJECT, _ACTOR_ISSUER)
@@ -710,7 +731,9 @@ def test_sole_owner_self_revoking_their_own_system_owner_role_is_blocked_before_
         result = _call_revoke_access_role(_FIRST_CALLER_SUBJECT, "SystemOwner")
 
     assert result.is_error is False
-    assert _text(result) == "error: You cannot grant or revoke your own access roles."
+    assert _text(result) == (
+        "error[self_grant_revoke_blocked]: You cannot grant or revoke your own access roles."
+    )
     # Untouched -- neither rule's rejection ever reaches the store mutation.
     assert store.count_active_system_owners() == 1
     assert AccessRole.SYSTEM_OWNER in store.active_roles_for((_FIRST_CALLER_SUBJECT, _ACTOR_ISSUER))
@@ -736,7 +759,9 @@ def test_revoke_of_system_owner_by_a_non_owner_non_admin_actor_is_denied(
         result = _call_revoke_access_role(_FIRST_CALLER_SUBJECT, "SystemOwner")
 
     assert result.is_error is False
-    assert _text(result) == "error: You do not have the required access role for this action."
+    assert _text(result) == (
+        "error[access_denied]: You do not have the required access role for this action."
+    )
     assert AccessRole.SYSTEM_OWNER in store.active_roles_for((_FIRST_CALLER_SUBJECT, _ACTOR_ISSUER))
 
 
@@ -764,7 +789,9 @@ def test_grant_denial_writes_only_the_access_role_rejected_row_and_no_access_gat
     with _verified_actor(sub=_THIRD_CALLER_SUBJECT):
         result = _call_grant_access_role(_SECOND_CALLER_SUBJECT, "ComplianceOfficer")
 
-    assert _text(result) == "error: You do not have the required access role for this action."
+    assert _text(result) == (
+        "error[access_denied]: You do not have the required access role for this action."
+    )
     assert [(r.action, r.reason_code) for r in store.rejected_records] == [
         ("grant", "access_denied")
     ]
@@ -779,7 +806,9 @@ def test_revoke_denial_writes_only_the_access_role_rejected_row_and_no_access_ga
     with _verified_actor(sub=_THIRD_CALLER_SUBJECT):
         result = _call_revoke_access_role(_FIRST_CALLER_SUBJECT, "SystemOwner")
 
-    assert _text(result) == "error: You do not have the required access role for this action."
+    assert _text(result) == (
+        "error[access_denied]: You do not have the required access role for this action."
+    )
     assert [(r.action, r.reason_code) for r in store.rejected_records] == [
         ("revoke", "access_denied")
     ]
@@ -804,7 +833,9 @@ def test_list_audit_events_without_a_real_authenticated_caller_is_refused() -> N
     result = _call_list_audit_events()
 
     assert result.is_error is False
-    assert _text(result) == "error: access-role management requires a real authenticated caller"
+    assert _text(result) == (
+        "error[unauthenticated]: access-role management requires a real authenticated caller"
+    )
 
 
 def test_list_audit_events_denies_a_caller_without_system_admin_or_above(
@@ -826,7 +857,9 @@ def test_list_audit_events_denies_a_caller_without_system_admin_or_above(
         result = _call_list_audit_events()
 
     assert result.is_error is False
-    assert _text(result) == "error: You do not have the required access role for this action."
+    assert _text(result) == (
+        "error[access_denied]: You do not have the required access role for this action."
+    )
     assert audit_store.query_calls == []
     assert audit_store.standalone_actions == ["access.gate"]
 
@@ -900,7 +933,7 @@ def test_list_audit_events_rejects_an_invalid_filter_before_any_query(
         result = _call_list_audit_events(action="nonexistent.action.never_registered")
 
     assert result.is_error is False
-    assert _text(result).startswith("error: ")
+    assert _text(result).startswith("error[")
     assert "action" in _text(result)
     assert audit_store.query_calls == []
 
@@ -923,4 +956,7 @@ def test_list_audit_events_store_outage_fails_closed(monkeypatch: pytest.MonkeyP
         result = _call_list_audit_events()
 
     assert result.is_error is False
-    assert _text(result) == "error: The authorization store is temporarily unavailable."
+    assert _text(result) == (
+        "error[authorization_store_unavailable]: "
+        "The authorization store is temporarily unavailable."
+    )

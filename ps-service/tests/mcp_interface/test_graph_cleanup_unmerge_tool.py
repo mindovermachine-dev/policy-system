@@ -146,7 +146,7 @@ def test_an_id_with_no_merge_in_the_audit_trail_is_rejected_with_no_approval(env
 
     text = env.call("unmerge-entities", _ARGS)
 
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "no merge" in text
     assert approval_row_count(env.pending) == 0
 
@@ -157,7 +157,7 @@ def test_a_conflict_is_rejected_with_its_explanation_and_no_approval(env: _Env) 
 
     text = env.call("unmerge-entities", _ARGS)
 
-    assert text.startswith("error: ")
+    assert text.startswith("error[")
     assert "cap_winner" in text
     assert "no longer exists" in text
     assert approval_row_count(env.pending) == 0
@@ -169,7 +169,10 @@ def test_an_unreadable_audit_trail_returns_the_sanitised_error(env: _Env) -> Non
 
     text = env.call("unmerge-entities", _ARGS)
 
-    assert text == "error: the audit trail could not be read right now; try again shortly"
+    assert text == (
+        "error[audit_trail_unreadable]: "
+        "the audit trail could not be read right now; try again shortly"
+    )
     assert approval_row_count(env.pending) == 0
 
 
@@ -185,7 +188,7 @@ def test_an_unreachable_graph_returns_the_sanitised_error(monkeypatch: pytest.Mo
 
     text = environment.call("unmerge-entities", _ARGS)
 
-    assert text == "error: the policy graph database is not reachable"
+    assert text == "error[graph_unavailable]: the policy graph database is not reachable"
 
 
 def test_check_approval_reports_an_unmerge_approval_to_its_creator_only(env: _Env) -> None:
@@ -201,4 +204,6 @@ def test_check_approval_reports_an_unmerge_approval_to_its_creator_only(env: _En
         "tool_name": "unmerge-entities",
         "outcome": None,
     }
-    assert theirs == f"error: no pending approval with id {approval_id!r}"
+    assert theirs == (
+        f"error[pending_approval_not_found]: no pending approval with id {approval_id!r}"
+    )
