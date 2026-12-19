@@ -149,6 +149,23 @@ def test_each_platform_sbom_is_read_from_its_pushed_digest(
     ]
 
 
+def test_sbom_output_folder_exists_before_any_sbom_step(on_semver_workflow: WorkflowFile) -> None:
+    """`$SBOM_DIR` is created before the first SBOM step: the action does not create it."""
+    steps = on_semver_workflow.steps(on_semver_workflow.job(PUBLISH_JOB))
+    first_sbom = next(
+        index
+        for index, step in enumerate(steps)
+        if str(step.get("uses", "")).startswith(f"{SBOM_ACTION}@")
+    )
+    creates = [
+        index
+        for index, step in enumerate(steps[:first_sbom])
+        if on_semver_workflow.tokens(str(step.get("run", ""))) == ["mkdir", "-p", "$SBOM_DIR"]
+    ]
+
+    assert creates, 'no step before the first SBOM step runs `mkdir -p "$SBOM_DIR"`'
+
+
 def test_syft_version_is_set_explicitly_on_every_sbom_step(
     on_semver_workflow: WorkflowFile,
 ) -> None:
