@@ -54,6 +54,7 @@ from ps_service.company_merge.models import GovernanceDraftCounts
 from ps_service.company_merge.pending_review import (
     build_pending_review_primitives,
     drop_already_reviewed,
+    drop_resolved_incoming,
 )
 from ps_service.company_merge.redirects import compose_with_resolutions, resolve_redirects
 from ps_service.company_merge.resolution_markers import (
@@ -320,7 +321,12 @@ def build_policy_system_leg(  # noqa: PLR0913 -- the leg's collaborators and thr
     # Read with the other `live` reads, at the same position, before anything is built.
     # A pair that `live` already holds an unresolved review for is not recorded a second time;
     # ingest drops them with the same helper.
-    new_near_misses = drop_already_reviewed(live, dedup_result.near_misses, kind=CAPABILITY)
+    # A near miss whose incoming Capability this run resolved onto another one names an id that
+    # is never minted, so its review could never be listed or decided; ingest drops it the same way.
+    reviewable_near_misses = drop_resolved_incoming(
+        dedup_result.near_misses, dedup_result.resolutions
+    )
+    new_near_misses = drop_already_reviewed(live, reviewable_near_misses, kind=CAPABILITY)
     new_role_near_misses = _new_role_near_misses(
         baseline_graph, read, live, role_review, instrument_id, emitter
     )
@@ -382,7 +388,11 @@ def build_policy_system_leg(  # noqa: PLR0913 -- the leg's collaborators and thr
         action=_ACTION,
         entity_id=instrument_id,
         outcome="success",
-        extra={"primitive_count": len(overlay.primitives)},
+        extra={
+            "primitive_count": len(overlay.primitives),
+            "incoming_resolved_near_misses": len(dedup_result.near_misses)
+            - len(reviewable_near_misses),
+        },
         emitter=emitter,
     )
     return PolicySystemLeg(

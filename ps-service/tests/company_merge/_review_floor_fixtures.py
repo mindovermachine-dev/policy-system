@@ -66,6 +66,18 @@ INCOMING: dict[str, tuple[Vector, str, str, float]] = {
 }
 BELOW_ID, AT_ID, ABOVE_ID = "cap_in_below", "cap_in_at", "cap_in_above"
 
+# A same-run pair where the second Capability is resolved away. `cap_first` scores 0.8 against
+# `cap_ex_below` and is minted new; `cap_second` scores 0.92 against `cap_ex_below` and merges onto
+# it, but scores about 0.97 against `cap_first`, so dedup cites a near miss naming an id that is
+# never minted. id -> (name, vector), in baseline order.
+RESOLVED_PAIR: dict[str, tuple[str, Vector]] = {
+    "cap_first": ("First Capability", (0.8, 0.0, 0.0, 0.6, 0.0, 0.0, 0.0, 0.0)),
+    "cap_second": (
+        "Second Capability",
+        (0.92, 0.0, 0.0, math.sqrt(1.0 - 0.92 * 0.92), 0.0, 0.0, 0.0, 0.0),
+    ),
+}
+
 
 def seed_existing(graph: InMemoryGraph) -> None:
     """Put the three Capabilities the incoming ones lean on into `policy_system`."""
@@ -78,19 +90,28 @@ def seed_existing(graph: InMemoryGraph) -> None:
         }
 
 
-def restore_artifact() -> RestoreArtifact:
-    """The small external instrument plus the three incoming Capabilities, with embeddings."""
+def restore_artifact(
+    capabilities_by_id: dict[str, tuple[str, Vector]] | None = None,
+) -> RestoreArtifact:
+    """The small external instrument plus incoming Capabilities, with embeddings.
+
+    Args:
+        capabilities_by_id: id -> (name, vector); the three `INCOMING` Capabilities when `None`.
+    """
+    chosen = capabilities_by_id or {
+        cap_id: (name, vector) for cap_id, (vector, name, _, _) in INCOMING.items()
+    }
     native, baseline = small_graphs(instrument_id=INSTRUMENT_ID)
     capabilities = tuple(
         SerializedNode(
             "Capability",
             {"id": cap_id, "name": name, "confidence": 0.8, "embedding": list(vector)},
         )
-        for cap_id, (vector, name, _, _) in INCOMING.items()
+        for cap_id, (name, vector) in chosen.items()
     )
     requires = tuple(
         SerializedEdge("REQUIRES", "Obligation", "obl_1", "Capability", cap_id, {})
-        for cap_id in INCOMING
+        for cap_id in chosen
     )
     graph = SerializedGraph(
         nodes=(*baseline.nodes, *capabilities), edges=(*baseline.edges, *requires)

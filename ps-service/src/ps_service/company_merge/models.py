@@ -351,8 +351,9 @@ class MergeResult:
             summary counts every Capability the baseline matched.
         near_misses: Capability near-miss pairs surfaced for review.
         pending_review_count: Number of `PendingReview` nodes this call persisted, Capability and
-            Role together: one per near miss that had no unresolved review yet, so 0 on a re-run
-            over unchanged input.
+            Role together: one per near miss that had no unresolved review yet and whose incoming
+            Capability this run did not resolve onto another one, so 0 on a re-run over unchanged
+            input.
         role_near_miss_count: The Role share of `pending_review_count`: `Role` reviews this call
             persisted. 0 on a re-run, since an already reviewed pair is not raised again.
         new_role_count: Roles of the instrument the Role comparison treated as new (not already

@@ -48,8 +48,10 @@ Flow:
 9. Emit one log entry per Capability decision (one per redirected Capability id with
    `outcome="redirected"`, one per `CanonicalResolution` with `outcome=match_kind`, one per
    `NearMissPair` with `outcome="near_miss"`), drop the near misses
-   that already have an unresolved review (`drop_already_reviewed`, shared with restore), persist
-   a `PendingReview` node for each remaining one and log the created / already-reviewed counts.
+   whose incoming Capability this run resolved onto another one (`drop_resolved_incoming`) and
+   those that already have an unresolved review (`drop_already_reviewed`), both shared with
+   restore, persist a `PendingReview` node for each remaining one and log the created /
+   already-reviewed / incoming-resolved counts.
    Role near misses go through the same steps with kind `Role`.
 10. Return `MergeResult`.
 
@@ -79,7 +81,11 @@ from ps_service.company_merge.generated_values import SYSTEM_VALUES
 from ps_service.company_merge.governance_import import GovernanceImport, governance_count_fields
 from ps_service.company_merge.graph_submission import GraphWriteTarget
 from ps_service.company_merge.models import MergeResult
-from ps_service.company_merge.pending_review import drop_already_reviewed, persist_pending_reviews
+from ps_service.company_merge.pending_review import (
+    drop_already_reviewed,
+    drop_resolved_incoming,
+    persist_pending_reviews,
+)
 from ps_service.company_merge.reviewable_kinds import CAPABILITY, ROLE
 from ps_service.logging import LogEmitter, emit_log_entry
 
@@ -519,9 +525,14 @@ def merge_baseline_graph(  # noqa: PLR0913 -- the two read handles, the gateway 
     )
     # Persist a PendingReview node for every Capability near-miss that has no unresolved review
     # yet, at the point its decision is logged, so a near-miss is never logged without either
-    # being persisted or already having a review.
+    # being persisted, already having a review, or being dropped because this run resolved its
+    # incoming Capability onto another one (that id is never minted, so its review could never
+    # be listed or decided).
+    reviewable_near_misses = drop_resolved_incoming(
+        capability_dedup.near_misses, capability_dedup.resolutions
+    )
     new_near_misses = drop_already_reviewed(
-        single_tenant_graph, capability_dedup.near_misses, kind=CAPABILITY
+        single_tenant_graph, reviewable_near_misses, kind=CAPABILITY
     )
     persist_pending_reviews(targets.single_tenant, new_near_misses, kind=CAPABILITY, values=values)
     emit_log_entry(
@@ -531,7 +542,8 @@ def merge_baseline_graph(  # noqa: PLR0913 -- the two read handles, the gateway 
         outcome="succeeded",
         extra={
             "created": len(new_near_misses),
-            "already_reviewed": len(capability_dedup.near_misses) - len(new_near_misses),
+            "already_reviewed": len(reviewable_near_misses) - len(new_near_misses),
+            "incoming_resolved": len(capability_dedup.near_misses) - len(reviewable_near_misses),
         },
         emitter=emitter,
     )
