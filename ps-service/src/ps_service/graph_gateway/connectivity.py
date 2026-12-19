@@ -1,4 +1,4 @@
-# © 2026 Cartman ApS. All rights reserved.
+# © 2026 Cartman ApS. SPDX-License-Identifier: EUPL-1.2
 """The FalkorDB connectivity probe, free of the driver.
 
 `check_connectivity` asks a connection to list its graphs (the cheapest real round-trip) and

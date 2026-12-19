@@ -2,6 +2,7 @@
 name = "ps-service"
 version = "13.2.0"
 description = "Policy System backend service: EU regulation ingestion, compliance knowledge graph, query interface"
+license = "EUPL-1.2"
 requires-python = ">=3.14"
 dependencies = [
     "defusedxml==0.7.1",

@@ -10,7 +10,7 @@ metadata:
   author: platform
   version: "1.0.0"
   tags: [sdlc, architecture, container, c4]
-  copyright: "© 2026 Cartman ApS. All rights reserved."
+  copyright: "© 2026 Cartman ApS. SPDX-License-Identifier: EUPL-1.2"
 ---
 
 # Container Architecture

@@ -1,4 +1,4 @@
-# © 2026 Cartman ApS. All rights reserved.
+# © 2026 Cartman ApS. SPDX-License-Identifier: EUPL-1.2
 """Raw FalkorDB/Redis connection primitives for the staged-write swap.
 
 This package is the only one allowed to touch the driver. `falkordb.FalkorDB(...).connection` is a

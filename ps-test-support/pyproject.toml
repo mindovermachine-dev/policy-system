@@ -2,6 +2,7 @@
 name = "ps-test-support"
 version = "2.9.0"
 description = "Policy System shared test-support fixtures: mock OIDC provider used by ps-service and ps-cli test suites"
+license = "EUPL-1.2"
 requires-python = ">=3.14"
 dependencies = [
     "pyjwt[crypto]==2.15.1",

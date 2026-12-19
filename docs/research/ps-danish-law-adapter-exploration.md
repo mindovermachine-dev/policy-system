@@ -1,4 +1,4 @@
-<!-- © 2026 Cartman ApS. All rights reserved. -->
+<!-- © 2026 Cartman ApS. SPDX-License-Identifier: EUPL-1.2 -->
 # Policy System — Danish Law Adapter Exploration (Retsinformation / ELI)
 
 **Status:** Exploration record, 2026-10-24. **Not canonical.** Once the sub-issues of the umbrella

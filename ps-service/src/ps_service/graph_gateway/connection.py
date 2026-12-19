@@ -1,4 +1,4 @@
-# © 2026 Cartman ApS. All rights reserved.
+# © 2026 Cartman ApS. SPDX-License-Identifier: EUPL-1.2
 """The one place a FalkorDB client is built and its connectivity probed.
 
 Only the `graph_gateway` package may import `falkordb`: this module is that boundary, and the

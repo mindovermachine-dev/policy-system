@@ -1,6 +1,7 @@
 {
   "name": "policy-system",
   "private": true,
+  "license": "EUPL-1.2",
   "devDependencies": {
     "@cspell/dict-da-dk": "4.1.4",
     "cspell": "10.7.0",
