@@ -59,9 +59,12 @@ from ps_service.dependency_health import (
     mark_unhealthy,
 )
 from ps_service.gating_reprobe import GatingReprobe
+from ps_service.graph_cleanup.dependencies import build_default_graph_cleanup_dependencies
+from ps_service.graph_cleanup.stale_reviews import remove_stale_reviews_in_configured_graph
 from ps_service.graph_gateway import GRAPH_LOG_TABLES
 from ps_service.graph_gateway.default_gateway import build_default_graph_write_gateway
 from ps_service.graph_gateway.pending_entries import count_pending_entries
+from ps_service.graph_gateway.system_audit import build_system_audit_recorder
 from ps_service.ingestion.adapters.cellar_eli.fetch import (
     check_connectivity as check_cellar_eli_connectivity,
 )
@@ -641,16 +644,25 @@ async def _start_graph_replay_at_startup(
         GRAPH_REPLAY, error=RuntimeError("the startup replay of the graph log is running")
     )
     return gateway, asyncio.create_task(
-        _run_startup_replay(gateway, config.graph_drift_check_interval_seconds)
+        _run_startup_replay(
+            gateway,
+            config.graph_drift_check_interval_seconds,
+            after_replay=functools.partial(_remove_stale_reviews_at_startup, config),
+        )
     )
 
 
-async def _run_startup_replay(gateway: _StartupGateway, drift_interval_seconds: int = 0) -> None:
+async def _run_startup_replay(
+    gateway: _StartupGateway,
+    drift_interval_seconds: int = 0,
+    after_replay: Callable[[], None] | None = None,
+) -> None:
     """Run the startup replay on a worker thread; mark `graph_replay` healthy once it has ended.
 
     When the replay ended, a gateway that checks for drift starts its periodic check: never
     earlier, so no graph is compared with its checkpoint while it is being rebuilt. A replay
-    that failed starts no check.
+    that failed starts no check. `after_replay` then runs on a worker thread, once, only after a
+    replay that ended; it must not raise.
 
     Ending includes graphs that stay closed because their own replay failed: the others are
     unaffected and `/readyz` goes green (the failure is logged and the graph refuses writes with a
@@ -661,10 +673,11 @@ async def _run_startup_replay(gateway: _StartupGateway, drift_interval_seconds: 
         gateway: The gateway whose startup replay is run.
         drift_interval_seconds: Seconds between drift checks started after the replay; `0`
             starts none.
+        after_replay: Work that needs the graphs replayed; `None` runs nothing.
 
     Side Effects:
-        Runs the replay, updates the `graph_replay` health record, may start the drift monitor
-        and writes one startup-replay log entry. Never raises.
+        Runs the replay, updates the `graph_replay` health record, may start the drift monitor,
+        runs `after_replay` and writes one startup-replay log entry. Never raises.
     """
     try:
         report = await run_in_threadpool(gateway.run_startup_replay)
@@ -682,6 +695,37 @@ async def _run_startup_replay(gateway: _StartupGateway, drift_interval_seconds: 
             "gated_graphs": len(report.gated),
         },
     )
+    if after_replay is not None:
+        await run_in_threadpool(after_replay)
+
+
+def _remove_stale_reviews_at_startup(config: ServiceConfig) -> None:
+    """Delete the near-miss reviews that name a node no longer in the graph; log a failure only.
+
+    Each deletion goes through the installed gateway after its own audit row. The removal is
+    idempotent, so running it at every start removes the reviews left by merges made before
+    merges deleted them, then finds nothing.
+
+    Args:
+        config: The resolved service configuration; names the graph and the PS state Postgres.
+
+    Side Effects:
+        May record audit rows and submit gateway groups; a failure writes one `failure` log entry
+        with the exception class only. Never raises.
+    """
+    try:
+        remove_stale_reviews_in_configured_graph(
+            config,
+            build_default_graph_cleanup_dependencies(),
+            build_system_audit_recorder(config),
+        )
+    except Exception as exc:  # noqa: BLE001 - a cleanup failure must never break startup
+        emit_log_entry(
+            component="entrypoint",
+            action="remove_stale_reviews",
+            outcome="failure",
+            extra={"reason": type(exc).__name__},
+        )
 
 
 def _start_drift_monitor(gateway: _StartupGateway, interval_seconds: int) -> None:

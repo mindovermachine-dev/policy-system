@@ -263,6 +263,8 @@ class MergeState(BaseModel):
         survivor_policies: Policies governing the survivor.
         absorbed_policies: Policies governing the absorbed Capability.
         governed_sets: For each involved Policy id, the ids of every Capability it governs.
+        absorbed_review_ids: Ids of every Capability `PendingReview` naming the absorbed
+            Capability on either side, sorted; a merge deletes them all.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -273,6 +275,7 @@ class MergeState(BaseModel):
     survivor_policies: tuple[GoverningPolicy, ...]
     absorbed_policies: tuple[GoverningPolicy, ...]
     governed_sets: dict[str, tuple[str, ...]] = {}
+    absorbed_review_ids: tuple[str, ...] = ()
 
 
 class EdgesToMove(BaseModel):
@@ -368,6 +371,8 @@ class ExpectedCounts(BaseModel):
         absorbed_policy_status: Status of that Policy; None if ungoverned.
         survivor_policy_id: Policy id governing the survivor; None if ungoverned.
         survivor_policy_status: Status of that Policy; None if ungoverned.
+        absorbed_review_ids: Ids of the Capability `PendingReview`s naming the absorbed
+            Capability, sorted, as the plan read them; the write deletes exactly these.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -381,6 +386,7 @@ class ExpectedCounts(BaseModel):
     absorbed_policy_status: str | None = None
     survivor_policy_id: str | None = None
     survivor_policy_status: str | None = None
+    absorbed_review_ids: tuple[str, ...] = ()
 
 
 class CapabilityMergePlan(BaseModel):
@@ -587,6 +593,8 @@ class RoleMergeState(BaseModel):
         absorbed_degree: Number of edges of any type and direction on the absorbed Role; more than
             its `DEFINES` and `HAS` edges means it carries an edge type the merge does not know
             how to move, and deleting the Role would silently drop it.
+        absorbed_review_ids: Ids of every Role `PendingReview` naming the absorbed Role on
+            either side, sorted; a merge deletes them all.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -603,6 +611,7 @@ class RoleMergeState(BaseModel):
     obligation_texts: dict[str, str] = {}
     foreign_bearers: tuple[EdgeRecord, ...] = ()
     absorbed_degree: int
+    absorbed_review_ids: tuple[str, ...] = ()
 
 
 class PendingReviewRef(BaseModel):
@@ -675,12 +684,15 @@ class RoleExpectedCounts(BaseModel):
     Attributes:
         absorbed_obligation_ids: Obligations the absorbed Role `HAS`, sorted.
         survivor_obligation_ids: Obligations the survivor `HAS`, sorted.
+        absorbed_review_ids: Ids of the Role `PendingReview`s naming the absorbed Role, sorted,
+            as the plan read them; the write deletes exactly these.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     absorbed_obligation_ids: tuple[str, ...]
     survivor_obligation_ids: tuple[str, ...]
+    absorbed_review_ids: tuple[str, ...] = ()
 
 
 class RoleMergePlan(BaseModel):

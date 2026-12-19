@@ -3190,6 +3190,35 @@ def test_startup_replay_that_fails_keeps_graph_replay_unhealthy_and_logs_the_cla
     assert "secret-host" not in json.dumps(entry)
 
 
+def test_work_after_the_replay_runs_once_off_the_event_loop_after_a_replay_that_ended() -> None:
+    configure(log_path=resolve_default_log_path())
+    threads: list[int] = []
+
+    async def run() -> int:
+        await main_module._run_startup_replay(  # pyright: ignore[reportPrivateUsage]
+            _FakeStartupGateway(), after_replay=lambda: threads.append(threading.get_ident())
+        )
+        return threading.get_ident()
+
+    loop_thread = asyncio.run(run())
+
+    assert len(threads) == 1
+    assert threads != [loop_thread]
+
+
+def test_work_after_the_replay_does_not_run_when_the_replay_failed() -> None:
+    configure(log_path=resolve_default_log_path())
+    ran: list[bool] = []
+
+    asyncio.run(
+        main_module._run_startup_replay(  # pyright: ignore[reportPrivateUsage]
+            _FakeStartupGateway(failure=RuntimeError("down")), after_replay=lambda: ran.append(True)
+        )
+    )
+
+    assert ran == []
+
+
 def test_startup_replay_whose_gateway_cannot_be_built_does_not_block_startup(
     read_lines: ReadLines,
 ) -> None:

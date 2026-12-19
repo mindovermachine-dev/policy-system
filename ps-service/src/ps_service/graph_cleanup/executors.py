@@ -85,6 +85,7 @@ from ps_service.graph_cleanup.graph_reader import (
 )
 from ps_service.graph_cleanup.graph_submission import graph_write_target
 from ps_service.graph_cleanup.group_builders import (
+    stale_review_ids,
     write_capability_merge,
     write_capability_split,
     write_capability_unmerge,
@@ -260,6 +261,7 @@ def _details(
         after=plan.after,
         reason_code=failed_reason,
         review_id=_review_id(row),
+        stale_review_ids=stale_review_ids(plan.expected.absorbed_review_ids, _review_id(row)),
         policy_id=governance.policy.id if governance else None,
         policy_status=governance.policy.status if governance else None,
         governed_set_before=governance.governed_set_before if governance else None,
@@ -976,6 +978,7 @@ def _role_details(
         after=plan.after,
         reason_code=failed_reason,
         review_id=_review_id(row),
+        stale_review_ids=stale_review_ids(plan.expected.absorbed_review_ids, _review_id(row)),
     ).model_dump()
 
 

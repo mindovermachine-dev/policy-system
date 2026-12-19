@@ -76,6 +76,7 @@ __all__ = [
     "read_release_state",
     "read_resolution_terminals",
     "read_resolved_capability_present",
+    "read_reviews_naming",
     "read_role_merge_state",
     "read_role_merged",
     "read_role_present_without_marker",
@@ -344,6 +345,7 @@ def read_capability_merge_state(
         survivor_policies=tuple(policies[survivor_id]),
         absorbed_policies=tuple(policies[absorbed_id]),
         governed_sets={pid: tuple(sorted(ids)) for pid, ids in governed_sets.items()},
+        absorbed_review_ids=read_reviews_naming(graph, kind="Capability", node_id=absorbed_id),
     )
 
 
@@ -628,6 +630,7 @@ def read_role_merge_state(
         obligation_texts=texts,
         foreign_bearers=foreign,
         absorbed_degree=cast("int", degree_rows[0][0]) if degree_rows else 0,
+        absorbed_review_ids=read_reviews_naming(graph, kind="Role", node_id=absorbed_id),
     )
 
 
@@ -658,6 +661,34 @@ def read_pending_review(graph: GraphHandle, *, review_id: str) -> PendingReviewR
     return PendingReviewRef(
         kind=str(kind), incoming_id=str(incoming_id), nearest_existing_id=str(nearest_id)
     )
+
+
+_REVIEWS_NAMING_QUERY = (
+    "MATCH (r:PendingReview {kind: $kind}) "
+    "WHERE r.incoming_id = $node_id OR r.nearest_existing_id = $node_id "
+    "RETURN r.id ORDER BY r.id"
+)
+
+
+def read_reviews_naming(graph: GraphHandle, *, kind: str, node_id: str) -> tuple[str, ...]:
+    """Read the ids of every `PendingReview` of `kind` naming `node_id` on either side.
+
+    A merge that absorbs `node_id` deletes them all: once the node is gone, each would name a node
+    that no longer exists, which no listing shows and no tool can resolve.
+
+    Args:
+        graph: Handle for the policy graph.
+        kind: The review kind, the label of the node the review compares (`Capability`, `Role`).
+        node_id: Id of the node, as the review's `incoming_id` or `nearest_existing_id`.
+
+    Returns:
+        The review ids, sorted; empty when none names the node.
+
+    Raises:
+        GraphCleanupPersistenceError: the graph database could not be read.
+    """
+    rows = query_rows(graph, _REVIEWS_NAMING_QUERY, {"kind": kind, "node_id": node_id})
+    return tuple(sorted(cast("str", row[0]) for row in rows))
 
 
 def read_role_merged(graph: GraphHandle, *, survivor_id: str, absorbed_id: str) -> bool:

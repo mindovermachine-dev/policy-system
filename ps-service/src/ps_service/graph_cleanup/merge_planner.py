@@ -252,6 +252,7 @@ def _expected(
         absorbed_policy_status=absorbed_policy.status if absorbed_policy else None,
         survivor_policy_id=survivor_policy.id if survivor_policy else None,
         survivor_policy_status=survivor_policy.status if survivor_policy else None,
+        absorbed_review_ids=state.absorbed_review_ids,
     )
 
 

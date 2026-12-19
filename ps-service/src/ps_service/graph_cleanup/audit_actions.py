@@ -38,6 +38,7 @@ __all__ = [
     "OBLIGATION_UNMERGE_ACTION",
     "ROLE_MERGE_ACTION",
     "ROLE_UNMERGE_ACTION",
+    "STALE_NEAR_MISS_REMOVED_ACTION",
     "CapabilityMergeDetails",
     "CapabilityMergeFailedReason",
     "CapabilityReleaseGovernanceDetails",
@@ -48,6 +49,7 @@ __all__ = [
     "ObligationUnmergeDetails",
     "RoleMergeDetails",
     "RoleUnmergeDetails",
+    "StaleNearMissRemovedDetails",
 ]
 
 CAPABILITY_MERGE_ACTION = "capability.merge"
@@ -98,6 +100,9 @@ class CapabilityMergeDetails(AuditDetails):
     reason_code: CapabilityMergeFailedReason | None = None
     # Id of the near-miss `PendingReview` this merge resolves; None for a plain cleanup merge.
     review_id: str | None = None
+    # Ids of the other `PendingReview`s naming the absorbed Capability, deleted by the same group
+    # because the merge leaves them naming a node that no longer exists; empty when none.
+    stale_review_ids: tuple[str, ...] = ()
     # Case 2: the governing policy's status at execution and the ids of every Capability
     # it governed before and after the merge. Absent for case 1 and for an orphan `failed` row.
     policy_id: str | None = None
@@ -230,6 +235,9 @@ class RoleMergeDetails(AuditDetails):
     reason_code: CleanupFailedReason | None = None
     # Id of the near-miss `PendingReview` this merge resolves; None for a plain cleanup merge.
     review_id: str | None = None
+    # Ids of the other Role `PendingReview`s naming the absorbed Role, deleted by the same group
+    # because the merge leaves them naming a node that no longer exists; empty when none.
+    stale_review_ids: tuple[str, ...] = ()
 
 
 register_audit_action(ROLE_MERGE_ACTION, RoleMergeDetails)
@@ -294,3 +302,28 @@ class CapabilitySplitDetails(AuditDetails):
 
 
 register_audit_action(CAPABILITY_SPLIT_ACTION, CapabilitySplitDetails)
+
+
+STALE_NEAR_MISS_REMOVED_ACTION = "near_miss.stale_removed"
+STALE_NEAR_MISS_RESOURCE_TYPE = "near_miss_review"
+"""The resource type of `near_miss.resolve` rows too: the resource id is the review id."""
+
+
+class StaleNearMissRemovedDetails(AuditDetails):
+    """`near_miss.stale_removed`: one review deleted because a side it names no longer exists.
+
+    Written by the system actor with outcome `applied` before the review is deleted.
+
+    Attributes:
+        review_id: Id of the deleted `PendingReview`.
+        kind: The review's kind, the label both its sides must carry to be live.
+        missing_side: Which side does not exist as a node of that kind.
+    """
+
+    review_id: str
+    kind: str
+    missing_side: Literal["incoming", "existing", "both"]
+
+
+register_audit_action(STALE_NEAR_MISS_REMOVED_ACTION, StaleNearMissRemovedDetails)
+register_audit_resource_type(STALE_NEAR_MISS_RESOURCE_TYPE)

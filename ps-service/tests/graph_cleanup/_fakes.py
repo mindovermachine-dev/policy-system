@@ -58,6 +58,8 @@ class ScriptedMergeGraph:
     """Rows the `MergedCapability` marker read finds (1 once the merge has landed)."""
     absorbed_count: int = 0
     """Rows the `Capability` presence read finds for the absorbed id (0 once it was deleted)."""
+    reviews: list[list[object]] = field(default_factory=list)
+    """`[review id]` rows the read of the reviews naming the absorbed Capability finds."""
     read_error: Exception | None = None
     queries: list[tuple[str, dict[str, object] | None]] = field(default_factory=list)
 
@@ -73,6 +75,8 @@ class ScriptedMergeGraph:
             raise AssertionError(message)
         if self.read_error is not None:
             raise self.read_error
+        if "MATCH (r:PendingReview {kind: $kind})" in q:
+            return QueryResult(list(self.reviews))
         if "MergedCapability" in q and "RETURN count(m)" in q:
             return QueryResult([[self.marker_count]])
         if "RETURN count(c)" in q:

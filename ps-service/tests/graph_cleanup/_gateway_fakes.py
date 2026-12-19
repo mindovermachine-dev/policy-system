@@ -36,7 +36,7 @@ from graph_cleanup._fakes import (
     RecordingAuditStore,
 )
 from ps_service.company_merge import pending_review, redirects
-from ps_service.graph_cleanup import baseline_reader, graph_reader
+from ps_service.graph_cleanup import baseline_reader, graph_reader, stale_reviews
 from ps_service.graph_cleanup.dependencies import GraphCleanupDependencies
 from ps_service.graph_gateway.models import MutationGroup, UpsertNode
 
@@ -104,6 +104,8 @@ class CleanupReadGraph:
             graph_reader._ROLE_FOREIGN_BEARERS_QUERY: self._role_foreign_bearers,
             graph_reader._ROLE_DEGREE_QUERY: self._role_degree,
             graph_reader._PENDING_REVIEW_QUERY: self._pending_review,
+            graph_reader._REVIEWS_NAMING_QUERY: self._reviews_naming,
+            stale_reviews._STALE_REVIEWS_QUERY: self._stale_reviews,
             graph_reader._OBLIGATIONS_BY_ROLE_QUERY: self._obligations_by_role,
             graph_reader._POLICY_EXISTS_QUERY: self._policy_exists,
             graph_reader._ROLE_EXISTS_QUERY: self._role_exists,
@@ -230,6 +232,32 @@ class CleanupReadGraph:
         if review is None:
             return []
         return [[review["kind"], review["incoming_id"], review["nearest_existing_id"]]]
+
+    def _reviews_naming(self, params: dict[str, object]) -> list[object]:
+        """The ids of the reviews of one kind naming one node on either side, sorted."""
+        kind, node_id = params["kind"], params["node_id"]
+        return [
+            [review_id]
+            for (label, review_id), review in sorted(self._graph.nodes.items())
+            if label == "PendingReview"
+            and review.get("kind") == kind
+            and node_id in (review.get("incoming_id"), review.get("nearest_existing_id"))
+        ]
+
+    def _stale_reviews(self, _params: dict[str, object]) -> list[object]:
+        """Reviews with a side that is no node of the review's kind: id, kind, both livenesses."""
+        rows: list[object] = []
+        for (label, review_id), review in sorted(self._graph.nodes.items()):
+            if label != "PendingReview":
+                continue
+            kind = review.get("kind")
+            live = [
+                (kind, review.get(key)) in self._graph.nodes
+                for key in ("incoming_id", "nearest_existing_id")
+            ]
+            if not all(live):
+                rows.append([review_id, kind, live[0], live[1]])
+        return rows
 
     def _review_sides(self, label: str) -> Callable[[dict[str, object]], list[object]]:
         """The read of a review's two sides under `label`: liveness and `created_at` of each."""
