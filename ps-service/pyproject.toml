@@ -1,6 +1,6 @@
 [project]
 name = "ps-service"
-version = "14.1.0"
+version = "14.1.1"
 description = "Policy System backend service: EU regulation ingestion, compliance knowledge graph, query interface"
 license = "EUPL-1.2"
 requires-python = ">=3.14"

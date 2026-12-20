@@ -1538,7 +1538,7 @@ wheels = [
 
 [[package]]
 name = "ps-cli"
-version = "14.1.0"
+version = "14.1.1"
 source = { editable = "ps-cli" }
 dependencies = [
     { name = "httpx" },
@@ -1567,7 +1567,7 @@ dev = [{ name = "ps-test-support", editable = "ps-test-support" }]
 
 [[package]]
 name = "ps-service"
-version = "14.1.0"
+version = "14.1.1"
 source = { editable = "ps-service" }
 dependencies = [
     { name = "defusedxml" },
