@@ -503,3 +503,22 @@ runAsGroup: 0
 seccompProfile:
   type: RuntimeDefault
 {{- end }}
+
+{{/*
+PS_SERVICE_FORWARDED_ALLOW_IPS from psService.forwardedAllowIps.
+Input: the root context. Output: the entries joined with commas. Fails the render unless the value
+is a non-empty list of non-empty strings; PS Service checks that each entry is an IP address, a
+CIDR network or a lone "*".
+*/}}
+{{- define "policy-system.forwardedAllowIps" -}}
+{{- $entries := .Values.psService.forwardedAllowIps -}}
+{{- if or (not (kindIs "slice" $entries)) (empty $entries) }}
+{{- fail "psService.forwardedAllowIps must be a non-empty list of IP addresses and CIDR networks, or [\"*\"]." }}
+{{- end }}
+{{- range $entries }}
+{{- if or (not (kindIs "string" .)) (empty .) }}
+{{- fail (printf "psService.forwardedAllowIps entries must be non-empty strings, got %v." .) }}
+{{- end }}
+{{- end }}
+{{- join "," $entries -}}
+{{- end }}

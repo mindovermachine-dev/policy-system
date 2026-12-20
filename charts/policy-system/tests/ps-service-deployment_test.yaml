@@ -934,6 +934,91 @@ tests:
       - failedTemplate:
           errorPattern: psService\.ingestionRuns\.maxInFlight must be at least 1
 
+  # --- #291: request throttling (AC-BI-010) ---
+
+  - it: renders every PS_SERVICE_RATE_LIMIT_* variable with the chart defaults
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name=="PS_SERVICE_RATE_LIMIT_WINDOW_SECONDS")].value
+          value: "60"
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name=="PS_SERVICE_RATE_LIMIT_ADDRESS_REQUESTS")].value
+          value: "1200"
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name=="PS_SERVICE_RATE_LIMIT_PRINCIPAL_REQUESTS")].value
+          value: "600"
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name=="PS_SERVICE_RATE_LIMIT_PRINCIPAL_COSTLY_REQUESTS")].value
+          value: "120"
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name=="PS_SERVICE_RATE_LIMIT_MAX_TRACKED_KEYS")].value
+          value: "10000"
+
+  - it: a zero psService.rateLimit.addressRequests renders 0, which turns that limit off
+    set:
+      psService.rateLimit.addressRequests: 0
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name=="PS_SERVICE_RATE_LIMIT_ADDRESS_REQUESTS")].value
+          value: "0"
+
+  - it: a quoted psService.rateLimit.principalRequests fails the render naming the key
+    set:
+      psService.rateLimit.principalRequests: "600"
+    asserts:
+      - failedTemplate:
+          errorPattern: psService\.rateLimit\.principalRequests must be a whole number
+
+  - it: a negative psService.rateLimit.principalCostlyRequests fails the render naming the key
+    set:
+      psService.rateLimit.principalCostlyRequests: -1
+    asserts:
+      - failedTemplate:
+          errorPattern: psService\.rateLimit\.principalCostlyRequests must be at least 0
+
+  - it: a zero psService.rateLimit.windowSeconds fails the render naming the key
+    set:
+      psService.rateLimit.windowSeconds: 0
+    asserts:
+      - failedTemplate:
+          errorPattern: psService\.rateLimit\.windowSeconds must be at least 1
+
+  - it: a zero psService.rateLimit.maxTrackedKeys fails the render naming the key
+    set:
+      psService.rateLimit.maxTrackedKeys: 0
+    asserts:
+      - failedTemplate:
+          errorPattern: psService\.rateLimit\.maxTrackedKeys must be at least 1
+
+  - it: PS_SERVICE_FORWARDED_ALLOW_IPS joins the default trusted proxies with commas
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name=="PS_SERVICE_FORWARDED_ALLOW_IPS")].value
+          value: "127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7"
+
+  - it: PS_SERVICE_FORWARDED_ALLOW_IPS follows psService.forwardedAllowIps
+    set:
+      psService.forwardedAllowIps:
+        - 10.244.0.0/16
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name=="PS_SERVICE_FORWARDED_ALLOW_IPS")].value
+          value: "10.244.0.0/16"
+
+  - it: an empty psService.forwardedAllowIps fails the render naming the key
+    set:
+      psService.forwardedAllowIps: []
+    asserts:
+      - failedTemplate:
+          errorPattern: psService\.forwardedAllowIps must be a non-empty list
+
+  - it: a psService.forwardedAllowIps that is not a list fails the render naming the key
+    set:
+      psService.forwardedAllowIps: "10.0.0.0/8"
+    asserts:
+      - failedTemplate:
+          errorPattern: psService\.forwardedAllowIps must be a non-empty list
+
   - it: a psService.ingestionRuns.maxInFlight that is not a number fails the render naming the key
     set:
       psService.ingestionRuns.maxInFlight: abc

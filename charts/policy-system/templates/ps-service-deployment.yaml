@@ -288,6 +288,19 @@ spec:
               value: {{ include "policy-system.wholeNumberAtLeast" (dict "value" .Values.psService.query.rowCap "key" "psService.query.rowCap" "minimum" 1) | quote }}
             - name: PS_INGESTIONRUNS_MAX_IN_FLIGHT
               value: {{ include "policy-system.wholeNumberAtLeast" (dict "value" .Values.psService.ingestionRuns.maxInFlight "key" "psService.ingestionRuns.maxInFlight" "minimum" 1) | quote }}
+            {{- $rateLimit := .Values.psService.rateLimit }}
+            - name: PS_SERVICE_RATE_LIMIT_WINDOW_SECONDS
+              value: {{ include "policy-system.wholeNumberAtLeast" (dict "value" $rateLimit.windowSeconds "key" "psService.rateLimit.windowSeconds" "minimum" 1) | quote }}
+            - name: PS_SERVICE_RATE_LIMIT_ADDRESS_REQUESTS
+              value: {{ include "policy-system.wholeNumberAtLeast" (dict "value" $rateLimit.addressRequests "key" "psService.rateLimit.addressRequests" "minimum" 0) | quote }}
+            - name: PS_SERVICE_RATE_LIMIT_PRINCIPAL_REQUESTS
+              value: {{ include "policy-system.wholeNumberAtLeast" (dict "value" $rateLimit.principalRequests "key" "psService.rateLimit.principalRequests" "minimum" 0) | quote }}
+            - name: PS_SERVICE_RATE_LIMIT_PRINCIPAL_COSTLY_REQUESTS
+              value: {{ include "policy-system.wholeNumberAtLeast" (dict "value" $rateLimit.principalCostlyRequests "key" "psService.rateLimit.principalCostlyRequests" "minimum" 0) | quote }}
+            - name: PS_SERVICE_RATE_LIMIT_MAX_TRACKED_KEYS
+              value: {{ include "policy-system.wholeNumberAtLeast" (dict "value" $rateLimit.maxTrackedKeys "key" "psService.rateLimit.maxTrackedKeys" "minimum" 1) | quote }}
+            - name: PS_SERVICE_FORWARDED_ALLOW_IPS
+              value: {{ include "policy-system.forwardedAllowIps" . | quote }}
             - name: PS_CURATEDSOURCE_ALLOW_INSECURE_HTTP
               value: {{ include "policy-system.curatedSourceAllowInsecureHttp" . | quote }}
             {{- if .Values.psService.curatedSource.url }}

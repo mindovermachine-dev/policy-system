@@ -112,10 +112,15 @@ The REST entry layer (`ps-service/src/ps_service/api/`) serves `ReportStatus` (`
 
 From the outermost layer inwards:
 
-1. Metrics. It counts replay-gate 503s, request-size 413s and authentication 401s, always under the route template.
-2. Startup replay gate.
-3. Request size limit. It comes before authentication, so an oversized request costs no token check.
-4. REST authentication.
+1. Proxy headers. It sets the client address and scheme from `X-Forwarded-For` and `X-Forwarded-Proto`, but only for a peer in `PS_SERVICE_FORWARDED_ALLOW_IPS`. uvicorn's own proxy-header handling is off.
+2. Metrics. It counts throttle 429s, replay-gate 503s, request-size 413s and authentication 401s, always under the route template.
+3. Address throttle. It comes before the gate and before authentication, so a flood costs one bucket lookup and no token check.
+4. Startup replay gate.
+5. Request size limit. It comes before authentication, so an oversized request costs no token check.
+6. REST authentication.
+7. Principal throttle. It reads the principal that REST authentication bound.
+
+`/mcp` requests skip REST authentication. The MCP sub-app carries its own principal throttle, as its innermost layer after the MCP SDK's authentication, and it shares the limiters with the REST one. So a user has one budget per route group across REST and MCP.
 
 `/metrics` (Metrics component, `ExposeMetrics`) is exempt from the replay gate and from REST authentication. It is anonymous and in-cluster only, because the chart Ingress has no route for it.
 
@@ -132,12 +137,20 @@ An invalid value for any of these settings stops the process at startup.
 | `PS_SERVICE_GRACEFUL_SHUTDOWN_SECONDS` | Integer `>= 0`, seconds | `10` | How long the server waits for in-flight requests at shutdown |
 | `PS_SERVICE_SHUTDOWN_STOP_BUDGET_SECONDS` | Integer `>= 0`, seconds | `15` | Total time for stopping the Graph Write Gateway's background work |
 | `PS_SERVICE_LOCAL_TEST_BYPASS` | `true` or `false` | `false` | Serves every request without authentication |
+| `PS_SERVICE_RATE_LIMIT_WINDOW_SECONDS` | Integer `> 0`, seconds | `60` | Time in which a rate limit refills completely |
+| `PS_SERVICE_RATE_LIMIT_ADDRESS_REQUESTS` | Integer `>= 0` | `1200` | Requests one client address may send per window; `0` turns it off |
+| `PS_SERVICE_RATE_LIMIT_PRINCIPAL_REQUESTS` | Integer `>= 0` | `600` | Read requests (`GET`, `HEAD`, `OPTIONS`) one principal may send per window; `0` turns it off |
+| `PS_SERVICE_RATE_LIMIT_PRINCIPAL_COSTLY_REQUESTS` | Integer `>= 0` | `120` | Other REST requests and all `/mcp` requests one principal may send per window; `0` turns it off |
+| `PS_SERVICE_RATE_LIMIT_MAX_TRACKED_KEYS` | Integer `> 0` | `10000` | Most addresses, or principals per route group, one limiter tracks |
+| `PS_SERVICE_FORWARDED_ALLOW_IPS` | `*`, or comma-separated IP addresses and CIDR networks | Loopback and the private ranges | Peers whose forwarding headers are trusted |
 
 The Helm chart does not expose the two re-probe settings or the stop budget.
 
 **Request size limit.** A request whose `Content-Length` is larger is answered 413 before any body is read. A request that streams its body without a `Content-Length` header is counted as it is read, and is answered 413 once it passes the limit. The Helm chart exposes the variable as `psService.maxRequestBodyBytes` and derives the PS Service Ingress body limit from it.
 
 **Upstream response limit.** Every response body that PS Service fetches from Cellar/ELI, the curated-content source, the OIDC issuer (discovery document and signing keys) or Authentik is read only up to this limit. A larger body fails that fetch with the component's own error, whose message names the limit and never the body. `create_app` sets the limit process-wide before the first fetch. The Helm chart exposes the variable as `psService.maxUpstreamResponseBytes`.
+
+**Request throttling.** Each limit is a token bucket per key: a key may use the whole limit at once, then it refills evenly over the window. The address limit keys on the client address; the principal limits key on `(iss, sub)` and the route group. A request over a limit gets `429` with the `rate_limited` error body and a `Retry-After` header, and one `throttling` log entry with outcome `throttled`; the route or tool never runs. `/livez`, `/readyz` and `/metrics` are never throttled. The buckets live in process memory and assume one replica. When a limiter tracks `PS_SERVICE_RATE_LIMIT_MAX_TRACKED_KEYS` keys, a new key replaces the least recently used one only if that one has refilled; otherwise it shares one overflow bucket. So a flood of new keys neither grows memory nor resets a known caller's bucket. A limit set to `0` is off and logs a startup warning. The Helm chart exposes the settings as `psService.rateLimit.*` and `psService.forwardedAllowIps`.
 
 **Re-probe interval.** A larger value delays the detection of a recovery. The default is below the chart's readiness `periodSeconds`, so every kubelet poll can probe.
 
@@ -161,7 +174,8 @@ The Helm chart sets the pod's termination grace period to the graceful-shutdown 
 
 | Path | Purpose | Implements |
 |---|---|---|
-| `ps-service/src/ps_service/main.py` | `create_app`, `lifespan`, `/livez`, `/readyz`, `main()`; the replay gate and request-size middleware; the startup and shutdown steps; publishes the recorded readiness and the token verifier on `app.state`; includes the Metrics router and installs the metrics middleware | CheckLiveness, CheckReadiness, ExposeMetrics |
+| `ps-service/src/ps_service/main.py` | `create_app`, `lifespan`, `/livez`, `/readyz`, `main()`; the replay gate and request-size middleware; builds the rate limiters and installs the proxy-header and throttle layers, including the one inside the MCP sub-app; the startup and shutdown steps; publishes the recorded readiness and the token verifier on `app.state`; includes the Metrics router and installs the metrics middleware | CheckLiveness, CheckReadiness, ExposeMetrics |
+| `ps-service/src/ps_service/throttling/` | `TokenBucketLimiter`, `AddressThrottleMiddleware`, `PrincipalThrottleMiddleware`: the request throttle and its `429` | — |
 | `ps-service/src/ps_service/gating_reprobe.py` | `GatingReprobe`: one shared, rate-limited probe per unhealthy gating dependency, on its own thread | CheckReadiness |
 | `ps-service/src/ps_service/state_migrations.py` | The one list of PS state Postgres migration sources, shared with the provisioning command | — |
 | `ps-service/src/ps_service/config.py` | `ServiceConfig`, `load_config`, `INGESTION_REQUIRED_CONFIG_FIELDS`, `missing_ingestion_config_fields` | — |

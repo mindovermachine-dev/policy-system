@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from fastapi.testclient import TestClient
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from metrics._app import auth_enabled_config
 from metrics._scrape import label_values, samples
@@ -12,6 +13,7 @@ from ps_service.main import (
     create_app,
 )
 from ps_service.metrics.http_middleware import MetricsMiddleware
+from ps_service.throttling import AddressThrottleMiddleware
 
 _COUNT = "http_server_request_duration_seconds_count"
 _ROUTE = "http_route"
@@ -35,11 +37,15 @@ def _series_by_route(client: TestClient) -> dict[tuple[str, str, str], float]:
     }
 
 
-def test_metrics_middleware_is_outermost_ahead_of_the_replay_gate() -> None:
+def test_metrics_middleware_sits_inside_proxy_headers_and_ahead_of_throttle_and_gate() -> None:
     app = create_app(auth_enabled_config())
 
-    assert app.user_middleware[0].cls is MetricsMiddleware
-    assert app.user_middleware[1].cls is _ReplayReadGateMiddleware
+    assert [entry.cls for entry in app.user_middleware[:4]] == [
+        ProxyHeadersMiddleware,
+        MetricsMiddleware,
+        AddressThrottleMiddleware,
+        _ReplayReadGateMiddleware,
+    ]
 
 
 def test_a_real_route_is_recorded_under_its_template() -> None:

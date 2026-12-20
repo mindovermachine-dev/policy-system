@@ -61,6 +61,7 @@ See [Status and metrics](../status-and-metrics/) for both probes.
 | `pending_approval_invalid_or_expired` | 404 | The code or state of an `/approvals/{id}/*` call failed verification |
 | `pending_review_not_found` | 404 | A `POST /near-misses/{review_id}/resolve` review id does not exist or was already resolved |
 | `pipeline_stage_failed` | 502 | An ingestion pipeline stage failed and later stages were skipped; `failing_stage` names it |
+| `rate_limited` | 429 | The caller sent more requests than its [rate limit](../service-limits/#request-rate) allows; the `Retry-After` header gives the seconds to wait |
 | `request_body_too_large` | 413 | The request body, by its `Content-Length` or as it is read, exceeds the configured maximum body size |
 | `restore_artifact_rejected` | 422 | A `POST /restorations` artifact failed integrity or schema-version verification |
 | `restore_instrument_id_ambiguous` | 409 | The `instrument_id` matches more than one catalog entry, ignoring letter case |
@@ -85,6 +86,9 @@ An MCP tool that fails returns a text result in this form:
 ```text
 error[<code>]: <message>
 ```
+
+An `/mcp` request over the [rate limit](../service-limits/#request-rate) is refused before it reaches a tool: it
+gets the HTTP `429` REST error body with the code `rate_limited` and a `Retry-After` header, not a tool result.
 
 The code is the REST code of the same error when it has one, for example
 `error[access_denied]: ...`. An error with no REST code uses one of the codes below. An unexpected error returns

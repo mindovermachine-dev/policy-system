@@ -26,7 +26,9 @@ from fastapi import FastAPI, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from starlette.datastructures import Headers
+from starlette.middleware import Middleware
 from starlette.requests import Request
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from ps_service.api.enrolment_done import ENROLMENT_DONE_PATH
 from ps_service.api.error_handlers import (
@@ -115,6 +117,16 @@ from ps_service.state_migrations import (
     GRAPH_GATEWAY_MIGRATION_SOURCE,
     ORDINARY_STATE_MIGRATION_SOURCES,
 )
+from ps_service.throttling import (
+    AddressThrottleMiddleware,
+    PrincipalLimiters,
+    PrincipalThrottleMiddleware,
+    TokenBucketLimiter,
+    mcp_principal,
+    mcp_route_group,
+    rest_principal,
+    rest_route_group,
+)
 from ps_service.upstream_response import configure_max_response_bytes
 
 if TYPE_CHECKING:
@@ -122,9 +134,11 @@ if TYPE_CHECKING:
 
     import psycopg
     from psycopg.rows import TupleRow
+    from starlette.applications import Starlette
     from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
     from ps_service.auth.models import AuthContext
+    from ps_service.config import RateLimitSettings
     from ps_service.graph_gateway.models import StartupReplayReport
     from ps_service.ingestion.graph_submission import GroupSubmitter
     from ps_service.metrics import MetricsHandle
@@ -1203,15 +1217,35 @@ def _build_app_metrics(
     return build_metrics(unhealthy_counts=_unhealthy_dependency_counts, pending_entries=pending.get)
 
 
+def _rate_limiter(limit: int, limits: RateLimitSettings) -> TokenBucketLimiter | None:
+    """Build one limiter for `limit` requests per window, or `None` when `limit` is zero (off)."""
+    if limit == 0:
+        return None
+    return TokenBucketLimiter(
+        limit=limit, window_seconds=limits.window_seconds, max_tracked_keys=limits.max_tracked_keys
+    )
+
+
+def _build_principal_limiters(limits: RateLimitSettings) -> PrincipalLimiters:
+    """Build the per-principal limiters that the REST and MCP throttle layers share."""
+    return PrincipalLimiters(
+        default=_rate_limiter(limits.principal_requests, limits),
+        costly=_rate_limiter(limits.principal_costly_requests, limits),
+    )
+
+
 def _add_http_middleware(
     app: FastAPI,
     verifier: PsTokenVerifier | None,
     auth_context: AuthContext | None,
-    max_request_body_bytes: int,
+    config: ServiceConfig,
     metrics: MetricsHandle,
-    public_url: str | None,
+    principal_limiters: PrincipalLimiters,
 ) -> None:
-    """Wire the four HTTP middleware layers; the last one added is the outermost.
+    """Wire the HTTP middleware layers; the last one added is the outermost.
+
+    From the outermost inwards: proxy headers, metrics, address throttle, replay gate, request
+    size, REST authentication, principal throttle.
 
     Args:
         app: The application to add the middleware to.
@@ -1219,30 +1253,82 @@ def _add_http_middleware(
             bypass is active.
         auth_context: Resolved authentication settings for `RestAuthMiddleware`; `None` when the
             bypass is active.
-        max_request_body_bytes: The largest accepted `Content-Length`, in bytes.
+        config: Supplies the request body limit, the public URL named in the 401 challenge, the
+            address rate limit and the trusted proxies.
         metrics: The app's metrics handle; its request-duration instrument feeds
             `MetricsMiddleware`.
-        public_url: The configured public origin the 401 challenge names, or `None`.
+        principal_limiters: The per-principal limiters, shared with the MCP sub-app's layer.
     """
+    # Added first, so innermost: it reads the principal `RestAuthMiddleware` binds, and an
+    # unauthenticated request never reaches it (the address throttle counted it already).
+    app.add_middleware(
+        PrincipalThrottleMiddleware,
+        limiters=principal_limiters,
+        principal_of=rest_principal,
+        route_group_of=rest_route_group,
+    )
     # `RestAuthMiddleware` is added *before* `_MaxBodySizeMiddleware` so the latter runs first of
     # the two: `add_middleware` makes the most-recently-added call the outermost, so an oversized
     # request gets a cheap 413 on its `Content-Length` header before any JWT/RSA verification work
     # happens -- there is no data dependency the other way (the size check never reads
     # `Authorization`), so this ordering costs nothing and avoids wasted verify work.
     app.add_middleware(
-        RestAuthMiddleware, verifier=verifier, auth_context=auth_context, public_url=public_url
+        RestAuthMiddleware,
+        verifier=verifier,
+        auth_context=auth_context,
+        public_url=config.public_url,
     )
-    app.add_middleware(_MaxBodySizeMiddleware, max_bytes=max_request_body_bytes)
-    # Added last, so outermost: a gated request is answered before any size check or JWT work,
-    # and tells an unauthenticated caller nothing beyond "not ready".
+    app.add_middleware(_MaxBodySizeMiddleware, max_bytes=config.max_request_body_bytes)
+    # Added after the size check, so outside it: a gated request is answered before any size
+    # check or JWT work, and tells an unauthenticated caller nothing beyond "not ready".
     app.add_middleware(_ReplayReadGateMiddleware)
-    # Added after the gate, so outermost of all: the gate's 503, the size check's 413 and the
+    # Outside the gate: a flood is refused at the cost of one bucket lookup, before the gate, the
+    # size check or any token check, also while the startup replay runs.
+    app.add_middleware(
+        AddressThrottleMiddleware,
+        limiter=_rate_limiter(config.rate_limits.address_requests, config.rate_limits),
+    )
+    # Outside the throttle: the throttle's 429, the gate's 503, the size check's 413 and the
     # authentication 401 are counted too, each under its route template (or the fixed unmatched
     # value), never the raw path.
     app.add_middleware(
         MetricsMiddleware,
         histogram=metrics.histogram(REQUEST_DURATION),
         router=app.router,
+    )
+    # Outermost of all: every layer, the routes and the access log see the client address and
+    # scheme resolved from forwarding headers, which are read only from the trusted proxies.
+    app.add_middleware(
+        ProxyHeadersMiddleware,
+        trusted_hosts=list(config.forwarded_allow_ips),
+    )
+
+
+def _install_mcp_principal_throttle(
+    mcp_asgi_app: Starlette, principal_limiters: PrincipalLimiters
+) -> None:
+    """Add the principal throttle inside the MCP sub-app, after the SDK's authentication.
+
+    Appended to `user_middleware`, so it is the innermost layer and runs after the SDK's
+    `AuthenticationMiddleware` has bound `scope["user"]`, which is where the verified principal of
+    an `/mcp` request becomes known. Starlette builds the middleware stack on the first request,
+    so this must run before the app serves anything. `add_middleware` cannot be used: it inserts
+    at the outermost position.
+
+    Args:
+        mcp_asgi_app: The MCP Streamable HTTP sub-app, not yet started.
+        principal_limiters: The per-principal limiters shared with the REST layer.
+
+    Side Effects:
+        Mutates `mcp_asgi_app.user_middleware`.
+    """
+    mcp_asgi_app.user_middleware.append(
+        Middleware(
+            PrincipalThrottleMiddleware,
+            limiters=principal_limiters,
+            principal_of=mcp_principal,
+            route_group_of=mcp_route_group,
+        )
     )
 
 
@@ -1264,10 +1350,12 @@ def _wire_http_surface(app: FastAPI) -> None:
 def _emit_startup_warnings(config: ServiceConfig) -> None:
     """Log one warning for each unsafe-looking setting the process starts with.
 
-    Covers a non-loopback bind, an active local-test bypass, and an exposed deployment that
+    Covers a non-loopback bind, an active local-test bypass, an exposed deployment that
     configures no Passkey Signing allowed origins (so the relying party follows each request's
-    `Host`). Nothing is raised; the entries only make the condition visible to an operator.
+    `Host`), and each rate limit set to zero (off). Nothing is raised; the entries only make the
+    condition visible to an operator.
     """
+    _emit_disabled_rate_limit_warnings(config)
     if not _is_loopback(config.host):
         emit_log_entry(
             component="entrypoint",
@@ -1289,6 +1377,25 @@ def _emit_startup_warnings(config: ServiceConfig) -> None:
             outcome="warning",
             extra={"allowed_origins_configured": False},
         )
+
+
+_RATE_LIMIT_VARIABLES: tuple[tuple[str, str], ...] = (
+    ("address_requests", "PS_SERVICE_RATE_LIMIT_ADDRESS_REQUESTS"),
+    ("principal_requests", "PS_SERVICE_RATE_LIMIT_PRINCIPAL_REQUESTS"),
+    ("principal_costly_requests", "PS_SERVICE_RATE_LIMIT_PRINCIPAL_COSTLY_REQUESTS"),
+)
+
+
+def _emit_disabled_rate_limit_warnings(config: ServiceConfig) -> None:
+    """Log one warning naming each rate limit variable that is set to zero, which turns it off."""
+    for field_name, variable in _RATE_LIMIT_VARIABLES:
+        if getattr(config.rate_limits, field_name) == 0:
+            emit_log_entry(
+                component="entrypoint",
+                action="startup",
+                outcome="warning",
+                extra={"rate_limit_disabled": variable},
+            )
 
 
 def _require_complete_startup_config(config: ServiceConfig) -> None:
@@ -1494,14 +1601,16 @@ def create_app(
     verifier = PsTokenVerifier(auth_context) if auth_context is not None else None
     _publish_status_sources(app, verifier)
     metrics = app.state.metrics = _build_app_metrics(config, pending_entries)
-    _add_http_middleware(
-        app, verifier, auth_context, config.max_request_body_bytes, metrics, config.public_url
-    )
+    # One set per app, shared by the REST and MCP layers, so a principal has one budget per
+    # route group across both surfaces.
+    principal_limiters = _build_principal_limiters(config.rate_limits)
+    _add_http_middleware(app, verifier, auth_context, config, metrics, principal_limiters)
     _wire_http_surface(app)
 
     mcp_asgi_app = build_streamable_http_app(
         server=server, host=config.host, verifier=verifier, auth_context=auth_context
     )
+    _install_mcp_principal_throttle(mcp_asgi_app, principal_limiters)
     app.mount(MCP_HTTP_MOUNT_PATH, mcp_asgi_app)
 
     async def livez() -> dict[str, str]:
@@ -1624,9 +1733,8 @@ def main() -> None:
         host=config.host,
         port=config.port,
         timeout_graceful_shutdown=config.graceful_shutdown_seconds,
-        # Behind the Ingress the pod only sees plain HTTP from the proxy's pod IP. Trusting its
-        # X-Forwarded-Proto makes request.url.scheme `https`, which the protected-resource
-        # metadata advertises. Only the scheme/client address are affected.
-        proxy_headers=True,
-        forwarded_allow_ips="*",
+        # The app resolves forwarding headers itself (`ProxyHeadersMiddleware` in
+        # `_add_http_middleware`, trusting `config.forwarded_allow_ips` only), so uvicorn must not
+        # rewrite the client address first.
+        proxy_headers=False,
     )

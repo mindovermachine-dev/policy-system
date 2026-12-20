@@ -8,6 +8,7 @@ rather than letting components independently read `os.environ`.
 
 from __future__ import annotations
 
+import ipaddress
 import math
 import os
 from dataclasses import dataclass, field
@@ -45,6 +46,22 @@ _DEFAULT_READY_REPROBE_DEADLINE_SECONDS = 3.0
 _DEFAULT_QUERY_ROW_CAP = 1000
 _DEFAULT_GRAPH_DRIFT_CHECK_INTERVAL_SECONDS = 3600
 _DEFAULT_INGESTION_RUNS_MAX_IN_FLIGHT = 1
+_DEFAULT_RATE_LIMIT_WINDOW_SECONDS = 60
+_DEFAULT_RATE_LIMIT_ADDRESS_REQUESTS = 1200
+_DEFAULT_RATE_LIMIT_PRINCIPAL_REQUESTS = 600
+_DEFAULT_RATE_LIMIT_PRINCIPAL_COSTLY_REQUESTS = 120
+_DEFAULT_RATE_LIMIT_MAX_TRACKED_KEYS = 10_000
+# Loopback and the private address ranges, where an in-cluster ingress controller or Gateway data
+# plane sits. Forwarding headers from any other peer are ignored.
+_DEFAULT_FORWARDED_ALLOW_IPS: tuple[str, ...] = (
+    "127.0.0.1",
+    "::1",
+    "10.0.0.0/8",
+    "172.16.0.0/12",
+    "192.168.0.0/16",
+    "fc00::/7",
+)
+_FORWARDED_ALLOW_ALL = "*"
 # This repo's own public GitHub remote, `raw.githubusercontent.com`-served, at the default
 # branch's `curated-content/` tree -- the same layout `ps_cli.catalog_repo` reads locally
 # (`{base}/catalog.json`, `{base}/{instrument_id}/manifest.json` etc.).
@@ -56,6 +73,36 @@ _DEFAULT_CURATED_SOURCE_BASE_URL = (
 # active. Colocated with the bypass flag since it is a fact *about* the bypass concept, not a
 # variable.
 LOCAL_TEST_PRINCIPAL_ID: Final = "local-test-bypass"
+
+
+@dataclass(frozen=True)
+class RateLimitSettings:
+    """Request throttling limits, read by the process harness to build the limiters.
+
+    Each limit is a token bucket: up to that many requests in a burst, refilled evenly over
+    `window_seconds`. Zero turns that limit off. The limiters live in process memory, so the
+    limits assume one PS Service replica.
+
+    Attributes:
+        window_seconds: Time in which a bucket refills completely
+            (`PS_SERVICE_RATE_LIMIT_WINDOW_SECONDS`); positive, default 60.
+        address_requests: Requests one client address may send per window, before any token
+            check (`PS_SERVICE_RATE_LIMIT_ADDRESS_REQUESTS`); not negative, default 1200.
+        principal_requests: Read requests (GET, HEAD, OPTIONS) one verified principal may send
+            per window (`PS_SERVICE_RATE_LIMIT_PRINCIPAL_REQUESTS`); not negative, default 600.
+        principal_costly_requests: Other REST requests and all `/mcp` requests one verified
+            principal may send per window (`PS_SERVICE_RATE_LIMIT_PRINCIPAL_COSTLY_REQUESTS`);
+            not negative, default 120.
+        max_tracked_keys: Most addresses, or principals per route group, each limiter tracks
+            at once (`PS_SERVICE_RATE_LIMIT_MAX_TRACKED_KEYS`); positive, default 10000. Keys
+            past it share one overflow bucket.
+    """
+
+    window_seconds: int = _DEFAULT_RATE_LIMIT_WINDOW_SECONDS
+    address_requests: int = _DEFAULT_RATE_LIMIT_ADDRESS_REQUESTS
+    principal_requests: int = _DEFAULT_RATE_LIMIT_PRINCIPAL_REQUESTS
+    principal_costly_requests: int = _DEFAULT_RATE_LIMIT_PRINCIPAL_COSTLY_REQUESTS
+    max_tracked_keys: int = _DEFAULT_RATE_LIMIT_MAX_TRACKED_KEYS
 
 
 class ServiceConfigurationError(Exception):
@@ -157,6 +204,12 @@ class ServiceConfig:
             the periodic check off, default 3600.
         ingestion_runs_max_in_flight: Most ingestion runs executing concurrently in this
             process (`PS_INGESTIONRUNS_MAX_IN_FLIGHT`); positive, default 1.
+        rate_limits: Request throttling limits (`PS_SERVICE_RATE_LIMIT_*`); see
+            `RateLimitSettings`.
+        forwarded_allow_ips: Peers whose `X-Forwarded-For` and `X-Forwarded-Proto` headers are
+            trusted (`PS_SERVICE_FORWARDED_ALLOW_IPS`, comma-separated IP addresses and CIDR
+            networks, or `*` for every peer); default loopback and the private ranges. The
+            client address used for throttling and logging is the last untrusted hop.
         auth_issuer: Expected token issuer (`PS_AUTH_ISSUER`); `None` when unset. With
             `auth_audience`, required unless the local-test bypass is active.
         auth_audience: Expected token audience (`PS_AUTH_AUDIENCE`); `None` when unset.
@@ -252,6 +305,8 @@ class ServiceConfig:
     )
     graph_drift_check_interval_seconds: int = _DEFAULT_GRAPH_DRIFT_CHECK_INTERVAL_SECONDS
     ingestion_runs_max_in_flight: int = _DEFAULT_INGESTION_RUNS_MAX_IN_FLIGHT
+    rate_limits: RateLimitSettings = RateLimitSettings()
+    forwarded_allow_ips: tuple[str, ...] = _DEFAULT_FORWARDED_ALLOW_IPS
     auth_issuer: str | None = None
     auth_audience: str | None = None
     auth_discovery_retry_budget_seconds: int = _DEFAULT_AUTH_DISCOVERY_RETRY_BUDGET_SECONDS
@@ -779,6 +834,97 @@ def _parse_ingestion_runs_max_in_flight(raw: str) -> int:
         message = f"PS_INGESTIONRUNS_MAX_IN_FLIGHT must be positive, got {max_in_flight}"
         raise ServiceConfigurationError(message)
     return max_in_flight
+
+
+def _parse_positive_int(raw: str, *, env_var_name: str) -> int:
+    """Parse a whole number of at least 1, failing closed on any bad value.
+
+    Args:
+        raw: The raw environment value.
+        env_var_name: Variable name, quoted in the error message.
+
+    Returns:
+        The value; always at least 1.
+
+    Raises:
+        ServiceConfigurationError: The value is not an integer or is below 1.
+    """
+    value = _parse_non_negative_int(raw, env_var_name=env_var_name)
+    if value == 0:
+        message = f"{env_var_name} must be positive, got 0"
+        raise ServiceConfigurationError(message)
+    return value
+
+
+def _load_rate_limits() -> RateLimitSettings:
+    """Read the `PS_SERVICE_RATE_LIMIT_*` variables, defaulting each when unset.
+
+    Returns:
+        The resolved limits.
+
+    Raises:
+        ServiceConfigurationError: A variable is not a whole number, a limit is negative, or the
+            window or the tracked-key cap is not positive.
+    """
+
+    def read(name: str, default: int) -> str:
+        return os.environ.get(f"PS_SERVICE_RATE_LIMIT_{name}", str(default))
+
+    return RateLimitSettings(
+        window_seconds=_parse_positive_int(
+            read("WINDOW_SECONDS", _DEFAULT_RATE_LIMIT_WINDOW_SECONDS),
+            env_var_name="PS_SERVICE_RATE_LIMIT_WINDOW_SECONDS",
+        ),
+        address_requests=_parse_non_negative_int(
+            read("ADDRESS_REQUESTS", _DEFAULT_RATE_LIMIT_ADDRESS_REQUESTS),
+            env_var_name="PS_SERVICE_RATE_LIMIT_ADDRESS_REQUESTS",
+        ),
+        principal_requests=_parse_non_negative_int(
+            read("PRINCIPAL_REQUESTS", _DEFAULT_RATE_LIMIT_PRINCIPAL_REQUESTS),
+            env_var_name="PS_SERVICE_RATE_LIMIT_PRINCIPAL_REQUESTS",
+        ),
+        principal_costly_requests=_parse_non_negative_int(
+            read("PRINCIPAL_COSTLY_REQUESTS", _DEFAULT_RATE_LIMIT_PRINCIPAL_COSTLY_REQUESTS),
+            env_var_name="PS_SERVICE_RATE_LIMIT_PRINCIPAL_COSTLY_REQUESTS",
+        ),
+        max_tracked_keys=_parse_positive_int(
+            read("MAX_TRACKED_KEYS", _DEFAULT_RATE_LIMIT_MAX_TRACKED_KEYS),
+            env_var_name="PS_SERVICE_RATE_LIMIT_MAX_TRACKED_KEYS",
+        ),
+    )
+
+
+def _parse_forwarded_allow_ips(raw: str | None) -> tuple[str, ...]:
+    """Parse `PS_SERVICE_FORWARDED_ALLOW_IPS`, failing closed on any entry that is not an address.
+
+    Unset resolves to the default (loopback and the private ranges). Otherwise the value is a
+    comma-separated list of IP addresses and CIDR networks, or `*` alone to trust every peer.
+
+    Args:
+        raw: The raw environment value, or `None` when unset.
+
+    Returns:
+        The trusted peers, each stripped of surrounding whitespace.
+
+    Raises:
+        ServiceConfigurationError: The value is empty, mixes `*` with other entries, or holds an
+            entry that is neither an IP address nor a CIDR network.
+    """
+    if raw is None:
+        return _DEFAULT_FORWARDED_ALLOW_IPS
+    entries = tuple(entry.strip() for entry in raw.split(","))
+    if entries == (_FORWARDED_ALLOW_ALL,):
+        return entries
+    for entry in entries:
+        try:
+            ipaddress.ip_network(entry, strict=False)
+        except ValueError as exc:
+            message = (
+                "PS_SERVICE_FORWARDED_ALLOW_IPS must be '*' or comma-separated IP addresses and "
+                f"CIDR networks, got {raw!r}"
+            )
+            raise ServiceConfigurationError(message) from exc
+    return entries
 
 
 def _parse_local_test_bypass(raw: str | None) -> bool:
@@ -1359,6 +1505,10 @@ def load_config() -> ServiceConfig:
             os.environ.get(
                 "PS_INGESTIONRUNS_MAX_IN_FLIGHT", str(_DEFAULT_INGESTION_RUNS_MAX_IN_FLIGHT)
             )
+        ),
+        rate_limits=_load_rate_limits(),
+        forwarded_allow_ips=_parse_forwarded_allow_ips(
+            os.environ.get("PS_SERVICE_FORWARDED_ALLOW_IPS")
         ),
         auth_issuer=auth_issuer,
         auth_audience=auth_audience,

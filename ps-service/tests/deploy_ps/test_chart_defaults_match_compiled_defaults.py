@@ -174,3 +174,27 @@ def test_default_ready_reprobe_deadline_is_below_the_chart_readiness_timeout() -
     timeout_seconds = cast("int", readiness["timeoutSeconds"])
 
     assert _compiled_defaults().ready_reprobe_deadline_seconds < timeout_seconds
+
+
+def test_chart_default_rate_limits_match_load_config_defaults(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    rate_limit = _ps_service_section("rateLimit")
+    limits = _load_config_defaults(monkeypatch).rate_limits
+
+    assert rate_limit == {
+        "windowSeconds": limits.window_seconds,
+        "addressRequests": limits.address_requests,
+        "principalRequests": limits.principal_requests,
+        "principalCostlyRequests": limits.principal_costly_requests,
+        "maxTrackedKeys": limits.max_tracked_keys,
+    }
+
+
+def test_chart_default_forwarded_allow_ips_match_load_config_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    assert (
+        tuple(cast("list[str]", _ps_service_values()["forwardedAllowIps"]))
+        == _load_config_defaults(monkeypatch).forwarded_allow_ips
+    )
