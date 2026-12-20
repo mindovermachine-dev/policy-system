@@ -1445,6 +1445,18 @@ spec:
               value: "1000"
             - name: PS_INGESTIONRUNS_MAX_IN_FLIGHT
               value: "1"
+            - name: PS_SERVICE_RATE_LIMIT_WINDOW_SECONDS
+              value: "60"
+            - name: PS_SERVICE_RATE_LIMIT_ADDRESS_REQUESTS
+              value: "1200"
+            - name: PS_SERVICE_RATE_LIMIT_PRINCIPAL_REQUESTS
+              value: "600"
+            - name: PS_SERVICE_RATE_LIMIT_PRINCIPAL_COSTLY_REQUESTS
+              value: "120"
+            - name: PS_SERVICE_RATE_LIMIT_MAX_TRACKED_KEYS
+              value: "10000"
+            - name: PS_SERVICE_FORWARDED_ALLOW_IPS
+              value: "127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7"
             - name: PS_CURATEDSOURCE_ALLOW_INSECURE_HTTP
               value: "false"
             - name: PS_AUTH_DISCOVERY_RETRY_BUDGET_SECONDS

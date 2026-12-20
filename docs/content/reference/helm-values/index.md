@@ -74,6 +74,12 @@ Do not set `isProductionProfile` to `false` on a production installation. That t
 | `psService.waitForPostgres.timeoutSeconds` | `300` | How long the `wait-for-postgres` init container waits for PS Postgres to accept connections before it fails |
 | `psService.waitForFalkordb.timeoutSeconds` | `900` | How long the `wait-for-falkordb` init container waits for FalkorDB to answer as Valkey before it fails |
 | `psService.networkPolicy.ingressFrom` | `[]` | Sources that the [NetworkPolicy of PS Service](../production-security/#network-policies) admits on TCP 8000, as NetworkPolicy `from` peers. Empty admits every source on that port. |
+| `psService.forwardedAllowIps` | loopback and the private ranges | `PS_SERVICE_FORWARDED_ALLOW_IPS`: the peers whose `X-Forwarded-For` and `X-Forwarded-Proto` headers PS Service trusts, as a list of IP addresses and CIDR networks, or `["*"]`. See [Request rate](../service-limits/#request-rate). |
+| `psService.rateLimit.windowSeconds` | `60` | `PS_SERVICE_RATE_LIMIT_WINDOW_SECONDS`: the time in which a rate limit refills completely. At least 1. |
+| `psService.rateLimit.addressRequests` | `1200` | `PS_SERVICE_RATE_LIMIT_ADDRESS_REQUESTS`: the most requests from one client address per window. `0` turns it off. |
+| `psService.rateLimit.principalRequests` | `600` | `PS_SERVICE_RATE_LIMIT_PRINCIPAL_REQUESTS`: the most read requests from one user per window. `0` turns it off. |
+| `psService.rateLimit.principalCostlyRequests` | `120` | `PS_SERVICE_RATE_LIMIT_PRINCIPAL_COSTLY_REQUESTS`: the most other REST requests and `/mcp` requests from one user per window. `0` turns it off. |
+| `psService.rateLimit.maxTrackedKeys` | `10000` | `PS_SERVICE_RATE_LIMIT_MAX_TRACKED_KEYS`: the most client addresses, or users per limit, tracked at once. At least 1. |
 
 `/metrics` is anonymous and on the same port as the service. The chart Ingress never routes it, but a `NodePort` Service or
 your own Ingress publishes it.
@@ -146,6 +152,7 @@ The host alias lets the evaluator's PS Service reach Authentik at the same addre
 - `psService.query.timeoutMs`, `psService.query.rowCap`, `psService.ingestionRuns.maxInFlight` and
   `psService.gracefulShutdownSeconds` must be whole numbers without quotes. Anything else stops the render.
 - `psService.ingestionRuns.maxInFlight` counts per process. It assumes one replica, which the chart sets.
+- The `psService.rateLimit.*` values must be whole numbers without quotes, and they count per process too.
 - Never put credentials in `psService.curatedSource.url`. It is stored as plain text in the Deployment.
 - To choose the thresholds, see
   [The near-miss list is too long, or a duplicate is missing](../../operate/troubleshooting/#the-near-miss-list-is-too-long-or-a-duplicate-is-missing).

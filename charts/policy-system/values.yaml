@@ -120,6 +120,39 @@ psService:
     # process and assumes replicas: 1. Whole number, 1 or more. A quoted number such as "5000" is
     # refused at render.
     maxInFlight: 1
+  rateLimit:
+    # Request throttling. Each limit is a token bucket: up to that many requests in a burst,
+    # refilled evenly over windowSeconds. A caller over a limit gets 429 with a Retry-After header.
+    # The limits live in process memory and assume replicas: 1. Whole numbers; a quoted number such
+    # as "5000" is refused at render.
+    # Seconds in which a bucket refills completely (PS_SERVICE_RATE_LIMIT_WINDOW_SECONDS); 1 or more.
+    windowSeconds: 60
+    # Requests one client address may send per window, before any token check
+    # (PS_SERVICE_RATE_LIMIT_ADDRESS_REQUESTS); 0 turns it off. Clients behind one NAT or one
+    # egress (for example a hosted MCP connector) share this budget, so keep it well above
+    # principalRequests. /livez, /readyz and /metrics are never throttled.
+    addressRequests: 1200
+    # Read requests (GET, HEAD, OPTIONS) one signed-in user may send per window
+    # (PS_SERVICE_RATE_LIMIT_PRINCIPAL_REQUESTS); 0 turns it off.
+    principalRequests: 600
+    # Other REST requests and all /mcp requests one signed-in user may send per window
+    # (PS_SERVICE_RATE_LIMIT_PRINCIPAL_COSTLY_REQUESTS); 0 turns it off.
+    principalCostlyRequests: 120
+    # Most client addresses, or users per budget, tracked at once
+    # (PS_SERVICE_RATE_LIMIT_MAX_TRACKED_KEYS); 1 or more. Callers past it share one bucket.
+    maxTrackedKeys: 10000
+  # Peers whose X-Forwarded-For and X-Forwarded-Proto headers PS Service trusts
+  # (PS_SERVICE_FORWARDED_ALLOW_IPS): IP addresses and CIDR networks, or ["*"] for every peer. The
+  # client address used for throttling is the last hop that is not in this list. The default covers
+  # loopback and the private ranges, where an in-cluster ingress controller or Gateway data plane
+  # sits; narrow it to that pod network if other in-cluster callers could forge the header.
+  forwardedAllowIps:
+    - 127.0.0.1
+    - ::1
+    - 10.0.0.0/8
+    - 172.16.0.0/12
+    - 192.168.0.0/16
+    - fc00::/7
   curatedSource:
     # Base URL of the curated-content source (PS_CURATEDSOURCE_URL). Empty means PS Service uses the
     # public curated-content tree, and no env entry is rendered. Must be https:// unless

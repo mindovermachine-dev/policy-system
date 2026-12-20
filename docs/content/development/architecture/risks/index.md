@@ -47,12 +47,6 @@ replaces it there when an operator runs `--rotate-key`. The cluster does not get
 
 **Open.** Automatic rotation is not designed.
 
-### No rate limit
-
-PS Service does not limit how many requests a client sends. Only the number of ingestion runs at the same time has a limit.
-
-**Open.** Needs a decision before PS Service is open to many clients.
-
 ## Quality of the graph
 
 ### A repeated extraction can create duplicates

@@ -68,6 +68,39 @@ PS Service reads the variable at startup, so a change needs a restart. If the va
 Service refuses to start with a `ServiceConfigurationError`. The setting does not affect the `{short}_baseline` and
 `{short}_native` graphs of each instrument.
 
+## Request rate
+
+PS Service limits how fast one caller can send requests. A request over a limit gets `429` with the
+[error code](../error-responses/#rest-error-codes) `rate_limited` and a `Retry-After` header with the seconds to wait.
+PS Service does not run the request.
+
+| Limit | Chart value | Default | Counts |
+| --- | --- | --- | --- |
+| Client address | `psService.rateLimit.addressRequests` | 1200 per window | Every request from one address, before the token is checked |
+| User, reads | `psService.rateLimit.principalRequests` | 600 per window | `GET`, `HEAD` and `OPTIONS` requests of one signed-in user |
+| User, other work | `psService.rateLimit.principalCostlyRequests` | 120 per window | Other REST requests and all `/mcp` requests of one signed-in user, on both surfaces together |
+
+The window is `psService.rateLimit.windowSeconds`, 60 seconds by default. A caller can use a whole limit at once; after
+that the limit refills evenly over the window. `0` turns a limit off, and PS Service logs a warning at startup for each
+limit that is off. `/livez`, `/readyz` and `/metrics` are never limited.
+
+- **One replica.** The counts are kept in the memory of the PS Service process, so the limits assume one replica, which
+  the chart sets. A restart clears them.
+- **Shared addresses.** Clients behind one NAT, or a hosted MCP connector that calls from a few addresses, share the
+  limit of the client address. Keep it well above the user limits.
+- **Client address behind a proxy.** PS Service takes the client address from `X-Forwarded-For` only when the request
+  comes from a peer in `psService.forwardedAllowIps`. The default is loopback and the private ranges, where an
+  in-cluster ingress controller or Gateway sits. If another in-cluster caller could forge the header, narrow the list to
+  the pod network of your ingress controller.
+- **Many callers.** Each limit tracks at most `psService.rateLimit.maxTrackedKeys` addresses or users. When the table is
+  full, new callers share one limit until a tracked caller is idle again, so a flood of new addresses cannot grow memory
+  or reset the limit of a known caller.
+
+Each refused request writes one log entry with the component `throttling`, the outcome `throttled`, the limit
+(`address` or `principal`), the user's `sub` (or `anonymous`) and, for a user limit, `route_group` (`default` or
+`costly`). It never holds a token or an address. The request metric counts the refusal under its route with status
+`429`.
+
 ## Request size
 
 | Setting | Default | Effect |

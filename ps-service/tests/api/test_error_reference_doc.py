@@ -13,6 +13,7 @@ from ps_service.mcp_interface.tool_errors import (
     UNAUTHENTICATED_CODE,
 )
 from ps_service.passkey_signing.outcome_errors import LEGACY_OUTCOME_ERROR_CODE
+from ps_service.throttling import RATE_LIMITED_CODE
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _PAGE = _REPO_ROOT / "docs/content/reference/error-responses/index.md"
@@ -66,6 +67,7 @@ def test_every_rest_error_code_is_listed_with_its_http_status() -> None:
         assert rows.get(entry.code) == str(entry.http_status), entry.code
     assert rows.get(INTERNAL_ERROR_CODE) == "500"
     assert rows.get(UNAUTHENTICATED_CODE) == "401"
+    assert rows.get(RATE_LIMITED_CODE) == "429"
 
 
 def test_every_mcp_only_error_code_is_listed() -> None:

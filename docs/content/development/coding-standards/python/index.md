@@ -242,5 +242,4 @@ These patterns are adapted from the proven shape of the `gh-tt` CLI (a separate,
 
 Not yet coding patterns — each needs a decision before the area it touches ships, tracked here instead of as asides inside the topic sections above.
 
-- **API rate limiting**: Authentication is decided and implemented (generic OIDC bearer-token validation via `ps_service/auth/`, shared by both REST middleware and MCP Interface's `MCPServer(token_verifier=...)` hook; the local-test bypass remains the loopback-only exception). Rate limiting for a network-reachable deployment remains genuinely open and is not addressed by authentication.
 - **PII handling**: ingested content may contain PII (this system explicitly models GDPR). Needs a product/legal decision on retention/logging limits and third-party LLM data-processing terms before ingesting real business data.
