@@ -125,7 +125,8 @@ An invalid value for any of these settings stops the process at startup.
 
 | Variable | Value | Default | Effect |
 |---|---|---|---|
-| `PS_SERVICE_MAX_REQUEST_BODY_BYTES` | Integer `> 0`, bytes | `104857600` (100 MiB) | Largest accepted `Content-Length` of an HTTP request |
+| `PS_SERVICE_MAX_REQUEST_BODY_BYTES` | Integer `> 0`, bytes | `104857600` (100 MiB) | Largest accepted HTTP request body |
+| `PS_SERVICE_MAX_UPSTREAM_RESPONSE_BYTES` | Integer `> 0`, bytes | `104857600` (100 MiB) | Largest response body read from an upstream service |
 | `PS_SERVICE_READY_REPROBE_MIN_INTERVAL_SECONDS` | Finite number `>= 0`, seconds | `5` | Shortest time between the starts of two re-probes of one dependency; `0` removes the limit |
 | `PS_SERVICE_READY_REPROBE_DEADLINE_SECONDS` | Finite number `> 0`, seconds | `3` | How long one `/readyz` poll waits for re-probes, and `/status` for the token check |
 | `PS_SERVICE_GRACEFUL_SHUTDOWN_SECONDS` | Integer `>= 0`, seconds | `10` | How long the server waits for in-flight requests at shutdown |
@@ -134,7 +135,9 @@ An invalid value for any of these settings stops the process at startup.
 
 The Helm chart does not expose the two re-probe settings or the stop budget.
 
-**Request size limit.** A larger request is answered 413 before any body is read. A request that streams a body without a `Content-Length` header is not bounded by this limit. The Helm chart exposes the variable as `psService.maxRequestBodyBytes` and derives the PS Service Ingress body limit from it.
+**Request size limit.** A request whose `Content-Length` is larger is answered 413 before any body is read. A request that streams its body without a `Content-Length` header is counted as it is read, and is answered 413 once it passes the limit. The Helm chart exposes the variable as `psService.maxRequestBodyBytes` and derives the PS Service Ingress body limit from it.
+
+**Upstream response limit.** Every response body that PS Service fetches from Cellar/ELI, the curated-content source, the OIDC issuer (discovery document and signing keys) or Authentik is read only up to this limit. A larger body fails that fetch with the component's own error, whose message names the limit and never the body. `create_app` sets the limit process-wide before the first fetch. The Helm chart exposes the variable as `psService.maxUpstreamResponseBytes`.
 
 **Re-probe interval.** A larger value delays the detection of a recovery. The default is below the chart's readiness `periodSeconds`, so every kubelet poll can probe.
 

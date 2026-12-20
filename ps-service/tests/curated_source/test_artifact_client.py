@@ -54,8 +54,9 @@ class _FakeResponse:
     def __exit__(self, *exc_info: object) -> None:
         return None
 
-    def read(self) -> bytes:
-        return self._body
+    def read(self, amount: int, /) -> bytes:
+        chunk, self._body = self._body[:amount], self._body[amount:]
+        return chunk
 
 
 class _RecordingTransport:

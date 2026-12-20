@@ -12,7 +12,7 @@ import socket
 import subprocess
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Self
 
 import pytest
 import yaml
@@ -21,6 +21,7 @@ from audit._fakes import InMemoryAuditStore
 from invitations._fake_authentik import GROUP_PK, TOKEN, FakeAuthentik, serve
 from ps_service.audit.errors import AuditPersistenceError
 from ps_service.config import ServiceConfig, ServiceConfigurationError
+from ps_service.invitations.errors import OwnerLinkError
 from ps_service.invitations.owner_enrolment import (
     ADMIN_GROUP_NAME,
     BLUEPRINT_NAME,
@@ -32,8 +33,10 @@ from ps_service.invitations.owner_link import (
     collaborators_from_config,
     main,
 )
+from ps_service.upstream_response import configure_max_response_bytes
 
 if TYPE_CHECKING:
+    import urllib.request
     from collections.abc import Callable, Iterator
 
     from ps_service.logging.emitter import LogEmitter
@@ -333,3 +336,45 @@ def test_names_shared_with_the_chart_and_the_deploy_scripts_are_equal() -> None:
     assert yaml.safe_load(metadata.group(1)) == BLUEPRINT_NAME
     assert f"AUTHENTIK_BLUEPRINT_NAME={json.dumps(BLUEPRINT_NAME, ensure_ascii=False)}" in library
     assert f'AUTHENTIK_ADMIN_GROUP_NAME="{ADMIN_GROUP_NAME}"' in library
+
+
+class _OversizedResponse:
+    """An Authentik response whose body is larger than any small upstream limit."""
+
+    def __init__(self) -> None:
+        self._body = b'{"results": [{"username": "secret@example.com"}]}'
+
+    def read(self, amount: int, /) -> bytes:
+        chunk, self._body = self._body[:amount], self._body[amount:]
+        return chunk
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *exc_info: object) -> None:
+        del exc_info
+
+
+def _oversized_transport(
+    request: urllib.request.Request, /, *, timeout: float
+) -> _OversizedResponse:
+    del request, timeout
+    return _OversizedResponse()
+
+
+def test_an_authentik_body_over_the_upstream_limit_is_named_without_its_content() -> None:
+    configure_max_response_bytes(10)
+    admin = AuthentikAdmin(
+        base_url="https://authentik.example.com",
+        token=TOKEN,
+        public_url=PUBLIC_URL,
+        transport=_oversized_transport,
+    )
+
+    with pytest.raises(OwnerLinkError) as raised:
+        admin.call("GET", "/core/users/", doing="looking up the owner")
+
+    assert raised.value.reason_code == "upstream_unreachable"
+    assert "10-byte limit" in str(raised.value)
+    assert "looking up the owner" in str(raised.value)
+    assert "secret" not in str(raised.value)

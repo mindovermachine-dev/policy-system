@@ -97,6 +97,10 @@ psService:
   # whose Content-Length is larger is answered 413 before its body is read. Must be positive. The PS
   # Service Ingress limit (nginx.ingress.kubernetes.io/proxy-body-size) is derived as 1.5 times this.
   maxRequestBodyBytes: 104857600
+  # Largest response body PS Service reads from an upstream service (Cellar/ELI, the curated-content
+  # source, the OIDC issuer, Authentik), in bytes (PS_SERVICE_MAX_UPSTREAM_RESPONSE_BYTES): a larger
+  # body fails that fetch with an error naming the limit. Must be a whole number, 1 or more.
+  maxUpstreamResponseBytes: 104857600
   # Seconds PS Service waits for in-flight requests after SIGTERM (PS_SERVICE_GRACEFUL_SHUTDOWN_SECONDS).
   # Whole number, 0 or more; 0 stops without waiting. The pod's terminationGracePeriodSeconds is
   # derived as this value + 15 (PS Service's default shutdown stop budget for the graph gateway,

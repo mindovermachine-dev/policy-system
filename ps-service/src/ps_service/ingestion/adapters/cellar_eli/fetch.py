@@ -20,6 +20,7 @@ from typing import Protocol, Self
 
 from ps_service.dependency_health import CELLAR_ELI, mark_healthy, mark_unhealthy
 from ps_service.ingestion.adapters.errors import CellarFetchError, CellarNotFoundError
+from ps_service.upstream_response import read_response_body
 
 _RESOURCE_URL = "https://publications.europa.eu/resource/celex/{celex}"
 _CONNECTIVITY_URL = "https://publications.europa.eu/"
@@ -44,12 +45,12 @@ _HTTP_NOT_FOUND = 404
 class _FetchResponse(Protocol):
     """The minimal response shape the fetch functions need.
 
-    A context manager whose `read()` yields the body bytes. It is narrower than
+    A context manager whose `read(amount)` yields up to `amount` body bytes. It is narrower than
     `typing.IO[bytes]` so a lightweight test double satisfies it structurally, and it matches what
     `urllib.request.urlopen` returns (`http.client.HTTPResponse`).
     """
 
-    def read(self) -> bytes: ...
+    def read(self, amount: int, /) -> bytes: ...  # noqa: V107 - protocol parameter names the call contract
     def __enter__(self) -> Self: ...
     def __exit__(self, *exc_info: object) -> None: ...  # noqa: V107 - fixed context-manager exit signature
 
@@ -83,7 +84,8 @@ def _fetch(celex: str, *, headers: dict[str, str], transport: CellarTransport) -
 
     Raises:
         CellarNotFoundError: The service answered 404 for the CELEX.
-        CellarFetchError: The URL is not https, or the request failed for any other reason.
+        CellarFetchError: The URL is not https, the response body is larger than the upstream
+            response limit, or the request failed for any other reason.
     """
     url = _RESOURCE_URL.format(celex=celex)
     if not url.startswith("https://"):
@@ -91,7 +93,7 @@ def _fetch(celex: str, *, headers: dict[str, str], transport: CellarTransport) -
     request = urllib.request.Request(url, headers=headers)  # noqa: S310 -- https scheme enforced by the guard on the line above
     try:
         with transport(request, timeout=_TIMEOUT_SECONDS) as response:
-            body = response.read()
+            body = read_response_body(response)
     except urllib.error.HTTPError as exc:
         if exc.code == _HTTP_NOT_FOUND:
             # The host responded, so this is not an outage and must not mark the dependency
@@ -176,7 +178,7 @@ def check_connectivity(*, transport: CellarTransport = urllib.request.urlopen) -
     request = urllib.request.Request(_CONNECTIVITY_URL, headers=_XHTML_HEADERS)
     try:
         with transport(request, timeout=_TIMEOUT_SECONDS) as response:
-            response.read()
+            read_response_body(response)
     except urllib.error.HTTPError:
         pass
     except Exception as exc:

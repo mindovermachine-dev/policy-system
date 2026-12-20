@@ -24,6 +24,7 @@ import jwt
 from fastapi.concurrency import run_in_threadpool
 from mcp.server.auth.provider import AccessToken
 
+from ps_service.auth.key_set_client import BoundedPyJWKClient
 from ps_service.logging.facade import emit_log_entry
 
 if TYPE_CHECKING:
@@ -106,17 +107,18 @@ class PsTokenVerifier:
         Args:
             auth_context: The resolved OIDC configuration (issuer, audience, `jwks_uri`, allowed
                 algorithms) every token is checked against.
-            jwk_client: Overrides the `jwt.PyJWKClient` built by default (cached key set with a
-                300-second lifespan and no refresh cooldown); the seam tests use because
-                `PyJWKClient` fetches keys with `urllib` directly. `None` builds the default.
+            jwk_client: Overrides the `BoundedPyJWKClient` built by default (cached key set with
+                a 300-second lifespan, no refresh cooldown, and a key-set body bounded by the
+                upstream response limit); the seam tests use because the client fetches keys with
+                `urllib` directly. `None` builds the default.
             emitter: Log emitter for authentication entries; `None` uses the process-wide
                 default emitter.
 
         Side Effects:
-            None at construction: the default `PyJWKClient` fetches keys lazily on first use.
+            None at construction: the default client fetches keys lazily on first use.
         """
         self._auth_context = auth_context
-        self._jwk_client = jwk_client or jwt.PyJWKClient(
+        self._jwk_client = jwk_client or BoundedPyJWKClient(
             auth_context.jwks_uri,
             cache_jwk_set=True,
             lifespan=300,

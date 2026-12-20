@@ -55,8 +55,9 @@ class _Response:
     def __exit__(self, *exc_info: object) -> None:
         return None
 
-    def read(self) -> bytes:
-        return self._body
+    def read(self, amount: int, /) -> bytes:
+        chunk, self._body = self._body[:amount], self._body[amount:]
+        return chunk
 
 
 def _transport_returning(body: bytes) -> Callable[..., _Response]:

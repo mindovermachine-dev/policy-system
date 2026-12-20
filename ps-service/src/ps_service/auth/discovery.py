@@ -16,6 +16,8 @@ import json
 import urllib.request
 from typing import Any, Final, Protocol, Self, cast
 
+from ps_service.upstream_response import read_response_body
+
 _TIMEOUT_SECONDS = 30.0
 _DISCOVERY_PATH = "/.well-known/openid-configuration"
 
@@ -43,15 +45,18 @@ _ASYMMETRIC_ALGORITHMS: Final = frozenset(
 class _DiscoveryResponse(Protocol):
     """The minimal response shape `fetch_discovery_document` needs.
 
-    A context manager whose `read()` yields the body bytes -- deliberately narrower than
+    A context manager whose `read(amount)` yields body bytes -- deliberately narrower than
     `typing.IO[bytes]`, matching what `urllib.request.urlopen` actually returns.
     """
 
-    def read(self) -> bytes:
-        """Read the whole response body.
+    def read(self, amount: int, /) -> bytes:  # noqa: V107 - protocol parameter names the call contract
+        """Read up to `amount` bytes of the response body.
+
+        Args:
+            amount: The most bytes to return; positive.
 
         Returns:
-            The raw body bytes; empty bytes for an empty body.
+            Up to `amount` raw body bytes; empty bytes once the body is exhausted.
 
         Raises:
             OSError: The connection failed while reading.
@@ -142,6 +147,7 @@ def fetch_discovery_document(
         urllib.error.HTTPError: The issuer answered with a non-2xx status.
         urllib.error.URLError: The issuer could not be reached.
         TimeoutError: The issuer did not answer within the timeout.
+        UpstreamResponseTooLargeError: The body is larger than the upstream response limit.
         json.JSONDecodeError: The body is not valid JSON.
         TypeError: The body is valid JSON but not an object.
 
@@ -151,7 +157,7 @@ def fetch_discovery_document(
     url = f"{issuer.rstrip('/')}{_DISCOVERY_PATH}"
     request = urllib.request.Request(url)  # noqa: S310 -- issuer is operator-configured, not user input
     with transport(request, timeout=_TIMEOUT_SECONDS) as response:
-        body = response.read()
+        body = read_response_body(response)
     parsed: object = json.loads(body)
     if not isinstance(parsed, dict):
         raise TypeError(

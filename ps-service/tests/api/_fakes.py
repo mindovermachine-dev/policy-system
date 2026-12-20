@@ -1193,9 +1193,10 @@ class FakeCuratedSourceResponse:
         """Exit the context manager -- nothing to clean up."""
         return
 
-    def read(self) -> bytes:
-        """Return the scripted body."""
-        return self._body
+    def read(self, amount: int, /) -> bytes:
+        """Return the next `amount` bytes of the scripted body; `b""` once it is exhausted."""
+        chunk, self._body = self._body[:amount], self._body[amount:]
+        return chunk
 
 
 class FakeCuratedSourceTransport:

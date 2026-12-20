@@ -17,6 +17,7 @@ from urllib.parse import urlsplit
 
 from ps_service.curated_source.errors import CuratedSourceConfigurationError
 from ps_service.curated_source.source_url import validate_source_url
+from ps_service.upstream_response import DEFAULT_MAX_RESPONSE_BYTES
 
 _DEFAULT_HOST = "127.0.0.1"
 _DEFAULT_PORT = 8000
@@ -30,6 +31,7 @@ _DEFAULT_FALKORDB_GRAPH = "policy_system"
 _DEFAULT_PASSKEY_SIGNING_POSTGRES_PORT = 5432
 _DEFAULT_STATE_POSTGRES_PORT = 5432
 _DEFAULT_MAX_REQUEST_BODY_BYTES = 104_857_600  # 100 MiB
+_DEFAULT_MAX_UPSTREAM_RESPONSE_BYTES = DEFAULT_MAX_RESPONSE_BYTES
 _DEFAULT_AUTH_DISCOVERY_RETRY_BUDGET_SECONDS = 300
 _DEFAULT_QUERY_TIMEOUT_MS = 5000
 _DEFAULT_FALKORDB_CONNECT_TIMEOUT_SECONDS = 5.0
@@ -114,6 +116,10 @@ class ServiceConfig:
         max_request_body_bytes: Largest accepted request body, checked against the
             `Content-Length` header before any body is read
             (`PS_SERVICE_MAX_REQUEST_BODY_BYTES`); positive, default 100 MiB.
+        max_upstream_response_bytes: Largest accepted response body from an upstream service
+            (Cellar/ELI, the curated-content source, the OIDC issuer, Authentik), enforced by
+            `ps_service.upstream_response` (`PS_SERVICE_MAX_UPSTREAM_RESPONSE_BYTES`); positive,
+            default 100 MiB.
         ready_reprobe_min_interval_seconds: Shortest time between the starts of two `/readyz`
             re-probes of the same dependency, in seconds
             (`PS_SERVICE_READY_REPROBE_MIN_INTERVAL_SECONDS`); finite and not negative, default 5.
@@ -228,6 +234,7 @@ class ServiceConfig:
     company_merge_role_review_threshold: float | None = None
     is_local_test_bypass_active: bool = False
     max_request_body_bytes: int = _DEFAULT_MAX_REQUEST_BODY_BYTES
+    max_upstream_response_bytes: int = _DEFAULT_MAX_UPSTREAM_RESPONSE_BYTES
     ready_reprobe_min_interval_seconds: float = _DEFAULT_READY_REPROBE_MIN_INTERVAL_SECONDS
     ready_reprobe_deadline_seconds: float = _DEFAULT_READY_REPROBE_DEADLINE_SECONDS
     shutdown_stop_budget_seconds: int = _DEFAULT_SHUTDOWN_STOP_BUDGET_SECONDS
@@ -475,23 +482,52 @@ def _load_role_review_threshold() -> float | None:
     return _parse_review_threshold(raw, _ROLE_REVIEW_VARIABLE) if raw is not None else None
 
 
-def _parse_max_request_body_bytes(raw: str) -> int:
-    """Parse and range-check `PS_SERVICE_MAX_REQUEST_BODY_BYTES`, failing closed on any bad value.
+def _parse_byte_limit(raw: str, *, env_var_name: str) -> int:
+    """Parse a byte limit, failing closed on any bad value.
 
-    The limit is enforced by `_MaxBodySizeMiddleware` (`main.py`) against
-    the request's `Content-Length` header, before Starlette reads any body
-    bytes. Mirrors `_parse_port`'s exact validation shape (parse, then
-    range-check), but the message names this env var.
+    Used for `PS_SERVICE_MAX_REQUEST_BODY_BYTES` and `PS_SERVICE_MAX_UPSTREAM_RESPONSE_BYTES`.
+
+    Args:
+        raw: The raw environment value.
+        env_var_name: Variable name, quoted in the error message.
+
+    Returns:
+        The limit in bytes; always greater than zero.
+
+    Raises:
+        ServiceConfigurationError: The value is not an integer or is not positive.
     """
     try:
         max_bytes = int(raw)
     except ValueError as exc:
-        message = f"PS_SERVICE_MAX_REQUEST_BODY_BYTES must be an integer, got {raw!r}"
+        message = f"{env_var_name} must be an integer, got {raw!r}"
         raise ServiceConfigurationError(message) from exc
     if max_bytes <= 0:
-        message = f"PS_SERVICE_MAX_REQUEST_BODY_BYTES must be positive, got {max_bytes}"
+        message = f"{env_var_name} must be positive, got {max_bytes}"
         raise ServiceConfigurationError(message)
     return max_bytes
+
+
+def _load_byte_limits() -> tuple[int, int]:
+    """Read the request body and upstream response byte limits, defaulting each when unset.
+
+    Returns:
+        `(max_request_body_bytes, max_upstream_response_bytes)`, both positive.
+
+    Raises:
+        ServiceConfigurationError: Either value is not a positive integer.
+    """
+    max_request_body_bytes = _parse_byte_limit(
+        os.environ.get("PS_SERVICE_MAX_REQUEST_BODY_BYTES", str(_DEFAULT_MAX_REQUEST_BODY_BYTES)),
+        env_var_name="PS_SERVICE_MAX_REQUEST_BODY_BYTES",
+    )
+    max_upstream_response_bytes = _parse_byte_limit(
+        os.environ.get(
+            "PS_SERVICE_MAX_UPSTREAM_RESPONSE_BYTES", str(_DEFAULT_MAX_UPSTREAM_RESPONSE_BYTES)
+        ),
+        env_var_name="PS_SERVICE_MAX_UPSTREAM_RESPONSE_BYTES",
+    )
+    return max_request_body_bytes, max_upstream_response_bytes
 
 
 def _load_auth_discovery_retry_budget_seconds() -> int:
@@ -512,7 +548,7 @@ def _load_auth_discovery_retry_budget_seconds() -> int:
 def _parse_query_timeout_ms(raw: str) -> int:
     """Parse and range-check `PS_QUERY_TIMEOUT_MS`, failing closed on any bad value.
 
-    Mirrors `_parse_max_request_body_bytes`'s exact validation shape (parse,
+    Mirrors `_parse_byte_limit`'s exact validation shape (parse,
     then positivity check), but the message names this env var. Used as the
     FalkorDB-native `timeout=` argument (milliseconds) `execute_cypher_query`
     passes to `graph.query`.
@@ -710,7 +746,7 @@ def _load_connection_bounds(*, query_timeout_ms: int) -> _ConnectionBounds:
 def _parse_query_row_cap(raw: str) -> int:
     """Parse and range-check `PS_QUERY_ROW_CAP`, failing closed on any bad value.
 
-    Mirrors `_parse_max_request_body_bytes`'s exact validation shape (parse,
+    Mirrors `_parse_byte_limit`'s exact validation shape (parse,
     then positivity check), but the message names this env var. Used as the
     maximum number of rows `execute_cypher_query` returns from a single
     Cypher query, truncating any larger result set in Python after
@@ -1132,9 +1168,7 @@ def load_config() -> ServiceConfig:
         os.environ.get("PS_SERVICE_LOCAL_TEST_BYPASS")
     )
 
-    max_request_body_bytes = _parse_max_request_body_bytes(
-        os.environ.get("PS_SERVICE_MAX_REQUEST_BODY_BYTES", str(_DEFAULT_MAX_REQUEST_BODY_BYTES))
-    )
+    max_request_body_bytes, max_upstream_response_bytes = _load_byte_limits()
 
     query_timeout_ms = _parse_query_timeout_ms(
         os.environ.get("PS_QUERY_TIMEOUT_MS", str(_DEFAULT_QUERY_TIMEOUT_MS))
@@ -1283,6 +1317,7 @@ def load_config() -> ServiceConfig:
         company_merge_role_review_threshold=company_merge_role_review_threshold,
         is_local_test_bypass_active=is_local_test_bypass_active,
         max_request_body_bytes=max_request_body_bytes,
+        max_upstream_response_bytes=max_upstream_response_bytes,
         ready_reprobe_min_interval_seconds=_parse_non_negative_seconds(
             os.environ.get(
                 "PS_SERVICE_READY_REPROBE_MIN_INTERVAL_SECONDS",

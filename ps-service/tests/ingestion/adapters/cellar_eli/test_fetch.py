@@ -16,6 +16,7 @@ from ps_service.ingestion.adapters.cellar_eli.fetch import (
     fetch_xhtml,
 )
 from ps_service.ingestion.adapters.errors import CellarFetchError, CellarNotFoundError
+from ps_service.upstream_response import configure_max_response_bytes
 
 
 class _FakeResponse:
@@ -32,8 +33,9 @@ class _FakeResponse:
     def __exit__(self, *exc_info: object) -> None:
         return None
 
-    def read(self) -> bytes:
-        return self._body
+    def read(self, amount: int, /) -> bytes:
+        chunk, self._body = self._body[:amount], self._body[amount:]
+        return chunk
 
 
 class _RecordingTransport:
@@ -253,3 +255,34 @@ def test_fetch_xhtml_live_fetch_of_cra_returns_eli_container_markup() -> None:
 
     assert len(result) > 0
     assert b"eli-container" in result
+
+
+def test_fetch_xhtml_raises_cellar_fetch_error_for_a_body_over_the_upstream_limit() -> None:
+    configure_max_response_bytes(10)
+
+    with pytest.raises(CellarFetchError) as raised:
+        fetch_xhtml("32024R2847", transport=_RecordingTransport(b"<html>secret</html>"))
+
+    assert "10-byte limit" in str(raised.value)
+    assert "32024R2847" in str(raised.value)
+    assert "secret" not in str(raised.value)
+
+
+def test_fetch_xhtml_returns_a_body_of_exactly_the_upstream_limit() -> None:
+    configure_max_response_bytes(10)
+
+    assert fetch_xhtml("32024R2847", transport=_RecordingTransport(b"0123456789")) == b"0123456789"
+
+
+def test_fetch_rdf_raises_cellar_fetch_error_for_a_body_over_the_upstream_limit() -> None:
+    configure_max_response_bytes(10)
+
+    with pytest.raises(CellarFetchError, match="10-byte limit"):
+        fetch_rdf("32024R2847", transport=_RecordingTransport(b"<rdf>secret</rdf>"))
+
+
+def test_check_connectivity_raises_cellar_fetch_error_for_a_body_over_the_upstream_limit() -> None:
+    configure_max_response_bytes(10)
+
+    with pytest.raises(CellarFetchError, match="10-byte limit"):
+        check_connectivity(transport=_RecordingTransport(b"<html>secret</html>"))

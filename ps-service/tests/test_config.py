@@ -1461,3 +1461,42 @@ def test_load_config_rejects_a_raised_query_timeout_above_the_default_socket_tim
 
     assert "PS_FALKORDB_SOCKET_TIMEOUT_SECONDS" in str(excinfo.value)
     assert "PS_QUERY_TIMEOUT_MS" in str(excinfo.value)
+
+
+def test_load_config_defaults_max_upstream_response_bytes_to_100_mebibytes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("PS_SERVICE_MAX_UPSTREAM_RESPONSE_BYTES", raising=False)
+
+    assert load_config().max_upstream_response_bytes == 104_857_600
+
+
+def test_load_config_honors_max_upstream_response_bytes_override(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("PS_SERVICE_MAX_UPSTREAM_RESPONSE_BYTES", "2048")
+
+    assert load_config().max_upstream_response_bytes == 2048
+
+
+@pytest.mark.parametrize(
+    "env_var_name",
+    ["PS_SERVICE_MAX_REQUEST_BODY_BYTES", "PS_SERVICE_MAX_UPSTREAM_RESPONSE_BYTES"],
+)
+@pytest.mark.parametrize(
+    ("raw", "message_tail"),
+    [
+        ("abc", "must be an integer, got 'abc'"),
+        ("0", "must be positive, got 0"),
+        ("-5", "must be positive, got -5"),
+    ],
+)
+def test_byte_limit_settings_reject_a_value_that_is_not_a_positive_integer(
+    env_var_name: str, raw: str, message_tail: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(env_var_name, raw)
+
+    with pytest.raises(ServiceConfigurationError) as raised:
+        load_config()
+
+    assert str(raised.value) == f"{env_var_name} {message_tail}"

@@ -8,11 +8,16 @@ exercise end to end via `TestClient`.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import pytest
 from fastapi.testclient import TestClient
 
 from ps_service.config import ServiceConfig, ServiceConfigurationError, load_config
 from ps_service.main import create_app
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 
 def test_service_config_defaults_max_request_body_bytes_to_100_mebibytes() -> None:
@@ -111,3 +116,37 @@ def test_request_over_the_limit_is_rejected_for_any_route_not_only_ingestions() 
     response = client.post("/restorations", json={"instrument_id": "x" * 200, "padding": "y" * 200})
 
     assert response.status_code == 413
+
+
+def _chunks(*parts: bytes) -> Iterator[bytes]:
+    """Yield `parts` one by one, so the client sends them chunked, without `Content-Length`."""
+    yield from parts
+
+
+def test_streamed_request_over_the_limit_returns_413_with_structured_body() -> None:
+    client = TestClient(create_app(_app_config(max_bytes=10)))
+
+    response = client.post(
+        "/ingestions",
+        content=_chunks(b'{"source": ', b'"catalog", ', b'"celex": "32024R2847"}'),
+        headers={"Content-Type": "application/json"},
+    )
+
+    assert response.status_code == 413
+    body = response.json()
+    assert body["error"]["code"] == "request_body_too_large"
+    assert "run_id" in body
+
+
+def test_streamed_request_at_the_limit_is_not_rejected() -> None:
+    client = TestClient(create_app(_app_config(max_bytes=10)))
+
+    response = client.post(
+        "/ingestions",
+        content=_chunks(b"01234", b"56789"),
+        headers={"Content-Type": "application/json"},
+    )
+
+    # The 10-byte body is not valid JSON, so routing answers with its own error; the point is
+    # that a body of exactly the limit passes the middleware.
+    assert response.status_code != 413

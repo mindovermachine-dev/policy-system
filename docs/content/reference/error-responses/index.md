@@ -61,7 +61,7 @@ See [Status and metrics](../status-and-metrics/) for both probes.
 | `pending_approval_invalid_or_expired` | 404 | The code or state of an `/approvals/{id}/*` call failed verification |
 | `pending_review_not_found` | 404 | A `POST /near-misses/{review_id}/resolve` review id does not exist or was already resolved |
 | `pipeline_stage_failed` | 502 | An ingestion pipeline stage failed and later stages were skipped; `failing_stage` names it |
-| `request_body_too_large` | 413 | The request's `Content-Length` exceeds the configured maximum body size |
+| `request_body_too_large` | 413 | The request body, by its `Content-Length` or as it is read, exceeds the configured maximum body size |
 | `restore_artifact_rejected` | 422 | A `POST /restorations` artifact failed integrity or schema-version verification |
 | `restore_instrument_id_ambiguous` | 409 | The `instrument_id` matches more than one catalog entry, ignoring letter case |
 | `restore_instrument_id_not_found` | 404 | The `instrument_id` matches no catalog entry in any letter case |

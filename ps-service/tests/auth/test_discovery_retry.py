@@ -19,6 +19,7 @@ from ps_service.auth.errors import AuthConfigurationError, AuthDiscoveryError
 from ps_service.auth.models import AuthContext
 from ps_service.auth.startup import resolve_auth_context
 from ps_service.config import ServiceConfig
+from ps_service.upstream_response import configure_max_response_bytes
 
 _ISSUER = "https://issuer.example.com"
 _AUDIENCE = "https://api.example.com"
@@ -67,8 +68,9 @@ class _Response:
     def __exit__(self, *exc_info: object) -> None:
         return None
 
-    def read(self) -> bytes:
-        return self._body
+    def read(self, amount: int, /) -> bytes:
+        chunk, self._body = self._body[:amount], self._body[amount:]
+        return chunk
 
 
 class _FlakyTransport:
@@ -252,3 +254,20 @@ def test_exhausted_budget_sleeps_exactly_the_budget_on_the_injected_clock() -> N
     parameters = inspect.signature(resolve_auth_context).parameters
     assert parameters["sleep"].default is time.sleep
     assert parameters["monotonic"].default is time.monotonic
+
+
+def test_discovery_body_over_the_upstream_limit_fails_startup_naming_the_issuer() -> None:
+    configure_max_response_bytes(10)
+    clock = _FakeClock()
+    transport = _FlakyTransport(_VALID_DOCUMENT, failures=0)
+
+    with pytest.raises(AuthDiscoveryError) as raised:
+        resolve_auth_context(
+            _config(auth_discovery_retry_budget_seconds=0),
+            transport=transport,
+            sleep=clock.sleep,
+            monotonic=clock.monotonic,
+        )
+
+    assert _ISSUER in str(raised.value)
+    assert "10-byte limit" in str(raised.value.__cause__)

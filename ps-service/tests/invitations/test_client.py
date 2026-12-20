@@ -21,6 +21,7 @@ import pytest
 from ps_service.config import ServiceConfig
 from ps_service.invitations.client import InvitationResult, create_invitation
 from ps_service.invitations.errors import AuthentikInvitationError
+from ps_service.upstream_response import configure_max_response_bytes
 
 _TOKEN = "test-authentik-token"
 _BASE_URL = "https://authentik.example.com"
@@ -52,8 +53,9 @@ class _FakeResponse:
     def __exit__(self, *exc_info: object) -> None:
         return None
 
-    def read(self) -> bytes:
-        return self._body
+    def read(self, amount: int, /) -> bytes:
+        chunk, self._body = self._body[:amount], self._body[amount:]
+        return chunk
 
 
 class _RecordingTransport:
@@ -208,3 +210,16 @@ def test_create_invitation_wraps_generic_transport_exception_never_leaking_the_t
         create_invitation(_config(), _EMAIL, transport=transport)
 
     assert _TOKEN not in str(excinfo.value)
+
+
+def test_create_invitation_raises_for_a_body_over_the_upstream_limit() -> None:
+    configure_max_response_bytes(10)
+
+    with pytest.raises(AuthentikInvitationError) as raised:
+        create_invitation(
+            _config(), _EMAIL, transport=_RecordingTransport(b'{"pk": "secret-itoken"}')
+        )
+
+    assert raised.value.reason_code == "upstream_unreachable"
+    assert "10-byte limit" in str(raised.value)
+    assert "secret" not in str(raised.value)

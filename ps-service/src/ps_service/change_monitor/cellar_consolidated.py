@@ -64,6 +64,7 @@ from typing import Protocol, Self, TypeIs
 
 from ps_service.change_monitor.errors import CellarConsolidationQueryError
 from ps_service.dependency_health import CELLAR_ELI, mark_healthy, mark_unhealthy
+from ps_service.upstream_response import read_response_body
 
 _ENDPOINT = "https://publications.europa.eu/webapi/rdf/sparql"
 _TIMEOUT_SECONDS = 30.0
@@ -120,8 +121,8 @@ class ConsolidatedVersionInfo:
 class SparqlResponse(Protocol):
     """The minimal response shape `fetch_consolidated_versions` reads.
 
-    A context manager exposing the HTTP status and a `read()` that yields the
-    body bytes -- deliberately narrower than `typing.IO[bytes]` so a
+    A context manager exposing the HTTP status and a `read(amount)` that yields
+    up to `amount` body bytes -- deliberately narrower than `typing.IO[bytes]` so a
     lightweight test double satisfies it structurally, matching what
     `urllib.request.urlopen` returns (`http.client.HTTPResponse`).
     """
@@ -129,8 +130,8 @@ class SparqlResponse(Protocol):
     status: int
     """The HTTP status code of the response."""
 
-    def read(self) -> bytes:
-        """Return the full response body as bytes."""
+    def read(self, amount: int, /) -> bytes:  # noqa: V107 - protocol parameter names the call contract
+        """Return up to `amount` bytes of the response body; `b""` once it is exhausted."""
         ...
 
     def __enter__(self) -> Self:
@@ -181,7 +182,8 @@ def fetch_consolidated_versions(
     Raises:
         CellarConsolidationQueryError: `base_celex` is malformed or outside
             the legislation sector, the URL is not https, the transport
-            fails, the status is not 200, or the body is not the expected
+            fails, the status is not 200, the body is larger than the
+            upstream response limit, or the body is not the expected
             SPARQL-results JSON shape.
 
     Side Effects:
@@ -217,7 +219,7 @@ def _read_body(
     try:
         with transport(request, timeout=_TIMEOUT_SECONDS) as response:
             status = response.status
-            body = response.read()
+            body = read_response_body(response)
     except Exception as exc:
         mark_unhealthy(CELLAR_ELI, error=exc)
         raise CellarConsolidationQueryError(
