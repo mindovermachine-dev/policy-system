@@ -16,6 +16,7 @@ import pytest
 
 from ps_service.curated_source.errors import CuratedSourceFetchError
 from ps_service.curated_source.http_fetch import fetch_bytes
+from ps_service.upstream_response import configure_max_response_bytes
 
 
 class _FakeResponse:
@@ -30,8 +31,9 @@ class _FakeResponse:
     def __exit__(self, *exc_info: object) -> None:
         return None
 
-    def read(self) -> bytes:
-        return self._body
+    def read(self, amount: int, /) -> bytes:
+        chunk, self._body = self._body[:amount], self._body[amount:]
+        return chunk
 
 
 class _RecordingTransport:
@@ -98,3 +100,15 @@ def test_fetch_bytes_wraps_an_http_error_status_naming_the_url() -> None:
 
     assert "https://example.com/curated-content/catalog.json" in str(excinfo.value)
     assert "404" in str(excinfo.value)
+
+
+def test_fetch_bytes_raises_curated_source_fetch_error_for_a_body_over_the_upstream_limit() -> None:
+    configure_max_response_bytes(10)
+    url = "https://curated.example.com/catalog.json"
+
+    with pytest.raises(CuratedSourceFetchError) as raised:
+        fetch_bytes(url, transport=_RecordingTransport(b'["secret-entry"]'))
+
+    assert "10-byte limit" in str(raised.value)
+    assert url in str(raised.value)
+    assert "secret" not in str(raised.value)

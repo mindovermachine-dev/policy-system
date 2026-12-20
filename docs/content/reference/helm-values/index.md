@@ -69,6 +69,7 @@ Do not set `isProductionProfile` to `false` on a production installation. That t
 | `psService.service.nodePort` | `null` | Node port, used only when the type is `NodePort` |
 | `psService.publicUrl` | `""` | `PS_PUBLIC_URL`: the [public address](#public-address) |
 | `psService.maxRequestBodyBytes` | `104857600` | `PS_SERVICE_MAX_REQUEST_BODY_BYTES`: the [largest request body](../service-limits/#request-size), in bytes. Must be positive. |
+| `psService.maxUpstreamResponseBytes` | `104857600` | `PS_SERVICE_MAX_UPSTREAM_RESPONSE_BYTES`: the [largest upstream response body](../service-limits/#request-size), in bytes. Must be a whole number, 1 or more. |
 | `psService.gracefulShutdownSeconds` | `10` | `PS_SERVICE_GRACEFUL_SHUTDOWN_SECONDS`: how long PS Service waits for running requests after `SIGTERM`. `0` stops at once. |
 | `psService.waitForPostgres.timeoutSeconds` | `300` | How long the `wait-for-postgres` init container waits for PS Postgres to accept connections before it fails |
 | `psService.waitForFalkordb.timeoutSeconds` | `900` | How long the `wait-for-falkordb` init container waits for FalkorDB to answer as Valkey before it fails |

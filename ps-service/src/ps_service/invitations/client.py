@@ -22,6 +22,7 @@ from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Protocol, Self
 
 from ps_service.invitations.errors import AuthentikInvitationError
+from ps_service.upstream_response import UpstreamResponseTooLargeError, read_response_body
 
 if TYPE_CHECKING:
     from ps_service.config import ServiceConfig
@@ -35,15 +36,18 @@ _ENROLLMENT_FLOW_PATH = "/if/flow/ps-invite-enrollment/"
 class _FetchResponse(Protocol):
     """The minimal response shape `create_invitation` needs.
 
-    A context manager whose `read()` yields the body bytes, matching what
+    A context manager whose `read(amount)` yields body bytes, matching what
     `urllib.request.urlopen` actually returns.
     """
 
-    def read(self) -> bytes:
-        """Read the whole response body.
+    def read(self, amount: int, /) -> bytes:  # noqa: V107 - protocol parameter names the call contract
+        """Read up to `amount` bytes of the response body.
+
+        Args:
+            amount: The most bytes to return; positive.
 
         Returns:
-            The raw body bytes; empty bytes for an empty body.
+            Up to `amount` raw body bytes; empty bytes once the body is exhausted.
 
         Raises:
             OSError: The connection failed while reading.
@@ -163,7 +167,8 @@ def create_invitation(
     Raises:
         AuthentikInvitationError: The call failed, with `reason_code` `upstream_http_error`
             (non-2xx status; message names the status), `upstream_unreachable` (DNS, connection,
-            timeout or an unparseable body; message names the exception type) or
+            timeout or an unparseable body, message names the exception type; or a body larger
+            than the upstream response limit, message names the limit) or
             `unexpected_error` (the response has no `pk`). The message never contains the token
             or the raw response body.
 
@@ -189,11 +194,16 @@ def create_invitation(
     )
     try:
         with transport(request, timeout=_TIMEOUT_SECONDS) as response:
-            payload = json.loads(response.read())
+            payload = json.loads(read_response_body(response))
     except urllib.error.HTTPError as exc:
         raise AuthentikInvitationError(
             f"Authentik invitation request failed: HTTP {exc.code}",
             reason_code="upstream_http_error",
+        ) from exc
+    except UpstreamResponseTooLargeError as exc:
+        raise AuthentikInvitationError(
+            f"Authentik invitation response exceeds the {exc.max_bytes}-byte limit",
+            reason_code="upstream_unreachable",
         ) from exc
     except Exception as exc:
         raise AuthentikInvitationError(

@@ -15,6 +15,7 @@ import urllib.request
 from typing import Protocol, Self
 
 from ps_service.curated_source.errors import CuratedSourceFetchError
+from ps_service.upstream_response import read_response_body
 
 _TIMEOUT_SECONDS = 30.0
 _USER_AGENT = "ps-service-curated-source/0.1 (+https://github.com/)"
@@ -23,11 +24,11 @@ _USER_AGENT = "ps-service-curated-source/0.1 (+https://github.com/)"
 class _FetchResponse(Protocol):
     """The minimal response shape `fetch_bytes` needs.
 
-    A context manager whose `read()` yields the body bytes, which is what
+    A context manager whose `read(amount)` yields up to `amount` body bytes, which is what
     `urllib.request.urlopen` returns.
     """
 
-    def read(self) -> bytes: ...
+    def read(self, amount: int, /) -> bytes: ...  # noqa: V107 - protocol parameter names the call contract
     def __enter__(self) -> Self: ...
     def __exit__(self, *exc_info: object) -> None: ...  # noqa: V107 - fixed context-manager exit signature
 
@@ -69,7 +70,8 @@ def fetch_bytes(url: str, *, transport: CuratedSourceTransport = urllib.request.
 
     Raises:
         CuratedSourceFetchError: The request failed for any reason (DNS, connection refused,
-            timeout, a non-2xx HTTP status). The message always names `url`.
+            timeout, a non-2xx HTTP status, a body larger than the upstream response limit). The
+            message always names `url`.
 
     Side Effects:
         One outbound HTTP GET with a fixed User-Agent and a 30 second timeout.
@@ -77,7 +79,7 @@ def fetch_bytes(url: str, *, transport: CuratedSourceTransport = urllib.request.
     request = urllib.request.Request(url, headers={"User-Agent": _USER_AGENT})  # noqa: S310 -- caller validates the http(s) scheme before this is ever reached
     try:
         with transport(request, timeout=_TIMEOUT_SECONDS) as response:
-            return response.read()
+            return read_response_body(response)
     except urllib.error.HTTPError as exc:
         raise CuratedSourceFetchError(
             f"fetch failed for curated source {url!r}: HTTP {exc.code} {exc.reason}"

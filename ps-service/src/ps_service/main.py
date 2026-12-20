@@ -115,13 +115,14 @@ from ps_service.state_migrations import (
     GRAPH_GATEWAY_MIGRATION_SOURCE,
     ORDINARY_STATE_MIGRATION_SOURCES,
 )
+from ps_service.upstream_response import configure_max_response_bytes
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncGenerator, Callable
+    from collections.abc import AsyncGenerator, Awaitable, Callable
 
     import psycopg
     from psycopg.rows import TupleRow
-    from starlette.types import ASGIApp, Receive, Scope, Send
+    from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
     from ps_service.auth.models import AuthContext
     from ps_service.graph_gateway.models import StartupReplayReport
@@ -147,21 +148,24 @@ caught by the outer `ServerErrorMiddleware` and collapse to this app's generic c
 
 
 class _MaxBodySizeMiddleware:
-    """Pure ASGI middleware that rejects a request whose declared body exceeds a byte limit.
+    """Pure ASGI middleware that rejects a request whose body exceeds a byte limit.
 
-    Deliberately not `BaseHTTPMiddleware`, which buffers the whole body before a route sees it:
-    this inspects the `Content-Length` header alone, before Starlette reads any body bytes.
-    It checks `Content-Length` only, not a streamed byte count: that is correct for a client
-    sending a fixed-length JSON body, and a client that omits `Content-Length` and streams
-    indefinitely is a residual, accepted gap.
+    Deliberately not `BaseHTTPMiddleware`, which buffers the whole body before a route sees it.
+    Two checks share one limit. A declared `Content-Length` above the limit is answered 413
+    before any body byte is read. Every body, including one sent without `Content-Length`
+    (chunked), is also counted as the app reads it. The read that takes the count past the limit
+    sends the 413 itself, unless the response has already started, and then raises
+    `RequestBodyTooLargeError` to stop the app. It sends the 413 itself because FastAPI turns any
+    error raised while it reads a body into its own 400; whatever the app sends after the 413 is
+    dropped.
     """
 
     def __init__(self, app: ASGIApp, max_bytes: int) -> None:
-        """Wrap `app`, rejecting any HTTP request whose `Content-Length` exceeds `max_bytes`.
+        """Wrap `app`, rejecting any HTTP request whose body exceeds `max_bytes`.
 
         Args:
             app: The ASGI application to wrap.
-            max_bytes: The largest accepted `Content-Length`, in bytes; a larger value is rejected.
+            max_bytes: The largest accepted request body, in bytes; a larger one is rejected.
         """
         self._app = app
         self._max_bytes = max_bytes
@@ -171,26 +175,128 @@ class _MaxBodySizeMiddleware:
 
         Args:
             scope: The ASGI connection scope; only `http` scopes are checked, others pass through.
-            receive: The ASGI receive callable, passed on unchanged.
+            receive: The ASGI receive callable; wrapped so the body bytes the app reads are
+                counted.
             send: The ASGI send callable, used to write the 413 response on rejection.
 
         Raises:
             ValueError: If the `Content-Length` header is present but not an integer.
+            RequestBodyTooLargeError: If the counted body passes the limit after the response
+                started, so no 413 can be sent.
 
         Side Effects:
-            Writes the 413 response (body shaped like every other API error) to `send` and does
-            not call the wrapped app when the declared length exceeds the limit.
+            Writes the 413 response (body shaped like every other API error) to `send` when the
+            declared or the counted body exceeds the limit. For a declared one the wrapped app is
+            not called; for a counted one, the app's own later response is dropped.
         """
-        if scope["type"] == "http":
-            content_length = Headers(scope=scope).get("content-length")
-            if content_length is not None and int(content_length) > self._max_bytes:
-                exc = RequestBodyTooLargeError(
-                    f"request body exceeds the {self._max_bytes}-byte limit"
-                )
-                response = await _REQUEST_BODY_TOO_LARGE_HANDLER(Request(scope, receive), exc)
-                await response(scope, receive, send)
-                return
-        await self._app(scope, receive, send)
+        if scope["type"] != "http":
+            await self._app(scope, receive, send)
+            return
+        content_length = Headers(scope=scope).get("content-length")
+        if content_length is not None and int(content_length) > self._max_bytes:
+            await self._send_too_large(scope, receive, send)
+            return
+        guard = _BodyLimitGuard(
+            receive,
+            send,
+            max_bytes=self._max_bytes,
+            send_too_large=lambda: self._send_too_large(scope, receive, send),
+        )
+        try:
+            await self._app(scope, guard.receive, guard.send)
+        except RequestBodyTooLargeError:
+            if not guard.is_rejected:
+                raise
+
+    async def _send_too_large(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Write the 413 response, shaped like every other API error, to `send`."""
+        response = await _REQUEST_BODY_TOO_LARGE_HANDLER(
+            Request(scope, receive), _request_body_too_large_error(self._max_bytes)
+        )
+        await response(scope, receive, send)
+
+
+class _BodyLimitGuard:
+    """Count one request's body bytes and reject the request once they pass the limit.
+
+    Used by `_MaxBodySizeMiddleware` for a single request: the app reads through `receive` and
+    answers through `send`. When the count passes the limit and no response has started,
+    `receive` sends the 413 and marks the request rejected; from then on `send` drops whatever
+    the app sends.
+
+    Attributes:
+        is_rejected: Whether this guard has sent the 413.
+    """
+
+    def __init__(
+        self,
+        receive: Receive,
+        send: Send,
+        *,
+        max_bytes: int,
+        send_too_large: Callable[[], Awaitable[None]],
+    ) -> None:
+        """Guard the `receive` and `send` callables of one request.
+
+        Args:
+            receive: The request's ASGI receive callable.
+            send: The request's ASGI send callable.
+            max_bytes: The largest accepted request body, in bytes.
+            send_too_large: Writes the 413 response to the client.
+        """
+        self._receive = receive
+        self._send = send
+        self._max_bytes = max_bytes
+        self._send_too_large = send_too_large
+        self._body_bytes_read = 0
+        self._has_response_started = False
+        self.is_rejected = False
+
+    async def receive(self) -> Message:
+        """Receive the next ASGI message, counting the body bytes it carries.
+
+        Returns:
+            The message, unchanged.
+
+        Raises:
+            RequestBodyTooLargeError: The body bytes received so far exceed the limit.
+
+        Side Effects:
+            Sends the 413 and marks the request rejected when the limit is passed before any
+            response has started.
+        """
+        message = await self._receive()
+        if message["type"] == "http.request":
+            self._body_bytes_read += len(message.get("body", b""))
+            if self._body_bytes_read > self._max_bytes:
+                await self._reject()
+                raise _request_body_too_large_error(self._max_bytes)
+        return message
+
+    async def send(self, message: Message) -> None:
+        """Send an ASGI message from the app, or drop it once the request is rejected.
+
+        Args:
+            message: The ASGI message to send.
+
+        Side Effects:
+            Forwards `message` to the client unless the 413 was already sent.
+        """
+        if self.is_rejected:
+            return
+        self._has_response_started = True
+        await self._send(message)
+
+    async def _reject(self) -> None:
+        """Send the 413 unless the app's response has already started."""
+        if not self._has_response_started:
+            self.is_rejected = True
+            await self._send_too_large()
+
+
+def _request_body_too_large_error(max_bytes: int) -> RequestBodyTooLargeError:
+    """Build the error that names the request body byte limit."""
+    return RequestBodyTooLargeError(f"request body exceeds the {max_bytes}-byte limit")
 
 
 _REPLAY_GATE_EXEMPT_PATHS = frozenset(
@@ -1256,8 +1362,8 @@ def create_app(
 
     Args:
         config: The resolved service configuration. It is captured by reference for the life of
-            the app; its host, logging directory, request body limit and authentication settings
-            are all read from it.
+            the app; its host, logging directory, request body limit, upstream response limit
+            and authentication settings are all read from it.
         pending_entries: Test seam for the pending graph-log gauge's data source: a callable
             returning the total, replacing the read from PS state Postgres (it is still cached
             and bounded like the real one). `None` reads PS state Postgres.
@@ -1367,6 +1473,9 @@ def create_app(
     app.state.ready = False
     app.state.config_complete = False
     app.state.config = config
+    # Set before the first upstream fetch below (the OIDC discovery inside
+    # `resolve_auth_context`), so every upstream response body is read under the configured limit.
+    configure_max_response_bytes(config.max_upstream_response_bytes)
     # Resolved synchronously here, not inside the async `lifespan` closure, so that a bare
     # (never-entered) `TestClient` or ASGI middleware still has a concrete auth decision the
     # moment the app exists.

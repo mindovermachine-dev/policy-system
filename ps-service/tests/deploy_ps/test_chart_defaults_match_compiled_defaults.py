@@ -79,6 +79,13 @@ def test_chart_default_max_request_body_bytes_matches_compiled_default() -> None
     )
 
 
+def test_chart_default_max_upstream_response_bytes_matches_compiled_default() -> None:
+    assert (
+        _ps_service_values()["maxUpstreamResponseBytes"]
+        == _compiled_defaults().max_upstream_response_bytes
+    )
+
+
 def test_chart_default_graceful_shutdown_seconds_matches_load_config_default(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

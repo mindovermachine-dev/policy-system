@@ -34,6 +34,7 @@ from ps_service.invitations.owner_enrolment import (
 )
 from ps_service.logging.errors import LoggingConfigurationError, LoggingLifecycleError
 from ps_service.logging.facade import configure, emit_log_entry
+from ps_service.upstream_response import configure_max_response_bytes
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -127,7 +128,8 @@ def main(
 
     Side Effects:
         Those of `issue_owner_link`. Prints to stdout or stderr and emits one log entry. Without
-        `collaborators`, replaces the process-wide default log emitter.
+        `collaborators`, replaces the process-wide default log emitter and sets the process-wide
+        upstream response limit from the configuration.
     """
     argparse.ArgumentParser(
         prog=_PROG,
@@ -135,7 +137,9 @@ def main(
     ).parse_args(argv)
     if collaborators is None:
         try:
-            collaborators = collaborators_from_config(load_config(), emitter=configure())
+            config = load_config()
+            configure_max_response_bytes(config.max_upstream_response_bytes)
+            collaborators = collaborators_from_config(config, emitter=configure())
         except ServiceConfigurationError as exc:
             return _fail(None, str(exc), reason_code="configuration_invalid")
         except LoggingConfigurationError as exc:

@@ -1435,6 +1435,8 @@ spec:
               value: "true"
             - name: PS_SERVICE_MAX_REQUEST_BODY_BYTES
               value: "104857600"
+            - name: PS_SERVICE_MAX_UPSTREAM_RESPONSE_BYTES
+              value: "104857600"
             - name: PS_SERVICE_GRACEFUL_SHUTDOWN_SECONDS
               value: "10"
             - name: PS_QUERY_TIMEOUT_MS

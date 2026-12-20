@@ -278,6 +278,8 @@ spec:
               value: {{ .Values.psService.localTestBypass.enabled | quote }}
             - name: PS_SERVICE_MAX_REQUEST_BODY_BYTES
               value: {{ include "policy-system.maxRequestBodyBytes" . | quote }}
+            - name: PS_SERVICE_MAX_UPSTREAM_RESPONSE_BYTES
+              value: {{ include "policy-system.wholeNumberAtLeast" (dict "value" .Values.psService.maxUpstreamResponseBytes "key" "psService.maxUpstreamResponseBytes" "minimum" 1) | quote }}
             - name: PS_SERVICE_GRACEFUL_SHUTDOWN_SECONDS
               value: {{ include "policy-system.wholeNumberAtLeast" (dict "value" .Values.psService.gracefulShutdownSeconds "key" "psService.gracefulShutdownSeconds" "minimum" 0) | quote }}
             - name: PS_QUERY_TIMEOUT_MS

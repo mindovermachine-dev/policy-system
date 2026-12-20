@@ -72,7 +72,8 @@ Service refuses to start with a `ServiceConfigurationError`. The setting does no
 
 | Setting | Default | Effect |
 | --- | --- | --- |
-| `psService.maxRequestBodyBytes` | `104857600` (100 MiB) | The largest request body. A request with a larger `Content-Length` gets `413` before its body is read. |
+| `psService.maxRequestBodyBytes` | `104857600` (100 MiB) | The largest request body. A request with a larger `Content-Length` gets `413` before its body is read. A request sent without `Content-Length` gets `413` once its body passes the limit. |
+| `psService.maxUpstreamResponseBytes` | `104857600` (100 MiB) | The largest response body PS Service reads from Cellar/ELI, the curated-content source, the identity provider or Authentik. A larger body fails that operation with an error that names the limit. |
 
 The limit of the Ingress (`nginx.ingress.kubernetes.io/proxy-body-size`) is 1.5 times this value, so a client reaches the
 limit of PS Service first. Change only this value. If you set the annotation in `ingress.annotations`, the chart does

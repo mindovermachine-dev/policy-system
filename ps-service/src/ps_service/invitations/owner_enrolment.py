@@ -28,6 +28,7 @@ from urllib.parse import quote, urlsplit
 from ps_service.audit import AuditContext, AuditTarget, record_follow_up_row, record_opening_row
 from ps_service.invitations.audit_actions import OWNER_ENROLMENT_LINK_ACTION, USER_RESOURCE_TYPE
 from ps_service.invitations.errors import OwnerLinkError
+from ps_service.upstream_response import UpstreamResponseTooLargeError, read_response_body
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -99,7 +100,8 @@ class AuthentikAdmin:
 
         Raises:
             OwnerLinkError: Authentik rejected the credential, answered with another error status,
-                could not be reached or sent a body that is not JSON.
+                could not be reached, or sent a body that is not JSON or is larger than the
+                upstream response limit.
 
         Side Effects:
             One outbound HTTP request.
@@ -112,7 +114,7 @@ class AuthentikAdmin:
         )
         try:
             with self.transport(request, timeout=_TIMEOUT_SECONDS) as response:
-                raw = response.read()
+                raw = read_response_body(response)
             return cast("object", json.loads(raw)) if raw else None
         except urllib.error.HTTPError as exc:
             if exc.code in {HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN}:
@@ -123,6 +125,11 @@ class AuthentikAdmin:
             raise OwnerLinkError(
                 f"Authentik answered HTTP {exc.code} while {doing}",
                 reason_code="upstream_http_error",
+            ) from exc
+        except UpstreamResponseTooLargeError as exc:
+            raise OwnerLinkError(
+                f"Authentik's response exceeds the {exc.max_bytes}-byte limit while {doing}",
+                reason_code="upstream_unreachable",
             ) from exc
         except Exception as exc:
             raise OwnerLinkError(

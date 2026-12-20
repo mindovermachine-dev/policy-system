@@ -21,6 +21,7 @@ from ps_service.change_monitor.cellar_consolidated import (
 )
 from ps_service.change_monitor.errors import CellarConsolidationQueryError
 from ps_service.dependency_health import CELLAR_ELI, is_healthy
+from ps_service.upstream_response import configure_max_response_bytes
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -62,8 +63,9 @@ class _FakeSparqlResponse:
     def __exit__(self, *exc_info: object) -> None:
         return None
 
-    def read(self) -> bytes:
-        return self._body
+    def read(self, amount: int, /) -> bytes:
+        chunk, self._body = self._body[:amount], self._body[amount:]
+        return chunk
 
 
 class _FakeSparqlTransport:
@@ -263,3 +265,16 @@ def test_ac001_live_consolidated_detection() -> None:
     assert crr.latest_celex is not None
     assert crr.latest_celex.startswith("02013R0575-")
     assert crr.latest_celex > "02013R0575-20140101"
+
+
+def test_fetch_consolidated_versions_raises_for_a_body_over_the_upstream_limit() -> None:
+    configure_max_response_bytes(10)
+
+    with pytest.raises(CellarConsolidationQueryError) as raised:
+        fetch_consolidated_versions(
+            "32016R0679", transport=_FakeSparqlTransport(b'{"results": "secret"}')
+        )
+
+    assert "10-byte limit" in str(raised.value)
+    assert "32016R0679" in str(raised.value)
+    assert "secret" not in str(raised.value)
