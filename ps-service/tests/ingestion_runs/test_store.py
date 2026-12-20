@@ -213,6 +213,34 @@ def test_complete_run_rejects_a_success_carrying_a_reason_code(store: IngestionR
     assert row.status == "running"
 
 
+def test_list_running_runs_returns_only_the_running_rows(store: IngestionRunStore) -> None:
+    """Succeeded and failed rows are never listed."""
+    running, succeeded, failed = _new_id(), _new_id(), _new_id()
+    for run_id in (running, succeeded, failed):
+        store.create_run(run_id=run_id, celex="32024R2847", short_name=run_id, actor=_ACTOR)
+    store.complete_run(succeeded, status="succeeded", result=_RESULT, error=None)
+    store.complete_run(
+        failed, status="failed", result=None, error="error: x", reason_code="unexpected_error"
+    )
+
+    assert [row.run_id for row in store.list_running_runs()] == [running]
+
+
+def test_list_running_runs_of_an_empty_store_is_empty(store: IngestionRunStore) -> None:
+    assert store.list_running_runs() == []
+
+
+def test_unreachable_psycopg_store_list_running_runs_raises_the_unavailable_message() -> None:
+    store = PsycopgIngestionRunStore(
+        _config(host="127.0.0.1", port=1), audit_store=RecordingAuditStore()
+    )
+
+    with pytest.raises(IngestionRunStoreUnavailableError) as exc_info:
+        store.list_running_runs()
+
+    assert str(exc_info.value) == _UNAVAILABLE
+
+
 def test_unconfigured_psycopg_store_raises_the_fixed_unavailable_message() -> None:
     store = PsycopgIngestionRunStore(_config(host=None), audit_store=RecordingAuditStore())
 

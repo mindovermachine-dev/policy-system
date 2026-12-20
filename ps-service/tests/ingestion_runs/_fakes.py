@@ -165,6 +165,14 @@ class InMemoryIngestionRunStore:
                 raise IngestionRunStoreUnavailableError
             return self.rows.get(run_id)
 
+    def list_running_runs(self) -> list[IngestionRunRow]:
+        """Return every `running` row, oldest submission first."""
+        with self._lock:
+            if self.unavailable:
+                raise IngestionRunStoreUnavailableError
+            running = [row for row in self.rows.values() if row.status == "running"]
+        return sorted(running, key=lambda row: row.submitted_at)
+
     def complete_run(
         self,
         run_id: str,

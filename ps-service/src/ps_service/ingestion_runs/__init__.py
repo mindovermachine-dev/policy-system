@@ -5,6 +5,8 @@ Domain path: `ps.service.ingestionruns`
 `start-ingestion` MCP submission in the PS state Postgres, so a caller can poll a long
 catalog-ingestion run (`get-ingestion-status`) instead of blocking on it. The `dispatch` module
 holds the process-local registry of in-flight runs and launches each run's background thread.
+The `reconcile` module marks runs left `running` with no worker as failed (interrupted), at
+startup and on a status poll.
 
 Owns its migration directory (`MIGRATIONS_DIR`), listed by the composition root
 (`ps_service.main`) for the shared `ps_service.persistence` runner.

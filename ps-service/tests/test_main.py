@@ -33,6 +33,7 @@ from graph_gateway._fakes import GatewayRig
 from graph_gateway.live_endpoints import FALKORDB_TEST_TIMEOUTS, falkordb_endpoint
 from graph_gateway.live_postgres import committed_audit_event
 from graph_gateway.silent_peer import silent_peer
+from ingestion_runs._fakes import InMemoryIngestionRunStore
 from mcp.server.auth.provider import AccessToken
 from metrics._scrape import samples
 from persistence.provisioned_postgres import Provisioned, provision_graph_log
@@ -3248,6 +3249,10 @@ def test_lifespan_replays_the_graph_log_in_the_background_and_stops_it_before_th
 
     # detroit-exception: the migration step needs a real Postgres; replay IS the spec
     monkeypatch.setattr(main_module, "_apply_state_migrations_at_startup", skip_state_migrations)
+    # detroit-exception: the ingestion-run startup check needs the same real Postgres
+    monkeypatch.setattr(
+        main_module, "_reconcile_interrupted_ingestion_runs_at_startup", skip_state_migrations
+    )
     # detroit-exception: composition-root builder seam handing the lifespan a fake gateway
     monkeypatch.setattr(main_module, "build_default_graph_write_gateway", build_fake)
     app = create_app(_state_config())
@@ -3265,6 +3270,102 @@ def test_lifespan_replays_the_graph_log_in_the_background_and_stops_it_before_th
     assert fake.calls[-2:] == ["stop_replay", "stop_reconciler"]
     assert len(fake.stop_timeouts) == 1
     assert 14.0 < fake.stop_timeouts[0] <= 15.0
+
+
+@dataclasses.dataclass
+class _StoreEnvironment:
+    """Stand-in for the production environment: hands out one ingestion-run store."""
+
+    store: InMemoryIngestionRunStore
+
+    def ingestion_run_store(self, _config: ServiceConfig) -> InMemoryIngestionRunStore:
+        return self.store
+
+
+def test_lifespan_reconciles_interrupted_runs_after_the_migrations_and_before_serving(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The startup check runs once, right after the state migrations."""
+    calls: list[str] = []
+
+    def record_migrations(_config: ServiceConfig) -> None:
+        calls.append("migrations")
+
+    def record_reconcile(_config: ServiceConfig) -> None:
+        calls.append("reconcile")
+
+    # detroit-exception: the migration step needs a real Postgres; the order IS the spec
+    monkeypatch.setattr(main_module, "_apply_state_migrations_at_startup", record_migrations)
+    # detroit-exception: the reconcile step is covered against the store in its own tests
+    monkeypatch.setattr(
+        main_module, "_reconcile_interrupted_ingestion_runs_at_startup", record_reconcile
+    )
+
+    def build_fake(_config: ServiceConfig) -> _FakeStartupGateway:
+        return _FakeStartupGateway()
+
+    # detroit-exception: composition-root builder seam handing the lifespan a fake gateway
+    monkeypatch.setattr(main_module, "build_default_graph_write_gateway", build_fake)
+
+    with TestClient(create_app(_state_config())):
+        assert calls == ["migrations", "reconcile"]
+
+
+def test_startup_reconcile_fails_every_running_run_through_the_production_store(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store = InMemoryIngestionRunStore()
+    run_id = str(uuid.uuid4())
+    store.create_run(run_id=run_id, celex="32024R2847", short_name="cra", actor=("s", "i"))
+    # detroit-exception: the production environment opens Postgres; the store fake has its CAS
+    monkeypatch.setattr(
+        main_module, "build_production_environment", lambda: _StoreEnvironment(store)
+    )
+
+    main_module._reconcile_interrupted_ingestion_runs_at_startup(_state_config())  # pyright: ignore[reportPrivateUsage]
+
+    assert store.rows[run_id].status == "failed"
+
+
+def test_startup_reconcile_is_skipped_without_a_state_postgres_host(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def must_not_build() -> _StoreEnvironment:
+        message = "no store may be built without a PS state Postgres host"
+        raise AssertionError(message)
+
+    # detroit-exception: proves no connection is attempted when Postgres is unconfigured
+    monkeypatch.setattr(main_module, "build_production_environment", must_not_build)
+
+    main_module._reconcile_interrupted_ingestion_runs_at_startup(  # pyright: ignore[reportPrivateUsage]
+        _complete_config(state_postgres_host=None)
+    )
+
+
+def test_a_store_that_cannot_be_built_is_logged_by_class_and_startup_goes_on(
+    monkeypatch: pytest.MonkeyPatch, read_lines: ReadLines
+) -> None:
+
+    def broken() -> _StoreEnvironment:
+        message = "secret-host.internal"
+        raise OSError(message)
+
+    # detroit-exception: the production environment opens Postgres; this proves the fallback
+    monkeypatch.setattr(main_module, "build_production_environment", broken)
+    configure()
+
+    main_module._reconcile_interrupted_ingestion_runs_at_startup(_state_config())  # pyright: ignore[reportPrivateUsage]
+
+    reset_for_tests()  # drain the emitter's queue and join its writer thread before reading
+    entries = [
+        line
+        for line in read_lines(resolve_default_log_path())
+        if line.get("action") == "startup_reconcile"
+    ]
+    assert [(e["component"], e["outcome"], e["reason"]) for e in entries] == [
+        ("entrypoint", "failed", "OSError")
+    ]
+    assert "secret-host" not in json.dumps(entries)
 
 
 class _BlockedReplay:
@@ -3304,6 +3405,10 @@ def _app_replaying(monkeypatch: pytest.MonkeyPatch, blocked: _BlockedReplay) -> 
 
     # detroit-exception: the migration step needs a real Postgres; replay IS the spec
     monkeypatch.setattr(main_module, "_apply_state_migrations_at_startup", skip_state_migrations)
+    # detroit-exception: the ingestion-run startup check needs the same real Postgres
+    monkeypatch.setattr(
+        main_module, "_reconcile_interrupted_ingestion_runs_at_startup", skip_state_migrations
+    )
     # detroit-exception: composition-root builder seam handing the lifespan the real gateway
     # over the approved boundary fakes
     monkeypatch.setattr(main_module, "build_default_graph_write_gateway", blocked.build)
@@ -3470,6 +3575,10 @@ def _app_replaying_graphs(monkeypatch: pytest.MonkeyPatch, replay: _GatedGraphsR
 
     # detroit-exception: the migration step needs a real Postgres; replay IS the spec
     monkeypatch.setattr(main_module, "_apply_state_migrations_at_startup", skip_state_migrations)
+    # detroit-exception: the ingestion-run startup check needs the same real Postgres
+    monkeypatch.setattr(
+        main_module, "_reconcile_interrupted_ingestion_runs_at_startup", skip_state_migrations
+    )
     # detroit-exception: composition-root builder seam handing the lifespan the real gateway
     # over the approved boundary fakes
     monkeypatch.setattr(main_module, "build_default_graph_write_gateway", replay.build)
@@ -3869,6 +3978,10 @@ def _app_with_gateway(
 
     # detroit-exception: the migration step needs a real Postgres; replay IS the spec
     monkeypatch.setattr(main_module, "_apply_state_migrations_at_startup", skip_state_migrations)
+    # detroit-exception: the ingestion-run startup check needs the same real Postgres
+    monkeypatch.setattr(
+        main_module, "_reconcile_interrupted_ingestion_runs_at_startup", skip_state_migrations
+    )
 
     def build(_config: ServiceConfig) -> object:
         return gateway

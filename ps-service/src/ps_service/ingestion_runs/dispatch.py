@@ -6,8 +6,9 @@ worker ends, however it ends. The worker writes its terminal row *before* the sl
 released, so "row still `running` and no slot held" reliably means "no worker is writing it".
 
 Threads are daemons so a graceful shutdown never waits on a multi-minute ingestion; a run
-cut short that way keeps a `running` row, which `_reconcile_orphaned_run` in
-`ps_service.mcp_interface.ingestion_tools` later reconciles.
+cut short that way keeps a `running` row. `ps_service.ingestion_runs.reconcile` marks it failed
+(interrupted): for every such row at the next startup, and for the polled run on each
+`get-ingestion-status`.
 The registry is process-local: it assumes the single-replica deployment.
 """
 
