@@ -38,6 +38,7 @@ from mcp_interface.test_ingest_regulation_tool import (
     _use_real_pipeline_stages,  # pyright: ignore[reportPrivateUsage]  -- same reuse
 )
 from ps_service.ingestion_runs import IngestionRunRow, dispatch
+from ps_service.ingestion_runs.reconcile import reconcile_interrupted_runs_at_startup
 from ps_service.logging import configure, resolve_default_log_path
 from ps_service.mcp_interface import ingestion_tools
 
@@ -431,3 +432,23 @@ def test_two_polls_of_an_orphaned_run_still_yield_one_complete_row(
     ]
     assert len(completions) == 1
     assert completions[0].resource_id == run_id
+
+
+def test_a_run_reconciled_at_startup_polls_as_interrupted_without_another_write(
+    store: InMemoryIngestionRunStore,
+) -> None:
+    """The startup check already wrote the outcome; the poll only reads it."""
+    run_id = str(uuid.uuid4())
+    store.create_run(run_id=run_id, celex=_CELEX, short_name=_SHORT_NAME, actor=_RECONCILER)
+    reconcile_interrupted_runs_at_startup(store)
+    audit_rows = len(store.audit_entries)
+
+    polled = _status(run_id)
+
+    assert (polled["status"], polled["error"], polled["result"]) == (
+        "failed",
+        _INTERRUPTED_RUN_MESSAGE,
+        None,
+    )
+    assert store.complete_wins == {run_id: 1}
+    assert len(store.audit_entries) == audit_rows

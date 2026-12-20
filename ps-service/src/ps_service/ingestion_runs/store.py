@@ -58,6 +58,9 @@ VALUES (%(run_id)s, %(celex)s, %(short_name)s, %(actor_subject)s, %(actor_issuer
 RETURNING {_COLUMNS}
 """  # noqa: S608 - fixed column list, no interpolated user input
 _SELECT_RUN = f"SELECT {_COLUMNS} FROM ingestion_runs WHERE run_id = %(run_id)s"  # noqa: S608 - fixed literal, no interpolated user input
+_SELECT_RUNNING = f"""
+SELECT {_COLUMNS} FROM ingestion_runs WHERE status = 'running' ORDER BY submitted_at
+"""  # noqa: S608 - fixed literal, no interpolated user input
 _COMPLETE_RUN = """
 UPDATE ingestion_runs
 SET status = %(status)s, result = %(result)s, error = %(error)s, finished_at = now()
@@ -104,6 +107,17 @@ class IngestionRunStore(Protocol):
 
         Returns:
             The `IngestionRunRow`, or `None` when no such run exists or `run_id` is not a UUID.
+
+        Raises:
+            IngestionRunStoreUnavailableError: the store could not be reached or read.
+        """
+        ...
+
+    def list_running_runs(self) -> list[IngestionRunRow]:
+        """Return every row whose status is still `running`, oldest submission first.
+
+        Returns:
+            The `running` rows; empty when there are none.
 
         Raises:
             IngestionRunStoreUnavailableError: the store could not be reached or read.
@@ -310,6 +324,34 @@ class PsycopgIngestionRunStore:
         mark_healthy(STATE_POSTGRES)
         return None if record is None else _row_from_record(record)
 
+    def list_running_runs(self) -> list[IngestionRunRow]:
+        """Read every `running` row; see `IngestionRunStore.list_running_runs`.
+
+        Returns:
+            The `running` rows, oldest submission first.
+
+        Raises:
+            IngestionRunStoreUnavailableError: the store could not be reached or read.
+
+        Side Effects:
+            Updates Postgres health in `ps_service.dependency_health` and emits a
+            `list_running_runs` log entry on failure.
+        """
+        try:
+            conn = self._connect()
+            try:
+                with conn, conn.cursor() as cur:
+                    cur.execute(_SELECT_RUNNING)
+                    records = cur.fetchall()
+            except psycopg.Error as exc:
+                mark_unhealthy(STATE_POSTGRES, error=exc)
+                raise IngestionRunStoreUnavailableError from exc
+        except IngestionRunStoreUnavailableError as exc:
+            self._log("list_running_runs", "failed", None, exc.__cause__ or exc)
+            raise
+        mark_healthy(STATE_POSTGRES)
+        return [_row_from_record(record) for record in records]
+
     def complete_run(
         self,
         run_id: str,
@@ -387,7 +429,9 @@ class PsycopgIngestionRunStore:
         self._log("complete_run", "success" if won else "lost_race", run_id, None)
         return won
 
-    def _log(self, action: str, outcome: str, run_id: str, reason: BaseException | None) -> None:
+    def _log(
+        self, action: str, outcome: str, run_id: str | None, reason: BaseException | None
+    ) -> None:
         extra: dict[str, object] = {}
         if reason is not None:
             extra["reason"] = type(reason).__name__

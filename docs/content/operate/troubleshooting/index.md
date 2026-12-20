@@ -155,10 +155,15 @@ work. Check the LLM provider settings of PS Service, and the state of `llm_inter
 Ingestion fails at the first stage. The EU publication service is unreachable, or returned a document that cannot be
 read. Try again later.
 
-### An ingestion stays `running` after a restart
+### An ingestion failed with `ingestion_run_interrupted`
 
-The pod stopped while an ingestion from `start-ingestion` was running. The next `get-ingestion-status` call marks the run
-as `failed`, because its outcome is unknown. Start the ingestion again.
+The pod stopped while an ingestion from `start-ingestion` was running. When PS Service starts again, it marks every run that
+was still `running` as `failed` with `error[ingestion_run_interrupted]`, because its outcome is unknown. Start the ingestion
+again.
+
+If a run still shows `running` after a restart, the startup check could not reach the PS state Postgres: look for a
+`startup_reconcile` entry with outcome `failed` in the log of the service. The next `get-ingestion-status` call for that run
+marks it `failed`.
 
 ### Find the cause of a failed ingestion
 
