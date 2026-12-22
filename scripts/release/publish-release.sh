@@ -10,7 +10,9 @@
 # 1. Exports GIT_AUTHOR_NAME/EMAIL and GIT_COMMITTER_NAME/EMAIL to the D-06 bot identity for the
 #    whole script, so both the release commit and the annotated tag's tagger use it (PLAN A-04).
 # 2. Commits exactly the five version-file paths S7 writes, as `chore(release): <release_version>`.
-# 3. Runs `${PS_RELEASE_GH:-gh} tt semver bump --<bump_size>`, which tags HEAD (PLAN A-03).
+# 3. Refuses a <release_version> that is already a tag, locally or on `origin` (exit 1, nothing
+#    pushed), then creates the annotated tag <release_version> on HEAD itself. The tag name is
+#    exactly the version written to the version files; nothing recomputes it.
 # 4. Asserts the tag resolves to the release commit: `git rev-list -n 1 <release_version> == HEAD`
 #    (defense in depth before pushing, AC-BI-015).
 # 5. `git push --atomic origin main <release_version>` -- a single atomic push of both refs.
@@ -24,6 +26,8 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$script_dir/lib/log.sh"
 # shellcheck source=lib/semver.sh
 source "$script_dir/lib/semver.sh"
+# shellcheck source=lib/release-tags.sh
+source "$script_dir/lib/release-tags.sh"
 
 readonly EXIT_USAGE=2
 readonly USAGE="usage: $(basename "$0") <release_version> <major|minor|patch>"
@@ -52,13 +56,30 @@ commit_release_files() {
   git commit --quiet -m "chore(release): $release_version"
 }
 
-# create_release_tag <bump_size>: run gh-tt's bump subcommand, which tags HEAD (PLAN A-03).
+# remote_tag_listing <release_version>: the `origin` ref line for the tag, or nothing.
+remote_tag_listing() {
+  local release_version="$1"
+  git ls-remote --tags origin "refs/tags/$release_version"
+}
+
+# refuse_existing_tag <release_version>: exit 1 when the tag exists locally or on `origin`.
+refuse_existing_tag() {
+  local release_version="$1"
+  local remote_listing
+  capture_step remote_listing list_remote_tag remote_tag_listing "$release_version"
+  if release_tag_exists "$release_version" || [[ -n "$remote_listing" ]]; then
+    release_log error tag_exists outcome=tag_exists release_version="$release_version"
+    summary_append "### publish-release: failed"
+    summary_append "Tag \`$release_version\` already exists; nothing was pushed."
+    printf 'tag "%s" already exists; nothing was pushed\n' "$release_version" >&2
+    exit 1
+  fi
+}
+
+# create_release_tag <release_version>: annotate HEAD with exactly <release_version>.
 create_release_tag() {
-  local bump_size="$1"
-  # gh-tt's stdout is not needed on success; capture_step only surfaces it on failure.
-  # shellcheck disable=SC2034  # assigned by capture_step through `printf -v`
-  local bump_output
-  capture_step bump_output create_release_tag "${PS_RELEASE_GH:-gh}" tt semver bump "--$bump_size"
+  local release_version="$1"
+  git tag -a -m "$release_version" "$release_version"
 }
 
 # assert_tag_points_at_head <release_version>: defense-in-depth before pushing (AC-BI-015).
@@ -115,10 +136,12 @@ main() {
     exit 1
   fi
 
+  refuse_existing_tag "$release_version"
+
   commit_release_files "$release_version"
   release_log info release_committed outcome=release_committed release_version="$release_version"
 
-  create_release_tag "$bump_size"
+  create_release_tag "$release_version"
   release_log info tag_created outcome=tag_created release_version="$release_version"
 
   assert_tag_points_at_head "$release_version"

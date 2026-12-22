@@ -21,6 +21,14 @@ The header of each commit, `type(scope)!: description`, decides. When several co
 
 A `refactor` releases because a release is the only way to deploy and verify an internal change.
 
+The last release tag is the highest `MAJOR.MINOR.PATCH` tag in the history of `main`. A tag elsewhere in the repository is ignored,
+for example one left on commits that a rewrite of `main` removed. Such a tag would otherwise make every commit back to the first one
+count, and a fix would release as a major version. The release notes use the same rule to find the version they compare against.
+
+If the computed version is already a tag elsewhere in the repository, the job takes the next free patch version instead, and says so
+in the job summary. For example, if `main`'s last tag is `14.1.0` and a stray `14.1.1` exists, a fix releases as `14.1.2`. An
+existing tag is never moved or reused.
+
 ## Which files change
 
 | File | Field |

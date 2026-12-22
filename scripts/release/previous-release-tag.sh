@@ -7,10 +7,11 @@
 # the other release scripts). <release_version> is a bare semver (e.g. `0.12.0`) -- callers
 # resolving a possibly `v`-prefixed tag (create-github-release.sh) strip the prefix first.
 #
-# 1. Lists every bare-semver tag (`^[0-9]+\.[0-9]+\.[0-9]+$`; pre-release/rc-prefixed tags are
-#    excluded) plus <release_version> itself, sorts with `sort -V`, and takes the tag
-#    immediately preceding <release_version> in that order -- the baseline `gh tt semver note`
-#    diffs from.
+# 1. Lists the bare-semver tags (`^[0-9]+\.[0-9]+\.[0-9]+$`; pre-release/rc-prefixed tags are
+#    excluded) reachable from the release commit (the <release_version> tag when it exists, else
+#    HEAD), plus <release_version> itself, sorts with `sort -V`, and takes the tag immediately
+#    preceding <release_version> in that order -- the baseline `gh tt semver note` diffs from.
+#    A tag on history the release does not share is never the baseline (lib/release-tags.sh).
 # 2. Prints the baseline to stdout on success.
 # 3. Exits 1 (logging + a $GITHUB_STEP_SUMMARY line) when no tag exists below <release_version>
 #    -- e.g. the very first release.
@@ -21,17 +22,23 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$script_dir/lib/log.sh"
 # shellcheck source=lib/semver.sh
 source "$script_dir/lib/semver.sh"
+# shellcheck source=lib/release-tags.sh
+source "$script_dir/lib/release-tags.sh"
 
 readonly EXIT_USAGE=2
 readonly USAGE="usage: $(basename "$0") <release_version>"
 readonly BARE_SEMVER_PATTERN='^[0-9]+\.[0-9]+\.[0-9]+$'
 
-# find_highest_tag_below <release_version>: highest bare-semver tag strictly less than it.
+# find_highest_tag_below <release_version>: highest reachable bare-semver tag strictly below it.
 find_highest_tag_below() {
   local release_version="$1"
+  local release_rev="HEAD"
+  if release_tag_exists "$release_version"; then
+    release_rev="refs/tags/$release_version"
+  fi
   local ordered
   ordered="$(
-    { git tag --list; printf '%s\n' "$release_version"; } \
+    { reachable_release_tags "$release_rev"; printf '%s\n' "$release_version"; } \
       | grep -E "$BARE_SEMVER_PATTERN" \
       | sort -V
   )"

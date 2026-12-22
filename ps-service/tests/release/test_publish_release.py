@@ -1,9 +1,9 @@
 """Commit + tag + atomic push, and the push-race contract.
 
 `publish-release.sh` commits exactly the five version-file paths `sync-version-files.sh`
-writes as `chore(release): <release_version>`, tags HEAD through
-`${PS_RELEASE_GH:-gh} tt semver bump --<bump_size>` (which runs the real `git tag -a`),
-asserts the tag resolves to that commit, then pushes both refs to `origin` in one atomic
+writes as `chore(release): <release_version>`, refuses a version that is already a tag
+locally or on `origin`, tags HEAD with exactly that version (`git tag -a`), asserts the tag
+resolves to that commit, then pushes both refs to `origin` in one atomic
 `git push --atomic origin main <release_version>`. A rejected atomic push (non-fast-forward
 because `main` moved upstream) leaves origin untouched, exits non-zero, and appends a
 summary line naming the race and stating that the next push to `main`
@@ -54,7 +54,28 @@ def test_single_release_commit_and_annotated_tag_land_on_origin_atomically(
     refs = release_fixture.origin_refs()
     assert refs["refs/heads/main"] == head_after
     assert f"refs/tags/{RELEASE_VERSION}" in refs, "the annotated tag must land on origin too"
-    assert release_fixture.read_gh_log() == [f"tt semver bump --{BUMP_SIZE}"]
+    assert release_fixture.read_gh_log() == [], "the tag is made with git, not gh"
+    tag_type = release_fixture.work.run("cat-file", "-t", RELEASE_VERSION).stdout.strip()
+    assert tag_type == "tag", "the release tag must be annotated"
+
+
+def test_a_version_already_tagged_on_origin_is_refused_before_anything_is_pushed(
+    release_fixture: ReleaseFixture,
+) -> None:
+    racer = release_fixture.second_clone()
+    racer.run("tag", "-a", "-m", RELEASE_VERSION, RELEASE_VERSION)
+    racer.push(f"refs/tags/{RELEASE_VERSION}")
+    release_fixture.commit("feat(release): automate lockstep versioning - resolves #79")
+    _sync_and_verify(release_fixture, RELEASE_VERSION)
+    refs_before = release_fixture.origin_refs()
+    head_before = release_fixture.work.head()
+
+    result = release_fixture.run_script("publish-release.sh", RELEASE_VERSION, BUMP_SIZE, expect=1)
+
+    assert release_fixture.origin_refs() == refs_before, "origin must be untouched"
+    assert release_fixture.work.head() == head_before, "no release commit may be made"
+    assert f'tag "{RELEASE_VERSION}" already exists' in result.stderr
+    assert "event=tag_exists" in result.stderr
 
 
 def test_commit_and_tag_identity_is_github_actions_bot(release_fixture: ReleaseFixture) -> None:

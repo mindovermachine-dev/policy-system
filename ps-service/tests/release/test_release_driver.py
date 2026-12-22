@@ -1,11 +1,12 @@
 """End-to-end proof of `release.sh`'s no-release path and its fail-fast boundary .
 
-`release.sh` reads the baseline release tag through `gh tt semver`, validates it
-(`lib/semver.sh`) *before any git command runs*, classifies the commits since that baseline
+`release.sh` takes the baseline from the highest bare-semver tag reachable from `HEAD`
+(`lib/release-tags.sh`), classifies the commits since that baseline
 (`git log -z ... | bump-from-commits.sh`), and on `bump=none` writes a summary and exits 0 --
-no commit, no tag, no version files touched. An invalid baseline must fail before any git
-command or file write: the git-shim log stays empty, `git status --porcelain` stays
-empty, and `HEAD`/tags are unchanged. On `bump!=none` the driver also syncs and verifies the
+no commit, no tag, no version files touched. A tag on history `HEAD` does not share never sets
+the baseline, and a computed version that already exists as such a tag is skipped. No reachable
+tag fails before any file write: `git status --porcelain` stays empty and `HEAD`/tags are
+unchanged. On `bump!=none` the driver also syncs and verifies the
 version-lockstep fields (`sync-version-files.sh` / `verify-version-files.sh`), then commits,
 tags and atomically pushes the release (`publish-release.sh`). A push rejected because `main`
 moved upstream exits the driver non-zero with no retry; the next run against the new `main` tip
@@ -40,32 +41,70 @@ def test_docs_only_commits_produce_no_commit_no_tag_and_exit_zero(
 
     assert release_fixture.work.head() == head_before, "the driver must not create a commit"
     assert release_fixture.work.tags() == tags_before, "the driver must not create a tag"
-    assert release_fixture.read_gh_log() == ["tt semver"], "baseline is read exactly once"
+    assert release_fixture.read_gh_log() == [], "the baseline comes from git, not gh"
     summary = release_fixture.read_summary().lower()
     assert "no release" in summary
 
 
-def test_invalid_baseline_fails_before_any_file_write_or_git_command(
+def test_no_reachable_tag_fails_before_any_file_write(
     release_fixture: ReleaseFixture,
 ) -> None:
+    release_fixture.work.run("tag", "-d", "0.11.0")
+    release_fixture.commit("fix: something")
     head_before = release_fixture.work.head()
-    tags_before = release_fixture.work.tags()
 
-    result = release_fixture.run_script(
-        "release.sh",
-        log_git=True,
-        env_extra={"PS_RELEASE_GH_SEMVER_OUTPUT": "not-a-version"},
-        expect=1,
-    )
+    result = release_fixture.run_script("release.sh", log_git=True, expect=1)
 
-    assert release_fixture.read_git_log() == [], "no git command may run before validation"
+    written = [line for line in release_fixture.read_git_log() if line.split()[0] != "tag"]
+    assert written == [], f"only tag lookups may run before the baseline check, got {written}"
     porcelain = release_fixture.work.run("status", "--porcelain").stdout
     assert porcelain == "", f"working tree must stay clean, got:\n{porcelain}"
     assert release_fixture.work.head() == head_before
-    assert release_fixture.work.tags() == tags_before
-    assert "not-a-version" in result.stderr
-    summary = release_fixture.read_summary()
-    assert "invalid_version" in summary
+    assert release_fixture.work.tags() == []
+    assert "no bare-semver release tag is reachable" in result.stderr
+    assert "no_baseline" in release_fixture.read_summary()
+
+
+def _tag_unrelated_history(release_fixture: ReleaseFixture, tag: str) -> None:
+    """Tag `tag` on an orphan line of history carrying a breaking commit, then return to main."""
+    work = release_fixture.work
+    work.run("checkout", "-q", "--orphan", "rewritten-away")
+    work.commit("chore: unrelated root")
+    work.commit("feat(api)!: drop the old endpoint")
+    work.run("tag", "-a", "-m", tag, tag)
+    work.run("checkout", "-q", "-f", "main")
+
+
+def test_a_higher_tag_on_unrelated_history_never_sets_the_baseline(
+    release_fixture: ReleaseFixture,
+) -> None:
+    """A stray higher tag with a `!:` commit behind it must not turn a fix into a major."""
+    _tag_unrelated_history(release_fixture, "0.20.0")
+    release_fixture.commit("fix(api): handle the empty case - resolves #1")
+
+    release_fixture.run_script("release.sh")
+
+    assert "0.11.1" in release_fixture.work.tags()
+    assert "refs/tags/0.11.1" in release_fixture.origin_refs()
+    assert "Bump `patch` from `0.11.0` to `0.11.1`" in release_fixture.read_summary()
+
+
+def test_a_computed_version_taken_by_a_stray_tag_is_skipped(
+    release_fixture: ReleaseFixture,
+) -> None:
+    """The stray `0.11.1` is neither reused nor overwritten; the release becomes `0.11.2`."""
+    _tag_unrelated_history(release_fixture, "0.11.1")
+    stray_target = release_fixture.work.run("rev-list", "-n", "1", "0.11.1").stdout.strip()
+    release_fixture.commit("fix(api): handle the empty case - resolves #1")
+
+    release_fixture.run_script("release.sh")
+
+    work = release_fixture.work
+    assert work.run("rev-list", "-n", "1", "0.11.1").stdout.strip() == stray_target
+    assert work.run("rev-list", "-n", "1", "0.11.2").stdout.strip() == work.head()
+    version_file = (work.path / "ps-service" / "pyproject.toml").read_text(encoding="utf-8")
+    assert tomllib.loads(version_file)["project"]["version"] == "0.11.2"
+    assert "already exists elsewhere; releasing `0.11.2`" in release_fixture.read_summary()
 
 
 def test_feat_commit_leaves_five_fields_synced_to_next_minor(

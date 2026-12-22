@@ -1,8 +1,9 @@
 """`previous-release-tag.sh` and `create-github-release.sh` .
 
 `previous-release-tag.sh <release_version>` finds the highest bare-semver git tag strictly
-below `<release_version>` (by `sort -V`), for use as the note baseline; it exits 1 when none
-exists. `create-github-release.sh <release_version>` calls it for the baseline, writes release
+below `<release_version>` (by `sort -V`) among the tags reachable from the release commit, for use
+as the note baseline; a tag on history the release does not share never counts. It exits 1 when
+none exists. `create-github-release.sh <release_version>` calls it for the baseline, writes release
 notes to a file via `${PS_RELEASE_GH:-gh} tt semver note --from <baseline> --to <release_version>
 --filename <file>`, then either `gh release edit` (release already exists) or `gh release create
 --verify-tag --title <release_version> --notes-file <file>`.
@@ -44,6 +45,22 @@ def _seed_release_tag(release_fixture: ReleaseFixture) -> None:
 
 def test_previous_release_tag_is_highest_below_x(release_fixture: ReleaseFixture) -> None:
     release_fixture.work.run("tag", "0.10.0")
+
+    result = release_fixture.run_script("previous-release-tag.sh", RELEASE_VERSION)
+
+    assert result.stdout.strip() == SEED_TAG
+
+
+def test_previous_release_tag_ignores_a_higher_tag_on_unrelated_history(
+    release_fixture: ReleaseFixture,
+) -> None:
+    work = release_fixture.work
+    work.run("checkout", "-q", "--orphan", "rewritten-away")
+    work.commit("chore: unrelated root")
+    work.run("tag", "0.11.5")
+    work.run("checkout", "-q", "-f", "main")
+    release_fixture.commit("fix: something")
+    _seed_release_tag(release_fixture)
 
     result = release_fixture.run_script("previous-release-tag.sh", RELEASE_VERSION)
 
