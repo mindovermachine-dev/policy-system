@@ -58,7 +58,6 @@ from ps_service.api.routes import (
     _to_change_check_response,  # pyright: ignore[reportPrivateUsage]  -- same reuse for `check-regulations`, mirroring `_to_accepted_response` immediately above
 )
 from ps_service.api.run_status import get_stage
-from ps_service.api.stage_failure_log import stage_failure_detail
 from ps_service.audit.errors import AuditTrailUnavailableError
 from ps_service.config import load_config
 from ps_service.ingestion_runs import IngestionRunStoreError
@@ -74,6 +73,7 @@ from ps_service.ingestion_runs.errors import (
     IngestionRunCapacityExceededError,
 )
 from ps_service.logging import LoggingLifecycleError, current_run_id, emit_log_entry
+from ps_service.logging.redaction import failure_detail
 from ps_service.mcp_interface.errors import McpGraphUnavailableError
 from ps_service.mcp_interface.tool_core import CELEX_PATTERN as _CELEX_PATTERN
 from ps_service.mcp_interface.tool_core import COMPLIANCE_OFFICER_GATE as _COMPLIANCE_OFFICER_GATE
@@ -532,7 +532,7 @@ def _execute_background_ingestion(
             _BACKGROUND_INGESTION_ACTION,
             run_id,
             exception_type=type(exc).__name__,
-            detail=stage_failure_detail(exc),
+            detail=failure_detail(exc),
         )
         result = _UNEXPECTED_ERROR_MESSAGE
     _record_ingestion_run_outcome(

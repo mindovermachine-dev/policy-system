@@ -12,7 +12,8 @@ import asyncio
 import functools
 import json
 import logging
-from typing import TYPE_CHECKING
+from types import SimpleNamespace
+from typing import TYPE_CHECKING, NoReturn, cast
 
 import pytest
 from api._fakes import build_fake_change_check_dependencies, install_no_principal
@@ -37,8 +38,14 @@ from mcp_interface.test_catalog_source_authz_gate import (
     _seeded_store,  # pyright: ignore[reportPrivateUsage]  -- same reuse
     _verified_actor,  # pyright: ignore[reportPrivateUsage]  -- same reuse
 )
+from passkey_signing._fakes import FakePendingApprovalStore
+from passkey_signing.test_signing_ceremony import (
+    _seed_pending_approval,  # pyright: ignore[reportPrivateUsage]  -- reuse the ceremony tests' real pending-row seeding
+)
 from pydantic import BaseModel
 
+from ps_service import main as main_module
+from ps_service.api import restore_orchestration
 from ps_service.api.dependencies import (
     provide_audit_store,
     provide_change_check_dependencies,
@@ -49,12 +56,17 @@ from ps_service.auth.models import AuthContext
 from ps_service.auth.verifier import PsTokenVerifier
 from ps_service.authz.models import AccessRole
 from ps_service.config import ServiceConfig
+from ps_service.curated_source.artifact_client import fetch_artifact
+from ps_service.curated_source.catalog_client import fetch_catalog
+from ps_service.curated_source.errors import CuratedSourceFetchError
 from ps_service.invitations.client import create_invitation
 from ps_service.llm_interface.completion import route_completion
 from ps_service.llm_interface.models import ChatMessage
 from ps_service.logging import bind_run_context, facade
 from ps_service.main import create_app
 from ps_service.mcp_interface import catalog_tools
+from ps_service.passkey_signing import executors
+from ps_service.passkey_signing import router as passkey_router
 from ps_service.query_engine.cypher_query import (
     _SEED_CHECK_QUERY,  # pyright: ignore[reportPrivateUsage]  # the seeded-graph probe the fake must answer
 )
@@ -63,7 +75,7 @@ from ps_test_support.mock_oidc_provider import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
     from pathlib import Path
 
     from ps_test_support.mock_oidc_provider import MockOidcProvider
@@ -425,3 +437,144 @@ def test_invite_user_with_canary_email_then_no_canary_in_any_sink(
     [invite_row] = [row for row in store.rows if row.action == "user.invite"]
     assert (invite_row.actor_subject, invite_row.resource_id) == (CANARY_USER, CANARY_EMAIL)
     _assert_no_canary(_everything_logged(log_file, capfd, caplog))
+
+
+# --- exception text at operator log sites -----------------------------------
+
+_SECRET_SHAPED_FAILURE = (
+    f"failed: Bearer {CANARY_TOKEN} password={CANARY_TOKEN} https://{CANARY_TOKEN}.example/x "
+    f"{CANARY_TOKEN}.internal:5432 /srv/{CANARY_TOKEN}/db"
+)
+"""An exception message carrying the canary in every shape `failure_detail` must redact."""
+
+
+def _assert_logged_without_canary(blob: str, action: str) -> None:
+    """The site wrote its entry (so the check is not vacuous) and the entry leaked nothing."""
+    assert f'"action":"{action}"' in blob.replace(" ", ""), f"no {action} entry was written"
+    assert "[redacted-" in blob
+    _assert_no_canary(blob)
+
+
+def test_startup_migration_failure_with_canary_text_then_no_canary_in_any_sink(
+    monkeypatch: pytest.MonkeyPatch,
+    log_file: Path,
+    capfd: pytest.CaptureFixture[str],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A Passkey Signing migration failure at startup logs only scrubbed error text."""
+    caplog.set_level(logging.DEBUG)
+
+    def _connect(_config: object) -> NoReturn:
+        raise RuntimeError(_SECRET_SHAPED_FAILURE)
+
+    # detroit-exception: the connection seam raising echoed secret text IS the input under test
+    monkeypatch.setattr(main_module, "connect_passkey_signing_postgres_for_migrations", _connect)
+    config = cast("ServiceConfig", SimpleNamespace(passkey_signing_postgres_host="db"))
+
+    main_module._apply_passkey_signing_migrations_at_startup(config)  # pyright: ignore[reportPrivateUsage]
+
+    _assert_logged_without_canary(_everything_logged(log_file, capfd, caplog), "startup")
+
+
+def test_startup_probe_failure_with_canary_text_then_no_canary_in_any_sink(
+    monkeypatch: pytest.MonkeyPatch,
+    log_file: Path,
+    capfd: pytest.CaptureFixture[str],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A failing dependency probe at startup logs only scrubbed error text."""
+    caplog.set_level(logging.DEBUG)
+
+    def _probe() -> NoReturn:
+        raise RuntimeError(_SECRET_SHAPED_FAILURE)
+
+    def _probes(_config: object) -> list[tuple[str, Callable[[], object]]]:
+        return [("canary", _probe)]
+
+    # detroit-exception: one probe raising echoed secret text IS the input under test
+    monkeypatch.setattr(main_module, "_all_dependency_probes", _probes)
+
+    main_module._check_dependencies_at_startup(cast("ServiceConfig", SimpleNamespace()))  # pyright: ignore[reportPrivateUsage]
+
+    _assert_logged_without_canary(_everything_logged(log_file, capfd, caplog), "startup")
+
+
+def _failing_transport(_request: object, /, *, timeout: float) -> NoReturn:
+    """A curated-source transport whose error echoes the canary."""
+    del timeout
+    raise RuntimeError(_SECRET_SHAPED_FAILURE)
+
+
+def test_curated_catalog_fetch_failure_with_canary_text_then_no_canary_in_any_sink(
+    log_file: Path,
+    capfd: pytest.CaptureFixture[str],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A failed catalog fetch logs only scrubbed error text and still raises."""
+    caplog.set_level(logging.DEBUG)
+
+    with pytest.raises(CuratedSourceFetchError):
+        fetch_catalog("https://curated.example.com", transport=_failing_transport)
+
+    _assert_logged_without_canary(_everything_logged(log_file, capfd, caplog), "fetch_catalog")
+
+
+def test_curated_artifact_fetch_failure_with_canary_text_then_no_canary_in_any_sink(
+    log_file: Path,
+    capfd: pytest.CaptureFixture[str],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A failed artifact fetch logs only scrubbed error text and still raises."""
+    caplog.set_level(logging.DEBUG)
+
+    with pytest.raises(CuratedSourceFetchError):
+        fetch_artifact("https://curated.example.com", "CRA-1.0", transport=_failing_transport)
+
+    _assert_logged_without_canary(_everything_logged(log_file, capfd, caplog), "fetch_artifact")
+
+
+def test_signed_approval_executor_failure_with_canary_text_then_no_canary_in_any_sink(
+    monkeypatch: pytest.MonkeyPatch,
+    log_file: Path,
+    capfd: pytest.CaptureFixture[str],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A raising approval executor logs only scrubbed text; the failed outcome is still stored."""
+    caplog.set_level(logging.DEBUG)
+
+    def _executor(_row: object, _config: object) -> NoReturn:
+        raise RuntimeError(_SECRET_SHAPED_FAILURE)
+
+    store = FakePendingApprovalStore()
+    row, _code = _seed_pending_approval(store)
+    monkeypatch.setitem(executors._EXECUTORS, row.tool_name, _executor)  # pyright: ignore[reportPrivateUsage]
+
+    outcome = passkey_router._run_registered_executor_and_record_outcome(  # pyright: ignore[reportPrivateUsage]
+        row=row, store=store, config=cast("ServiceConfig", SimpleNamespace())
+    )
+
+    assert "error" in outcome
+    stored = store.get_by_id(row.id)
+    assert stored is not None
+    assert stored.outcome == outcome
+    _assert_logged_without_canary(
+        _everything_logged(log_file, capfd, caplog), "sign_verify_executor"
+    )
+
+
+def test_masked_restore_failure_with_canary_text_then_no_canary_in_any_sink(
+    log_file: Path,
+    capfd: pytest.CaptureFixture[str],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A restore failure that is not safe to show logs scrubbed detail and no traceback."""
+    caplog.set_level(logging.DEBUG)
+
+    error = restore_orchestration._classify_restore_failure(  # pyright: ignore[reportPrivateUsage]
+        RuntimeError(_SECRET_SHAPED_FAILURE), instrument_id="CRA-1.0", actor="x", emitter=None
+    )
+
+    assert error.reason == "restore failed"
+    blob = _everything_logged(log_file, capfd, caplog)
+    assert "Traceback" not in blob
+    _assert_logged_without_canary(blob, "restore_instrument")

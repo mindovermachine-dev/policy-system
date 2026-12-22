@@ -82,6 +82,7 @@ from ps_service.config import (
     ServiceConfig,  # noqa: TC001 -- FastAPI resolves the endpoint annotation at runtime
 )
 from ps_service.logging import emit_log_entry
+from ps_service.logging.redaction import failure_detail
 from ps_service.passkey_signing.audit_actions import (
     PASSKEY_ENROLL_ACTION,
     PENDING_APPROVAL_RESOURCE_TYPE,
@@ -875,7 +876,7 @@ def _run_registered_executor_and_record_outcome(
                 component="passkey_signing",
                 action="sign_verify_executor",
                 outcome="failed",
-                extra={"pending_approval_id": row.id, "reason": repr(exc)},
+                extra={"pending_approval_id": row.id, "reason": failure_detail(exc)},
             )
     store.set_outcome(row.id, outcome)
     return outcome

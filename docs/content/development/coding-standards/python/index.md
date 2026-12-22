@@ -165,7 +165,7 @@ def apply_discount(total: Decimal, rate: Decimal) -> Decimal:
 - Current field set: `component`, `action`, `outcome`, optional `entity_id`, `duration_ms`, `run_id` (bound by `bind_run_context`) and a Unix-epoch timestamp; anything else goes in `extra`. `ps_service/logging/models.py` is the single definition.
 - Current outcome labels are not a closed set. `failed` is the only label mirrored to stderr, so it is the ERROR-equivalent: use it for unexpected failures only, never for an expected user condition. Prefer `succeeded` and `failed`.
 - Target state, not current behaviour: a closed outcome vocabulary.
-- Never log secrets, tokens, prompts, policy text, user identifiers or raw exception text. Log the exception class name, or pass the exception through `stage_failure_detail` when the text is needed.
+- Never log secrets, tokens, prompts, policy text, user identifiers or raw exception text. Log the exception class name, or pass the exception through `failure_detail` (`ps_service.logging.redaction`) when the text is needed.
 
 ### MCP Interface Patterns
 

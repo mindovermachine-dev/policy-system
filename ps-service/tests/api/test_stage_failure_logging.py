@@ -21,10 +21,10 @@ from api._fakes import build_fake_pipeline_dependencies
 from api._gateway_fakes import RecordingSystemAudit, override_gateway
 from ps_service.api.dependencies import get_principal, provide_pipeline_dependencies
 from ps_service.api.errors import GraphWriteUnavailableError
-from ps_service.api.stage_failure_log import stage_failure_detail
 from ps_service.auth.models import Principal
 from ps_service.config import ServiceConfig
 from ps_service.logging import facade
+from ps_service.logging.redaction import failure_detail
 from ps_service.main import create_app
 
 if TYPE_CHECKING:
@@ -135,7 +135,7 @@ def test_secrets_urls_and_paths_are_not_logged_verbatim(
 
 def test_detail_is_truncated_to_300_characters() -> None:
     """A 5000-character message is cut to at most 300 characters."""
-    assert len(stage_failure_detail(_BoomError("x" * 5000))) <= 300
+    assert len(failure_detail(_BoomError("x" * 5000))) <= 300
 
 
 def test_response_body_is_only_the_generic_stage_message(mirrored_logging: Path) -> None:

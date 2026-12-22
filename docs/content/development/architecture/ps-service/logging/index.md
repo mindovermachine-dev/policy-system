@@ -47,12 +47,17 @@ The fields follow a convention, not an enforced schema: `component`, `action`, `
 
 When the service entrypoint starts the process, every entry with exactly `outcome="failed"` goes to stderr as well as to the file, so `kubectl logs` shows it. Other labels, such as `failure`, `error` and `warning`, go to the file only. The mirror is off by default, for example in tests.
 
-When an ingestion pipeline stage fails with an unexpected exception, the entry carries `failing_stage`, `exception_type` and `detail`. `stage_failure_detail` makes the detail safe to log:
+Every entry that records the text of a caught exception passes it through `failure_detail`, which makes the text safe to log:
 
 - It removes bearer and basic tokens, `key|token|secret|password|authorization=` values, URLs, `host:port` tokens and paths.
 - It cuts the text to 300 characters.
+- It never raises: when the exception's own `__str__` fails, it returns the class name.
 
-The HTTP response then carries only the generic `<stage> failed`. A known domain error is different: its scrubbed message goes into the response, and no such entry is written. A failed restore stage logs the unscrubbed exception text and the traceback.
+No entry carries a traceback or the `repr` of an exception.
+
+When an ingestion pipeline stage or a restore stage fails with an unexpected exception, the entry carries `failing_stage`, `exception_type` and `detail`.
+
+The HTTP response then carries only the generic `<stage> failed`. A known domain error is different: its scrubbed message goes into the response, and no such entry is written.
 
 ## Implementation Registration
 
@@ -62,6 +67,7 @@ The HTTP response then carries only the generic `<stage> failed`. A known domain
 | `ps-service/src/ps_service/logging/models.py` | Log entry record shape and JSON serialization | EmitLogEntry (record shape) |
 | `ps-service/src/ps_service/logging/run_context.py` | Correlation-ID bind/unbind for a call chain | BindRunContext |
 | `ps-service/src/ps_service/logging/emitter.py` | Non-blocking write path, including the write-failure fallback | EmitLogEntry (write path) |
+| `ps-service/src/ps_service/logging/redaction.py` | `scrub_text` and `failure_detail`: one redaction rule for log fields and response messages | — |
 | `ps-service/src/ps_service/logging/facade.py` | Process-wide entry point and default sink resolution | EmitLogEntry (public API), BindRunContext (via re-export) |
 | `ps-service/src/ps_service/logging/__init__.py` | Package front door — re-exports only | — |
 

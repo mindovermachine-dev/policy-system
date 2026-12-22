@@ -18,7 +18,6 @@ from fastapi.testclient import TestClient
 
 import ps_service.api.error_handlers as error_handlers_module
 from ps_service.api.error_handlers import (
-    _scrub_text,  # pyright: ignore[reportPrivateUsage]  # test drives this module-internal helper directly
     error_body,
     is_safe_verbatim,
     register_exception_handlers,
@@ -36,6 +35,7 @@ from ps_service.api.errors import (
 )
 from ps_service.audit.errors import AuditTrailUnavailableError
 from ps_service.ingestion.falkordb_client import FalkorDBConnectionError
+from ps_service.logging.redaction import scrub_text
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -58,7 +58,7 @@ def test_scrub_text_removes_absolute_paths_repo_root_home() -> None:
         f"home was {Path.home()}/.config and also ~/.ssh/id_rsa and $HOME/x"
     )
 
-    scrubbed = _scrub_text(text)
+    scrubbed = scrub_text(text)
 
     assert str(_REPO_ROOT) not in scrubbed
     assert str(Path.home()) not in scrubbed
@@ -75,7 +75,7 @@ def test_scrub_text_removes_host_port_and_urls() -> None:
         "azure endpoint https://my-resource.openai.azure.com/v1/chat?k=secret"
     )
 
-    scrubbed = _scrub_text(text)
+    scrubbed = scrub_text(text)
 
     assert "10.0.0.5:6379" not in scrubbed
     assert "localhost:6379" not in scrubbed

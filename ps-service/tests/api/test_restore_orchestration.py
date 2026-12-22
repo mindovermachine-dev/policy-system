@@ -311,7 +311,7 @@ def test_run_restoration_cap_trims_the_reason_tail_never_the_rejected_label_pref
     """The rejected name sits at a fixed offset (<= 60 chars) of a
     message that is scrubbed then capped at 300 -- so the cap can only ever trim the
     echoed allow-list tail. Bound: a label longer than ~240 chars would itself be cut,
-    and a path- or host:port-shaped label is rewritten by `_scrub_text` by design.
+    and a path- or host:port-shaped label is rewritten by `scrub_text` by design.
     """
     message = (
         f"node label 'PracticeArea' is not in the allow-list {_REPO_ROOT}/x at 10.0.0.5:6379 "
@@ -559,10 +559,10 @@ def test_run_restoration_passes_no_owner_when_none_is_given() -> None:
     assert stage.calls[0].owner is None
 
 
-def test_masked_restore_failure_is_logged_server_side_with_traceback(
+def test_masked_restore_failure_is_logged_server_side_scrubbed_without_traceback(
     make_emitter: MakeEmitter, read_lines: ReadLines
 ) -> None:
-    """The exception class, message, traceback, instrument id and caller are logged."""
+    """The class, scrubbed message, instrument id and caller are logged; no traceback."""
     emitter, log_path = make_emitter()
     stage = _FakeRestoreStage(error=RuntimeError("boom at 10.0.0.5:6379"))
 
@@ -581,8 +581,9 @@ def test_masked_restore_failure_is_logged_server_side_with_traceback(
     assert entry["entity_id"] == "CRA-1.0"
     assert entry["caller"] == "caller-host"
     assert entry["exception_type"] == "RuntimeError"
-    assert entry["detail"] == "boom at 10.0.0.5:6379"
-    assert "Traceback (most recent call last)" in cast("str", entry["traceback"])
+    assert entry["detail"] == "boom at [redacted-addr]"
+    assert entry["failing_stage"] == "restore"
+    assert "traceback" not in entry
 
 
 def test_masked_restore_failure_keeps_the_client_message_scrubbed(

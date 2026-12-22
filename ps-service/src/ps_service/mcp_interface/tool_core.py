@@ -29,7 +29,6 @@ from mcp.server.mcpserver import (
 from ps_service.api.ingestion_orchestration import (
     _STAGE_REASON_MAX_LEN,  # pyright: ignore[reportPrivateUsage]  -- shared failure-reason cap, reused for `_run_mcp_action`'s own truncation; mirrors change_check_orchestration.py's cross-module private-import convention
 )
-from ps_service.api.stage_failure_log import stage_failure_detail
 from ps_service.audit.actor import resolve_audit_actor
 from ps_service.audit.emit import AuditContext
 from ps_service.audit.errors import (
@@ -42,6 +41,7 @@ from ps_service.logging import (
     bind_run_context,
     emit_log_entry,
 )
+from ps_service.logging.redaction import failure_detail
 from ps_service.mcp_interface.errors import (
     McpGraphUnavailableError,
 )
@@ -494,7 +494,7 @@ def run_mcp_action(
                 entity_id=entity_id,
                 extra={
                     "exception_type": type(exc).__name__,
-                    "detail": stage_failure_detail(exc),
+                    "detail": failure_detail(exc),
                 },
             )
             return UNEXPECTED_ERROR_MESSAGE

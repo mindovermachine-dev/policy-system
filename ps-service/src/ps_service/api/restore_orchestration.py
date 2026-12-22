@@ -22,14 +22,10 @@ from __future__ import annotations
 
 import base64
 import contextlib
-import traceback
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, Protocol, cast
 
-from ps_service.api.error_handlers import (
-    _scrub_text,  # pyright: ignore[reportPrivateUsage]  # shared scrubber; mirrors ingestion_orchestration.py's own reuse
-    is_safe_verbatim,
-)
+from ps_service.api.error_handlers import is_safe_verbatim
 from ps_service.api.errors import (
     CatalogSourceOverrideUnavailableError,
     CuratedSourceUnavailableError,
@@ -58,6 +54,7 @@ from ps_service.curated_source.instrument_lookup import resolve_canonical_instru
 from ps_service.curated_source.resolve import EffectiveCatalogSource, resolve_effective_source
 from ps_service.export.models import InstrumentManifest
 from ps_service.logging.facade import emit_log_entry
+from ps_service.logging.redaction import failure_detail, scrub_text
 from ps_service.logging.run_context import bind_run_context, current_run_id
 from ps_service.restore.audit_actions import (
     INSTRUMENT_RESOURCE_TYPE,
@@ -390,8 +387,8 @@ def _classify_restore_failure(
     ``content_validation``, ``concurrency``, ``graph_write``, or ``restore`` for any other class.
     When the exception is safe to show, the client reason is its scrubbed ``"<Type>: <message>"``
     text, truncated to a fixed length. Otherwise the client reason is only ``"<stage> failed"``, and
-    the exception's class, message and traceback are logged server side with the instrument id and
-    caller so the real cause stays recoverable.
+    the exception's class and its message, made safe by ``failure_detail``, are logged server side
+    with the instrument id and caller so the real cause stays recoverable. No traceback is logged.
 
     Args:
         exc: The exception raised by the restore routine.
@@ -415,7 +412,7 @@ def _classify_restore_failure(
         "RestoreGraphWriteFailedError": _GRAPH_WRITE_STAGE,
     }.get(exc_type_name, _DEFAULT_STAGE)
     if is_safe_verbatim(exc):
-        reason = _scrub_text(f"{exc_type_name}: {exc}")[:_STAGE_REASON_MAX_LEN]
+        reason = scrub_text(f"{exc_type_name}: {exc}")[:_STAGE_REASON_MAX_LEN]
     else:
         reason = f"{stage} failed"
         emit_log_entry(
@@ -427,8 +424,7 @@ def _classify_restore_failure(
                 "caller": actor,
                 "failing_stage": stage,
                 "exception_type": exc_type_name,
-                "detail": str(exc),
-                "traceback": "".join(traceback.format_exception(exc)),
+                "detail": failure_detail(exc),
             },
             emitter=emitter,
         )

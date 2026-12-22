@@ -33,10 +33,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, Protocol, cast
 
 from ps_service.api.catalog_entry import CatalogEntry
-from ps_service.api.error_handlers import (
-    _scrub_text,  # pyright: ignore[reportPrivateUsage]  # shared scrubber, one redaction rule for every surface
-    is_safe_verbatim,
-)
+from ps_service.api.error_handlers import is_safe_verbatim
 from ps_service.api.errors import (
     CatalogIdentifierNotFoundError,
     CelexAlreadyIngestedError,
@@ -49,7 +46,6 @@ from ps_service.api.errors import (
 )
 from ps_service.api.graph_write_access import GRAPH_WRITE_UNAVAILABLE_MESSAGE, graph_write_access
 from ps_service.api.run_status import clear_stage, set_stage
-from ps_service.api.stage_failure_log import stage_failure_detail
 from ps_service.audit.emit import AuditTarget, record_follow_up_row, record_opening_row
 from ps_service.audit.errors import AuditTrailUnavailableError
 from ps_service.company_merge.governance_import import GovernanceImport
@@ -71,6 +67,7 @@ from ps_service.ingestion_runs.audit_actions import (
     submission_audit_entry,
 )
 from ps_service.logging.facade import emit_log_entry
+from ps_service.logging.redaction import failure_detail, scrub_text
 from ps_service.logging.run_context import bind_run_context
 
 if TYPE_CHECKING:
@@ -603,7 +600,7 @@ def _classify_stage_failure(
         with the scrubbed, truncated message and exception type emitted server-side only.
     """
     if is_safe_verbatim(exc):
-        reason = _scrub_text(f"{type(exc).__name__}: {exc}")[:_STAGE_REASON_MAX_LEN]
+        reason = scrub_text(f"{type(exc).__name__}: {exc}")[:_STAGE_REASON_MAX_LEN]
     else:
         reason = f"{name} failed"
         emit_log_entry(
@@ -613,7 +610,7 @@ def _classify_stage_failure(
             extra={
                 "failing_stage": name,
                 "exception_type": type(exc).__name__,
-                "detail": stage_failure_detail(exc),
+                "detail": failure_detail(exc),
             },
             emitter=emitter,
         )

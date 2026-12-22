@@ -194,7 +194,6 @@ The REST entry layer is wiring, not a component of its own. The table lists its 
 | `ps-service/src/ps_service/api/models.py` | Request and response models | — |
 | `ps-service/src/ps_service/api/errors.py` | Exception types of the HTTP boundary | — |
 | `ps-service/src/ps_service/api/error_handlers.py` | Maps exceptions to status codes and to the one error body; scrubs messages | — |
-| `ps-service/src/ps_service/api/stage_failure_log.py` | `stage_failure_detail`: exception text made safe for the operator log | — |
 | `ps-service/src/ps_service/api/graph_write_access.py` | Holds the process's one Graph Write Gateway for writers that run outside a request; fails closed without one | — |
 | `ps-service/src/ps_service/api/catalog.py` | The curated catalog packaged with the service, and its CELEX lookup | — |
 | `ps-service/src/ps_service/api/catalog_entry.py` | `CatalogEntry`, the value type of the catalog | — |

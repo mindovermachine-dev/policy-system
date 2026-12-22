@@ -315,7 +315,7 @@ def test_unreachable_source_returns_502_naming_the_failure_and_never_calls_the_d
     """(5) An unreachable source -> 502 naming the failure, delegate never called.
 
     The response body's `message` is the *already-scrubbed* failure reason
-    (`error_handlers._scrub_text` redacts embedded URLs -- the same
+    (`redaction.scrub_text` redacts embedded URLs -- the same
     behavior `test_routes_catalog.py`'s own unreachable-source test relies
     on): it never leaks the raw source URL or the instrument-id-bearing
     path segment, but it does name the underlying transport failure.

@@ -14,9 +14,7 @@ Public entry points: ``register_exception_handlers`` installs every handler on a
 from __future__ import annotations
 
 import logging
-import re
 from http import HTTPStatus
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 from fastapi import status
@@ -54,6 +52,7 @@ from ps_service.api.errors import (
 )
 from ps_service.audit.errors import AuditTrailUnavailableError
 from ps_service.logging.facade import emit_log_entry
+from ps_service.logging.redaction import failure_detail, scrub_text
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
@@ -62,49 +61,8 @@ if TYPE_CHECKING:
 
 _LOG = logging.getLogger(__name__)
 
-# --- text scrubbing ----------------------------------------------------------
-
-_REPO_ROOT: str = str(Path(__file__).resolve().parents[4])
-_HOME_DIR: str = str(Path.home())
-
-_TRAILING_PATH = r"[\w./\-]*"
-_REPO_ROOT_RE = re.compile(re.escape(_REPO_ROOT) + _TRAILING_PATH)
-_HOME_DIR_RE = re.compile(re.escape(_HOME_DIR) + _TRAILING_PATH)
-_URL_RE = re.compile(r"https?://[^\s\"'<>]+")
-_HOST_PORT_RE = re.compile(r"\b[\w.\-]+:\d{2,5}\b")
-_ABS_PATH_RE = re.compile(r"(?:/[\w.\-]+){2,}/?")
-_HOME_TILDE_RE = re.compile(r"~(?:/[\w.\-]+)*")
-_ENV_HOME_RE = re.compile(r"\$HOME(?:/[\w.\-]+)*")
-
-_PATH_PLACEHOLDER = "[redacted-path]"
-_URL_PLACEHOLDER = "[redacted-url]"
-_ADDR_PLACEHOLDER = "[redacted-addr]"
 _REASON_MAX_LEN = 300
-
-
-def _scrub_text(text: str) -> str:
-    """Strip filesystem paths, the repo/home dirs, ``host:port`` tokens, and URLs.
-
-    Applied to every message surfaced to a caller or written to the operator log, so a detail
-    string cannot reveal where the service runs. Regexes are bounded (a single character-class
-    quantifier each, no nested quantifiers) so no input causes catastrophic backtracking.
-
-    Args:
-        text: The raw message; any string, including empty.
-
-    Returns:
-        The message with each repo-root, home-directory, URL, ``host:port``, absolute-path,
-        ``~`` and ``$HOME`` span replaced by a fixed ``[redacted-...]`` placeholder. Text with
-        no such span is returned unchanged.
-    """
-    scrubbed = _REPO_ROOT_RE.sub(_PATH_PLACEHOLDER, text)
-    scrubbed = _HOME_DIR_RE.sub(_PATH_PLACEHOLDER, scrubbed)
-    scrubbed = _URL_RE.sub(_URL_PLACEHOLDER, scrubbed)
-    scrubbed = _HOST_PORT_RE.sub(_ADDR_PLACEHOLDER, scrubbed)
-    scrubbed = _ABS_PATH_RE.sub(_PATH_PLACEHOLDER, scrubbed)
-    scrubbed = _HOME_TILDE_RE.sub(_PATH_PLACEHOLDER, scrubbed)
-    return _ENV_HOME_RE.sub(_PATH_PLACEHOLDER, scrubbed)
-
+"""Longest stage-failure reason a response body carries."""
 
 # --- safe-verbatim whitelist -------------------------------------------------
 
@@ -241,7 +199,7 @@ def _make_verbatim_handler(
     """
 
     async def _handler(request: Request, exc: Exception) -> JSONResponse:
-        message = _scrub_text(str(exc)) if is_safe_verbatim(exc) else _GENERIC_500_MESSAGE
+        message = scrub_text(str(exc)) if is_safe_verbatim(exc) else _GENERIC_500_MESSAGE
         return _json(
             status_code,
             error_body(code=code, message=message, run_id=_bound_run_id(request)),
@@ -284,7 +242,7 @@ def _make_stage_failure_handler(
             entry.http_status,
             error_body(
                 code=entry.code,
-                message=_scrub_text(reason)[:_REASON_MAX_LEN],
+                message=scrub_text(reason)[:_REASON_MAX_LEN],
                 run_id=run_id,
                 failing_stage=stage,
             ),
@@ -342,16 +300,12 @@ async def _handle_unexpected_exception(request: Request, exc: Exception) -> JSON
     """
     run_id = _bound_run_id(request)
     try:
-        # Deferred: stage_failure_log imports this module (cycle); also keeps this module free
-        # of transitive imports (module docstring).
-        from ps_service.api.stage_failure_log import stage_failure_detail  # noqa: PLC0415
-
         emit_log_entry(
             component="api",
             action="unhandled_request_error",
             outcome="failed",
             run_id=run_id,
-            extra={"exception_type": type(exc).__name__, "detail": stage_failure_detail(exc)},
+            extra={"exception_type": type(exc).__name__, "detail": failure_detail(exc)},
         )
     except Exception as emit_exc:  # noqa: BLE001 - logging must never mask the generic 500
         _LOG.error(

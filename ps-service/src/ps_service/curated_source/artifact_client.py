@@ -17,6 +17,7 @@ from ps_service.curated_source.errors import CuratedSourceFetchError
 from ps_service.curated_source.http_fetch import CuratedSourceTransport, fetch_bytes
 from ps_service.curated_source.manifest_parser import parse_manifest_json
 from ps_service.logging.facade import emit_log_entry
+from ps_service.logging.redaction import failure_detail
 
 if TYPE_CHECKING:
     from ps_service.export.models import InstrumentManifest
@@ -99,7 +100,7 @@ def fetch_artifact(
             action=_ACTION,
             entity_id=instrument_id,
             outcome="failed",
-            extra={"source": base_url, "error": str(exc)},
+            extra={"source": base_url, "error": failure_detail(exc)},
             emitter=emitter,
         )
         raise

@@ -2,7 +2,7 @@
 
 ``_run_mcp_action``'s residual net and ``_execute_background_ingestion``'s last-resort net each
 write one ``failed`` entry through the real ``configure()``d Logging facade, mirrored to stderr.
-Their ``detail`` reuses ``stage_failure_detail`` (no ``repr``, no secrets, at most 300
+Their ``detail`` reuses ``failure_detail`` (no ``repr``, no secrets, at most 300
 characters) and carries ``exception_type``; the client result stays the generic message.
 """
 
@@ -16,9 +16,9 @@ import pytest
 from company_merge._thresholds import REVIEW_THRESHOLD, ROLE_REVIEW_THRESHOLD
 from ingestion_runs._fakes import InMemoryIngestionRunStore
 
-from ps_service.api.stage_failure_log import STAGE_FAILURE_DETAIL_MAX_LEN
 from ps_service.config import ServiceConfig
 from ps_service.logging import facade
+from ps_service.logging.redaction import FAILURE_DETAIL_MAX_LEN
 from ps_service.mcp_interface import ingestion_tools as mcp_server
 
 if TYPE_CHECKING:
@@ -104,7 +104,7 @@ def test_run_mcp_action_logs_scrubbed_detail_type_and_run_id(
         assert entry["exception_type"] == "_BoomError"
         detail = str(entry["detail"])
         assert detail.strip()
-        assert 0 < len(detail) <= STAGE_FAILURE_DETAIL_MAX_LEN
+        assert 0 < len(detail) <= FAILURE_DETAIL_MAX_LEN
         for leaked in _LEAKS:
             assert leaked not in sink
         _no_repr(entry, exc)
@@ -118,7 +118,7 @@ def test_run_mcp_action_detail_is_capped(mirrored: Path) -> None:
     facade.reset_for_tests()
 
     [entry] = _failed_entries(mirrored.read_text(encoding="utf-8"), _ACTION)
-    assert 0 < len(str(entry["detail"])) <= STAGE_FAILURE_DETAIL_MAX_LEN
+    assert 0 < len(str(entry["detail"])) <= FAILURE_DETAIL_MAX_LEN
 
 
 def _config() -> ServiceConfig:
@@ -205,7 +205,7 @@ def test_background_last_resort_net_entry_is_scrubbed_carries_no_principal_and_r
         assert entry["run_id"] == run_id
         assert entry["exception_type"] == "_BoomError"
         assert "principal" not in entry
-        assert 0 < len(str(entry["detail"])) <= STAGE_FAILURE_DETAIL_MAX_LEN
+        assert 0 < len(str(entry["detail"])) <= FAILURE_DETAIL_MAX_LEN
         for leaked in _LEAKS:
             assert leaked not in sink
         _no_repr(entry, exc)

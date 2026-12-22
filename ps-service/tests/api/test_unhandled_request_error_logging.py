@@ -174,7 +174,7 @@ def _assert_scrubbed(sink: str) -> None:
 def test_secrets_urls_hosts_and_paths_are_not_logged_verbatim(
     mirrored_logging: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Characterization guard: detail reuses ``stage_failure_detail`` (scrubbed, capped)."""
+    """Characterization guard: detail reuses ``failure_detail`` (scrubbed, capped)."""
     _boom_client(_SECRET_MESSAGE, with_run_id=True).get("/boom")
     facade.reset_for_tests()
 

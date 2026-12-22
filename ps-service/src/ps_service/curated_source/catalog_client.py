@@ -23,6 +23,7 @@ from ps_service.curated_source.errors import CuratedSourceFetchError
 from ps_service.curated_source.http_fetch import CuratedSourceTransport, fetch_bytes
 from ps_service.curated_source.resolve import EffectiveCatalogSource, resolve_effective_source
 from ps_service.logging.facade import emit_log_entry
+from ps_service.logging.redaction import failure_detail
 from ps_service.runtime_config import PsycopgRuntimeConfigStore
 
 if TYPE_CHECKING:
@@ -141,7 +142,7 @@ def fetch_catalog(
 
     Side Effects:
         One HTTP GET and one structured log entry (component `curated_source`, action
-        `fetch_catalog`): outcome `success` with the instrument count, or `failed` with the
+        `fetch_catalog`): outcome `success` with the instrument count, or `failed` with the scrubbed
         error text.
     """
     url = f"{base_url}/{_CATALOG_FILENAME}"
@@ -155,7 +156,7 @@ def fetch_catalog(
             component=_COMPONENT,
             action=_ACTION,
             outcome="failed",
-            extra={"source": base_url, "error": str(exc)},
+            extra={"source": base_url, "error": failure_detail(exc)},
             emitter=emitter,
         )
         raise

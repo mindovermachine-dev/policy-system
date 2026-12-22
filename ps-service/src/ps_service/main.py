@@ -79,6 +79,7 @@ from ps_service.llm_interface import (
     check_connectivity as check_llm_interface_connectivity,
 )
 from ps_service.logging.facade import configure, emit_log_entry
+from ps_service.logging.redaction import failure_detail
 from ps_service.mcp_interface.http_transport import MCP_HTTP_MOUNT_PATH, build_streamable_http_app
 from ps_service.mcp_interface.mcp_server import server
 from ps_service.metrics import build_metrics, build_metrics_router
@@ -526,7 +527,7 @@ def _apply_passkey_signing_migrations_at_startup(config: ServiceConfig) -> None:
 
     Side Effects:
         Opens a connection to Passkey Signing Postgres and applies pending schema migrations;
-        on any failure writes a `warning` startup log entry carrying the error text.
+        on any failure writes a `warning` startup log entry carrying the scrubbed error text.
     """
     if config.passkey_signing_postgres_host is None:
         return
@@ -538,7 +539,7 @@ def _apply_passkey_signing_migrations_at_startup(config: ServiceConfig) -> None:
             component="entrypoint",
             action="startup",
             outcome="warning",
-            extra={"dependency": PASSKEY_SIGNING_POSTGRES, "error": str(exc)},
+            extra={"dependency": PASSKEY_SIGNING_POSTGRES, "error": failure_detail(exc)},
         )
 
 
@@ -1134,7 +1135,7 @@ def _check_dependencies_at_startup(config: ServiceConfig) -> bool:
 
     Side Effects:
         Calls each dependency, updates the dependency health registry and writes a `warning`
-        startup log entry (with the error text) per failed probe.
+        startup log entry (with the scrubbed error text) per failed probe.
     """
     for dependency, probe in _all_dependency_probes(config):
         try:
@@ -1144,7 +1145,7 @@ def _check_dependencies_at_startup(config: ServiceConfig) -> bool:
                 component="entrypoint",
                 action="startup",
                 outcome="warning",
-                extra={"dependency": dependency, "error": str(exc)},
+                extra={"dependency": dependency, "error": failure_detail(exc)},
             )
     return all_healthy(_GATING_DEPENDENCIES)
 
