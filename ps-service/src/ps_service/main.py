@@ -74,6 +74,7 @@ from ps_service.ingestion.adapters.cellar_eli.fetch import (
 from ps_service.ingestion.falkordb_client import (
     check_connectivity_from_config as check_falkordb_connectivity,
 )
+from ps_service.ingestion_runs.reconcile import reconcile_interrupted_runs_at_startup
 from ps_service.invitations.startup import require_authentik_credential_configured
 from ps_service.llm_interface import (
     check_connectivity as check_llm_interface_connectivity,
@@ -82,6 +83,7 @@ from ps_service.logging.facade import configure, emit_log_entry
 from ps_service.logging.redaction import failure_detail
 from ps_service.mcp_interface.http_transport import MCP_HTTP_MOUNT_PATH, build_streamable_http_app
 from ps_service.mcp_interface.mcp_server import server
+from ps_service.mcp_interface.production_environment import build_production_environment
 from ps_service.metrics import build_metrics, build_metrics_router
 from ps_service.metrics.catalog import REQUEST_DURATION
 from ps_service.metrics.http_middleware import MetricsMiddleware
@@ -594,6 +596,42 @@ def _apply_state_migrations_at_startup(config: ServiceConfig) -> None:
             extra=startup_failure_log_extra(exc),
         )
         raise
+
+
+def _reconcile_interrupted_ingestion_runs_at_startup(config: ServiceConfig) -> None:
+    """Mark every ingestion run left `running` by an earlier process as failed (interrupted).
+
+    Runs once, after the state migrations and before any request is served. Ingestion workers
+    are daemon threads and the in-flight registry is process-local, so at this point no worker
+    of this process can own a `running` row: each one belongs to a process that has stopped.
+    This relies on the single-replica deployment, whose old pod stops before the new one starts.
+
+    Skipped, without a connection attempt, when `config.state_postgres_host` is unset (as
+    `_apply_state_migrations_at_startup` is). Never raises: a store failure is logged by
+    `ps_service.ingestion_runs.reconcile` (exception class only), startup goes on, and
+    `get-ingestion-status` still repairs a polled run.
+
+    Args:
+        config: The resolved service configuration; the PS state Postgres settings are read.
+
+    Side Effects:
+        Reads the `running` ingestion runs and completes each through the run store, with its
+        `ingestion_run.complete` audit row, a failed-run metric and a `startup_reconcile` log
+        entry; see `reconcile_interrupted_runs_at_startup`.
+    """
+    if config.state_postgres_host is None:
+        return
+    try:
+        store = build_production_environment().ingestion_run_store(config)
+    except Exception as exc:  # noqa: BLE001 -- startup must go on; the poll path still repairs
+        emit_log_entry(
+            component="entrypoint",
+            action="startup_reconcile",
+            outcome="failed",
+            extra={"reason": type(exc).__name__},
+        )
+        return
+    reconcile_interrupted_runs_at_startup(store)
 
 
 def _verify_privileged_migrations_at_startup(conn: psycopg.Connection[TupleRow]) -> None:
@@ -1563,6 +1601,7 @@ def create_app(
         app.state.config_complete = not missing_config
         _apply_passkey_signing_migrations_at_startup(config)
         _apply_state_migrations_at_startup(config)
+        _reconcile_interrupted_ingestion_runs_at_startup(config)
         # Marks `graph_replay` unhealthy before anything can read readiness, then replays in the
         # background: the server starts, `/readyz` stays `not_ready` until the replay ends.
         app.state.graph_write_gateway, replay_task = await _start_graph_replay_at_startup(config)

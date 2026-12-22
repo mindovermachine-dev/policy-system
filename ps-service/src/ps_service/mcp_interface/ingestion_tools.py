@@ -22,7 +22,6 @@ import contextlib
 import dataclasses
 import functools
 import time
-from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Annotated, Literal
 
 from pydantic import Field
@@ -61,9 +60,7 @@ from ps_service.api.run_status import get_stage
 from ps_service.audit.errors import AuditTrailUnavailableError
 from ps_service.config import load_config
 from ps_service.ingestion_runs import IngestionRunStoreError
-from ps_service.ingestion_runs.audit_actions import INGESTION_RUN_RECONCILER_ACTOR
 from ps_service.ingestion_runs.dispatch import (
-    is_run_in_flight,
     release_run_slot,
     reserve_run_slot,
     start_background_run,
@@ -72,6 +69,7 @@ from ps_service.ingestion_runs.errors import (
     IngestionRunAlreadyInProgressError,
     IngestionRunCapacityExceededError,
 )
+from ps_service.ingestion_runs.reconcile import reconcile_orphaned_run
 from ps_service.logging import LoggingLifecycleError, current_run_id, emit_log_entry
 from ps_service.logging.redaction import failure_detail
 from ps_service.mcp_interface.errors import McpGraphUnavailableError
@@ -433,19 +431,6 @@ def ingest_regulation(  # noqa: D417  # `environment` is injected by the server 
 _BACKGROUND_INGESTION_ACTION = "background_ingestion_run"
 
 
-_RECONCILE_ACTION = "ingestion_run_reconcile"
-
-
-_RECONCILER_AUDIT_ACTOR = (INGESTION_RUN_RECONCILER_ACTOR, INGESTION_RUN_RECONCILER_ACTOR)
-"""Audit actor of a run completed by a status poll rather than by its own worker."""
-
-
-_INTERRUPTED_RUN_MESSAGE = tool_error(
-    "ingestion_run_interrupted",
-    "the ingestion run was interrupted before it finished; its outcome is unknown",
-)
-
-
 def _emit_best_effort_failure(action: str, run_id: str, **extra: object) -> None:
     """Log one `mcp_interface` `failed` entry for `run_id`; never raise.
 
@@ -542,37 +527,6 @@ def _execute_background_ingestion(
         reason_code=capture.reason_code,
         duration_seconds=time.monotonic() - started,
     )
-
-
-def _reconcile_orphaned_run(store: IngestionRunStore, row: IngestionRunRow) -> IngestionRunRow:
-    """Mark a `running` row no in-process worker holds as failed (interrupted), then re-read it.
-
-    A declared, idempotent side effect of `get-ingestion-status`: the row is
-    `running` yet its worker is gone (its terminal write failed, or the process restarted), so
-    it would otherwise be reported `running` forever. The write is a single-winner
-    compare-and-swap, a no-op if the worker finished first. It never fails the poll: any store
-    error is logged (exception class only) and the row is returned unchanged. The call that wins
-    the write records one `failed` run, aged from the row's submission time.
-    """
-    if row.status != "running" or is_run_in_flight(row.run_id):
-        return row
-    try:
-        won = store.complete_run(
-            row.run_id,
-            status="failed",
-            result=None,
-            error=_INTERRUPTED_RUN_MESSAGE,
-            reason_code="interrupted",
-            audit_actor=_RECONCILER_AUDIT_ACTOR,
-        )
-        if won:
-            age = (datetime.now(UTC) - row.submitted_at).total_seconds()
-            record_ingestion_run("failed", age)
-        reread = store.get_run(row.run_id)
-    except Exception as exc:  # noqa: BLE001 -- a failed reconciliation must never become the poll's failure
-        _emit_best_effort_failure(_RECONCILE_ACTION, row.run_id, reason=type(exc).__name__)
-        return row
-    return reread if reread is not None else row
 
 
 def _check_ingestion_config(config: ServiceConfig) -> str | None:
@@ -769,7 +723,7 @@ def get_ingestion_status(  # noqa: D417  # `environment` is injected by the serv
         except IngestionRunStoreError as exc:
             return tool_error_from(exc)
         if row is not None:
-            row = _reconcile_orphaned_run(store, row)
+            row = reconcile_orphaned_run(store, row)
         return _ingestion_run_status_response(run_id, row)
 
     return _run_mcp_action("get-ingestion-status", _body)

@@ -13,6 +13,7 @@ from ingestion_runs._fakes import InMemoryIngestionRunStore
 from metrics._scrape import samples
 
 from ps_service.config import ServiceConfig
+from ps_service.ingestion_runs.reconcile import reconcile_orphaned_run
 from ps_service.logging import facade
 from ps_service.mcp_interface import ingestion_tools as mcp_server
 from ps_service.metrics import build_metrics
@@ -128,8 +129,8 @@ def test_reconciling_an_orphaned_run_counts_one_failed_run_with_its_age(
     )
     store.rows[run_id] = row
 
-    mcp_server._reconcile_orphaned_run(store, row)  # pyright: ignore[reportPrivateUsage]
-    mcp_server._reconcile_orphaned_run(store, store.rows[run_id])  # pyright: ignore[reportPrivateUsage]
+    reconcile_orphaned_run(store, row)
+    reconcile_orphaned_run(store, store.rows[run_id])
 
     assert _runs(handle) == {"failed": 1.0}
     [total] = [s.value for s in samples(handle.render()[0], _DURATION_SUM)]
@@ -145,9 +146,9 @@ def test_a_reconciler_that_loses_the_race_or_fails_records_nothing(
     store.complete_run(lost, status="succeeded", result={}, error=None)
     broken = _submitted(store)
 
-    mcp_server._reconcile_orphaned_run(store, stale_row)  # pyright: ignore[reportPrivateUsage]
+    reconcile_orphaned_run(store, stale_row)
     store.fail_next_complete = 1
-    mcp_server._reconcile_orphaned_run(store, store.rows[broken])  # pyright: ignore[reportPrivateUsage]
+    reconcile_orphaned_run(store, store.rows[broken])
 
     assert _runs(handle) == {}
 
@@ -162,7 +163,7 @@ def test_a_submission_time_in_the_future_is_clamped_to_a_zero_duration(
     )
     store.rows[run_id] = row
 
-    mcp_server._reconcile_orphaned_run(store, row)  # pyright: ignore[reportPrivateUsage]
+    reconcile_orphaned_run(store, row)
 
     assert [s.value for s in samples(handle.render()[0], _DURATION_SUM)] == [0.0]
 
