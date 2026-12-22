@@ -293,7 +293,24 @@ jobs:
         run: helm package charts/policy-system --version "$IMAGE_TAG" --app-version "$IMAGE_TAG" --destination /tmp/chart-dist
 
       - name: Push the chart to GHCR as an OCI artifact
-        run: helm push /tmp/chart-dist/policy-system-*.tgz oci://ghcr.io/mindovermachine-dev/charts
+        # GHCR can briefly answer the push's read-back of a just-uploaded manifest with 404
+        # ("failed to perform \"Tag\" on destination: sha256:...: not found"). The fault cleared
+        # within minutes when seen, so retry with backoff; the same push repeated is harmless.
+        run: |
+          waits=(30 60 120 180 240)
+          max_attempts=$(( ${#waits[@]} + 1 ))
+          for attempt in $(seq 1 "$max_attempts"); do
+            if helm push /tmp/chart-dist/policy-system-*.tgz oci://ghcr.io/mindovermachine-dev/charts; then
+              exit 0
+            fi
+            if [ "$attempt" -eq "$max_attempts" ]; then
+              echo "::error::chart push failed after $max_attempts attempts"
+              exit 1
+            fi
+            wait_seconds=${waits[$((attempt - 1))]}
+            echo "::warning::chart push failed (attempt $attempt of $max_attempts); retrying in ${wait_seconds}s"
+            sleep "$wait_seconds"
+          done
 
   ps-cli-wheel:
     name: Build and attest the ps-cli wheel

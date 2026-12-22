@@ -938,6 +938,87 @@ def test_publish_job_pushes_arches_sequentially_with_bounded_retry() -> None:
     assert "exit" in tokens, "exhausting the retries must still fail the step"
 
 
+_CHART_PUSH_STEP = "Push the chart to GHCR as an OCI artifact"
+_CHART_PUSH_WAITS = ["30", "60", "120", "180", "240"]
+
+# A `helm` that fails its first `$FAKE_HELM_FAILURES` calls and then succeeds, logging each argv.
+_FAKE_HELM = """#!/usr/bin/env bash
+printf '%s\\n' "$*" >> "$FAKE_LOG_DIR/helm.log"
+calls=$(wc -l < "$FAKE_LOG_DIR/helm.log")
+[ "$calls" -gt "$FAKE_HELM_FAILURES" ]
+"""
+
+# A `sleep` that records how long it was asked to wait and returns at once.
+_FAKE_SLEEP = """#!/usr/bin/env bash
+printf '%s\\n' "$1" >> "$FAKE_LOG_DIR/sleep.log"
+"""
+
+
+def _run_chart_push_step(
+    tmp_path: Path, failures: int
+) -> tuple[subprocess.CompletedProcess[str], list[str], list[str]]:
+    """Run the chart-push step body under bash with fake `helm` and `sleep` first on PATH."""
+    (step,) = [step for step in _steps(_job(_PUBLISH_JOB)) if step.get("name") == _CHART_PUSH_STEP]
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for name, body in (("helm", _FAKE_HELM), ("sleep", _FAKE_SLEEP)):
+        (bin_dir / name).write_text(body, encoding="utf-8")
+        (bin_dir / name).chmod(0o755)
+    bash = shutil.which("bash")
+    assert bash is not None, "bash is a devcontainer and CI prerequisite"
+    result = subprocess.run(  # noqa: S603 - bash is a which-resolved path; the body is the repo's own workflow
+        [bash, "-e", "-c", str(step["run"])],
+        env={
+            "PATH": f"{bin_dir}:/usr/bin:/bin",
+            "FAKE_LOG_DIR": str(tmp_path),
+            "FAKE_HELM_FAILURES": str(failures),
+        },
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    helm_log = tmp_path / "helm.log"
+    sleep_log = tmp_path / "sleep.log"
+    helm_calls = helm_log.read_text(encoding="utf-8").splitlines() if helm_log.exists() else []
+    sleeps = sleep_log.read_text(encoding="utf-8").splitlines() if sleep_log.exists() else []
+    return result, helm_calls, sleeps
+
+
+def test_chart_push_succeeds_after_failures_within_the_retry_limit(tmp_path: Path) -> None:
+    """Two failed pushes then a good one: the step passes, warning once per failure."""
+    result, helm_calls, sleeps = _run_chart_push_step(tmp_path, failures=2)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert len(helm_calls) == 3
+    assert len(set(helm_calls)) == 1, "every attempt must push the same chart to the same place"
+    assert (
+        helm_calls[0].startswith("push ")
+        and "oci://ghcr.io/mindovermachine-dev/charts" in helm_calls[0]
+    )
+    assert sleeps == _CHART_PUSH_WAITS[:2]
+    assert result.stdout.count("::warning::chart push failed") == 2
+    assert "attempt 1 of 6" in result.stdout and "attempt 2 of 6" in result.stdout
+
+
+def test_chart_push_fails_the_step_when_every_attempt_fails(tmp_path: Path) -> None:
+    """Six failed pushes: the step fails with an error, after waiting the full backoff."""
+    result, helm_calls, sleeps = _run_chart_push_step(tmp_path, failures=99)
+
+    assert result.returncode == 1
+    assert len(helm_calls) == 6
+    assert sleeps == _CHART_PUSH_WAITS
+    assert "::error::chart push failed after 6 attempts" in result.stdout
+
+
+def test_chart_push_does_not_retry_a_push_that_succeeds(tmp_path: Path) -> None:
+    result, helm_calls, sleeps = _run_chart_push_step(tmp_path, failures=0)
+
+    assert result.returncode == 0
+    assert len(helm_calls) == 1
+    assert sleeps == []
+
+
 def _invokes_docker_build(body: str) -> bool:
     """Whether a `run:` body invokes `docker build` or `docker buildx build`.
 
