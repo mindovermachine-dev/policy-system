@@ -5,7 +5,7 @@ description = "Policy System shared test-support fixtures: mock OIDC provider us
 license = "EUPL-1.2"
 requires-python = ">=3.14"
 dependencies = [
-    "cryptography==50.0.0",
+    "cryptography==51.0.1",
     "pyjwt[crypto]==2.15.1",
     "pytest>=9.2.0",
 ]
